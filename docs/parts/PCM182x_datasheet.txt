@@ -1,0 +1,2413 @@
+PCM182x Stereo Channel, 32-Bit, 192-kHz, Burr-BrownTM Audio ADC
+1 Features
+• Stereo high-performance ADC:
+– 2-channel analog microphones or line-in
+• ADC line and microphone differential input 
+performance:
+– PCM1820 dynamic range:
+• 123-dB, dynamic range enhancer enabled
+• 113-dB, dynamic range enhancer disabled
+– PCM1821 dynamic range: 106 dB
+– THD+N: –95 dB
+• ADC differential 2-VRMS full-scale input
+• ADC sample rate (fS) = 8 kHz to 192 kHz
+• Hardware pin control configurations
+• Linear-phase or low-latency filter selection
+• Flexible audio serial data interface:
+– Master or slave interface selection
+– 32-bits, 2-channel TDM
+– 32-bits, 2-channel I2S
+• Automatic power-down upon loss of audio clocks
+• Integrated high-performance audio PLL
+• Single-supply operation: 3.3 V
+• I/O-supply operation: 3.3 V or 1.8 V
+• Power consumption for 3.3-V AVDD supply:
+– 19.6 mW/channel at 16-kHz sample rate
+– 21.3 mW/channel at 48-kHz sample rate
+2 Applications
+• Smart speakers
+• DVD recorders and players
+• AV receivers
+• Video conference systems
+• IP network cameras
+3 Description
+The PCM182x is a high-performance, Burr-Brown™ 
+audio analog-to-digital converter (ADC) that supports 
+simultaneous sampling of up to two analog channels. 
+The device supports differential line and microphone 
+inputs with a 2-V RMS full-scale signal. The device 
+integrates a phase-locked loop (PLL), a DC 
+removal high-pass filter (HPF), and supports sample 
+rates up to 192 kHz. The device supports time-
+division multiplexing (TDM) or I 2S audio formats, 
+selectable with the hardware pin level. Additionally, 
+the PCM182x supports master and slave mode 
+selection for the audio bus interface operation. 
+These integrated high-performance features, along 
+with the ability to be powered from a single supply 
+of 3.3 V, make the device an excellent choice for cost-
+sensitive, space-constrained audio systems in far-field 
+microphone recording applications.
+The PCM182x is specified from –40°C to +125°C, and 
+is offered in a 20-pin WQFN package.
+Device Information(1) 
+PART NUMBER PACKAGE BODY SIZE (NOM)
+PCM182x WQFN (20) 3.00 mm × 3.00 mm with 0.5-mm pitch
+(1) For all available packages, see the package option 
+addendum at the end of the data sheet.
+Simplified Block Diagram
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+An IMPORTANT NOTICE at the end of this data sheet addresses availability, warranty, changes, use in safety-critical applications, 
+intellectual property matters and other important disclaimers. PRODUCTION DATA.
+Table of Contents
+1 Features............................................................................1
+2 Applications.....................................................................1
+3 Description.......................................................................1
+4 Revision History.............................................................. 2
+5 Device Comparison Table...............................................3
+6 Pin Configuration and Functions...................................4
+7 Specifications.................................................................. 5
+7.1 Absolute Maximum Ratings ....................................... 5
+7.2 ESD Ratings .............................................................. 5
+7.3 Recommended Operating Conditions ........................5
+7.4 Thermal Information ...................................................6
+7.5 Electrical Characteristics ............................................6
+7.6 Timing Requirements: TDM, I2S or LJ Interface ........ 8
+7.7 Switching Characteristics: TDM, I2S or LJ 
+Interface ....................................................................... 8
+7.8 Typical Characteristics................................................9
+8 Detailed Description......................................................13
+8.1 Overview...................................................................13
+8.2 Functional Block Diagram.........................................13
+8.3 Feature Description...................................................14
+8.4 Device Functional Modes..........................................27
+9 Application and Implementation..................................28
+9.1 Application Information............................................. 28
+9.2 Typical Application.................................................... 28
+10 Power Supply Recommendations..............................31
+11 Layout...........................................................................32
+11.1 Layout Guidelines................................................... 32
+11.2 Layout Example...................................................... 32
+12 Device and Documentation Support..........................33
+12.1 Receiving Notification of Documentation Updates..33
+12.2 Support Resources................................................. 33
+12.3 Trademarks.............................................................33
+12.4 Electrostatic Discharge Caution..............................33
+12.5 Glossary..................................................................33
+13 Mechanical, Packaging, and Orderable 
+Information.................................................................... 33
+4 Revision History
+NOTE: Page numbers for previous revisions may differ from page numbers in the current version.
+Changes from Revision * (December 2020) to Revision A (June 2021) Page
+• Changed document status from advance information to production data.......................................................... 1
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+2 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+5 Device Comparison Table
+FEATURE PCM1821 PCM1820 TLV320ADC3120 TLV320ADC5120 TLV320ADC6120
+Control interface Pin control I2C
+Digital audio serial interface TDM or I2S TDM or I2S or left-justified (LJ)
+Audio analog channel 2
+Digital microphone channel Not available 4
+Programmable MICBIAS voltage N/A Yes
+Dynamic range (DRE disabled) 106 dB 113 dB 106 dB 108 dB 113 dB
+Dynamic range (DRE enabled) Not available 123 dB Not available 120 dB 123 dB
+ADC SNR with DRE N/A 123 dB N/A 120 dB 123 dB
+Input impedance 10 kΩ 2.5 kΩ 2.5 kΩ, 10 kΩ, 20 kΩ
+Compatibility Pin-to-pin, package, drop-in replacements of 
+each other
+Pin-to-pin, package, and control registers compatible; drop-in 
+replacements of each other
+Package WQFN (RTE), 20-pin, 3.00 mm × 3.00 mm (0.5-mm pitch)
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 3
+Product Folder Links: PCM1820 PCM1821
+6 Pin Configuration and Functions
+196SDOUT
+1IN1P 14 DREG
+18 VREF7BCLK
+2IN1M 13 MSZ
+17 AREG8FSYNC
+3 12 MD0 16 AVDD9IOVDD
+4 11 MD1
+Not to scale
+Thermal Pad (VSS)
+15
+VSS20VSS
+10 VSS
+5
+VSS
+IN2P
+IN2M
+FMT0
+Figure 6-1. RTW Package, 24-Pin WQFN With Exposed Thermal Pad, Top View 
+Table 6-1. Pin Functions
+PIN
+TYPE DESCRIPTION
+NO. NAME
+1 IN1P Analog input Analog input 1P pin.
+2 IN1M Analog input Analog input 1M pin.
+3 IN2P Analog input Analog input 2P pin.
+4 IN2M Analog input Analog input 2M pin.
+5 VSS Analog supply Short this pin directly to the board ground plane.
+6 SDOUT Digital output Audio serial data interface bus output.
+7 BCLK Digital I/O Audio serial data interface bus bit clock.
+8 FSYNC Digital I/O Audio serial data interface bus frame synchronization signal.
+9 IOVDD Digital supply Digital I/O power supply (1.8 V or 3.3 V, nominal).
+10 VSS Analog supply Short this pin directly to the board ground plane.
+11 MD1 Digital input Device configuration mode select 1 pin.
+12 MD0 Digital input Device configuration mode select 0 pin.
+13 MSZ Digital input Audio interface bus master or slave select pin.
+14 DREG Digital supply Digital regulator output voltage for digital core supply (1.5 V, nominal).
+15 VSS Analog supply Short this pin directly to the board ground plane.
+16 AVDD Analog supply Analog power (3.3 V, nominal).
+17 AREG Analog supply Analog on-chip regulator output voltage for analog supply (1.8 V, nominal).
+18 VREF Analog Analog reference voltage filter output.
+19 FMT0 Digital input Audio interface format select pin referred to AVDD supply.
+20 VSS Analog supply Short this pin directly to the board ground plane.
+Thermal Pad (VSS) Ground supply Thermal pad shorted to internal device ground. Short thermal pad directly to board ground plane.
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+4 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+7 Specifications
+7.1 Absolute Maximum Ratings 
+over the operating ambient temperature range (unless otherwise noted)(1)
+MIN MAX UNIT
+Supply voltage
+AVDD to AVSS –0.3 3.9
+VAREG to AVSS –0.3 2.0
+IOVDD to VSS (thermal pad) –0.3 3.9
+Ground voltage differences AVSS to VSS (thermal pad) –0.3 0.3 V
+Analog input voltage Analog input pins voltage to AVSS –0.3 AVDD + 0.3 V
+Digital input voltage Digital input pins voltage to VSS (thermal pad) –0.3 IOVDD + 0.3 V
+Temperature
+Operating ambient, TA –40 125
+°CJunction, TJ –40 150
+Storage, Tstg –65 150
+(1) Stresses beyond those listed under Absolute Maximum Ratings may cause permanent damage to the device. These are stress 
+ratings only, which do not imply functional operation of the device at these or any other conditions beyond those indicated under 
+Recommended Operating Conditions. Exposure to absolute-maximum-rated conditions for extended periods may affect device 
+reliability.
+7.2 ESD Ratings 
+VALUE UNIT
+V(ESD) Electrostatic discharge
+Human-body model (HBM), per ANSI/ESDA/JEDEC JS-001(1) ±2000
+V
+Charged-device model (CDM), per JEDEC specification JESD22-C101(2) ±500
+(1) JEDEC document JEP155 states that 500-V HBM allows safe manufacturing with a standard ESD control process.
+(2) JEDEC document JEP157 states that 250-V CDM allows safe manufacturing with a standard ESD control process.
+7.3 Recommended Operating Conditions 
+MIN NOM MAX UNIT
+POWER
+AVDD, 
+AREG(1)
+Analog supply voltage AVDD to AVSS (AREG is generated using onchip regulator) - 
+AVDD 3.3-V operation 3.0 3.3 3.6 V
+IOVDD
+IO supply voltage to VSS (thermal pad) - IOVDD 3.3-V operation 3.0 3.3 3.6
+V
+IO supply voltage to VSS (thermal pad) - IOVDD 1.8-V operation 1.65 1.8 1.95
+INPUTS
+Analog input pins  and FMT0 voltage to VSS 0 AVDD V
+Digital input pins voltage(except FMT0) to VSS (thermal pad) 0 IOVDD V
+TEMPERATURE
+TA Operating ambient temperature –40 125 °C
+OTHERS
+Digital input pin used as MCLK input clock frequency 36.864 MHz
+CL Digital output load capacitance 20 50 pF
+(1) AVSS and VSS (thermal pad): all ground pins must be tied together and must not differ in voltage by more than 0.2 V.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 5
+Product Folder Links: PCM1820 PCM1821
+7.4 Thermal Information 
+THERMAL METRIC(1)
+PCM182x
+UNITRTE (WQFN)
+20 PINS
+RθJA Junction-to-ambient thermal resistance 55.9 °C/W
+RθJC(top) Junction-to-case (top) thermal resistance 33.1 °C/W
+RθJB Junction-to-board thermal resistance 23.4 °C/W
+ψJT Junction-to-top characterization parameter 0.6 °C/W
+ψJB Junction-to-board characterization parameter 23.3 °C/W
+RθJC(bot) Junction-to-case (bottom) thermal resistance 16.7 °C/W
+(1) For more information about traditional and new thermal metrics, see the Semiconductor and IC Package Thermal Metrics application 
+report.
+7.5 Electrical Characteristics 
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × fS, 
+TDM slave mode (unless otherwise noted)
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+ADC CONFIGURATION
+AC input impedance 
+(PCM1820)
+Input pins INxP or INxM
+2.5 kΩ
+AC input impedance 
+(PCM1821) 10 kΩ
+PCM1820: ADC PERFORMANCE FOR LINE, MICROPHONE INPUT RECORDING : AVDD 3.3-V OPERATION
+Differential input full-scale 
+AC signal voltage AC-coupled input 2 VRMS
+SNR Signal-to-noise ratio, A-weighted(1) (2)
+IN1 differential input selected and AC signal shorted to 
+ground, DRE enabled (DRE_LVL =
+–36 dB, DRE_MAXGAIN = 24 dB)
+115 122
+dB
+IN1 differential input selected and AC signal shorted to 
+ground, DRE disabled 106 112
+DR Dynamic range, A-weighted(2)
+IN1 differential input selected and –60-dB full-scale 
+AC signal input, DRE enabled (DRE_LVL = –36 dB, 
+DRE_MAXGAIN = 24 dB)
+123
+dB
+IN1 differential input selected and –60-dB full-scale AC 
+signal input, DRE disabled 113
+THD+N Total harmonic distortion(2) (3)
+IN1 differential input selected and –1-dB full-scale AC 
+signal input, DRE enabled (DRE_LVL =
+–36 dB, DRE_MAXGAIN = 24 dB)
+–95 –80
+dB
+IN1 differential input selected and –1-dB full-scale AC 
+signal input, DRE disabled –95
+PCM1821: ADC PERFORMANCE FOR LINE, MICROPHONE INPUT RECORDING : AVDD 3.3-V OPERATION
+Differential input full-scale 
+AC signal voltage AC-coupled input 2 VRMS
+SNR Signal-to-noise ratio, A-weighted(1) (2) IN1 differential input selected and AC signal shorted to ground 100 106 dB
+DR Dynamic range, A-weighted(1) (2) IN1 differential input selected and –60-dB full-scale AC signal input 106 dB
+THD+N Total harmonic distortion(2) (3) IN1 differential input selected and –1-dB full-scale AC signal input –95 dB
+ADC OTHER PARAMETERS
+Output data sample rate 7.35 192 kHz
+Output data sample word 
+length 32 Bits
+Interchannel isolation –1-dB full-scale AC-signal input to non measurement channel –124 dB
+Interchannel gain mismatch –6-dB full-scale AC-signal input 0.1 dB
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+6 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+7.5 Electrical Characteristics (continued)
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × fS, 
+TDM slave mode (unless otherwise noted)
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Gain drift(4) Across temperature range -40°C to 125°C 40.5 ppm/°C
+Interchannel phase 
+mismatch 1-kHz sinusoidal signal 0.02 Degrees
+Phase drift(5) 1-kHz sinusoidal signal, across temperature range -40°C to 125°C 0.0005 Degrees/°C
+PSRR Power-supply rejection ratio 100-mVPP, 1-kHz sinusoidal signal on AVDD, differential input selected, 0-dB channel gain 102 dB
+PCM1820: 
+CMRR
+Common-mode rejection 
+ratio
+Differential microphone input selected, 100-mVPP, 1-kHz 
+signal on both pins and measure level at output 45 dB
+PCM1821: 
+CMRR
+Common-mode rejection 
+ratio
+Differential microphone input selected, 100-mVPP, 1-kHz 
+signal on both pins and measure level at output 60 dB
+DIGITAL I/O
+VIL
+Low-level digital input logic 
+voltage threshold
+All digital pins except FMT0, IOVDD 1.8-V operation –0.3 0.30 × IOVDD V
+All digital pins except FMT0, IOVDD 3.3-V operation –0.3 0.8
+FMT0 Pin –0.3 0.8 V
+VIH High-level digital input logic voltage threshold
+All digital pins except FMT0, IOVDD 1.8-V operation 0.7 × IOVDD IOVDD + 0.3
+V
+All digital pins except FMT0, IOVDD 3.3-V operation 2.1 IOVDD + 0.3
+FMT0 Pin 2.1 AVDD + 0.3 V
+VOL Low-level digital output voltage All digital pins, IOL = –2 mA, IOVDD 1.8-V operation 0.45 VAll digital pins, IOL = –2 mA, IOVDD 3.3-V operation 0.4
+VOH High-level digital output voltage All digital pins, IOH = 2 mA, IOVDD 1.8-V operation IOVDD – 0.45 V
+All digital pins, IOH = 2 mA, IOVDD 3.3-V operation 2.4
+IIH Input logic-high leakage for digital inputs All digital pins, input = IOVDD –5 0.1 5 µA
+IIL Input logic-low leakage for digital inputs All digital pins, input = 0 V –5 0.1 5 µA
+CIN Input capacitance for digital inputs All digital pins 5 pF
+RPD
+Pulldown resistance for 
+digital I/O pins when 
+asserted on
+20 kΩ
+TYPICAL SUPPLY CURRENT CONSUMPTION
+IAVDD
+Current consumption with 
+all Clocks disabled
+AVDD = 3.3 V, internal AREG 0.5 mA
+IIOVDD All external clocks stopped, IOVDD = 3.3 V 0.5 µA
+IIOVDD All external clocks stopped, IOVDD = 1.8 V 0.3
+IAVDD Current consumption with 
+ADC 2-channel operating 
+at fS 16-kHz, BCLK = 256 
+× fS and DRE disabled
+AVDD = 3.3 V, internal AREG 11.9
+mAIIOVDD IOVDD = 3.3 V 0.05
+IIOVDD IOVDD = 1.8 V 0.02 
+IAVDD Current consumption with 
+ADC 2-channel operating 
+at fS 48-kHz, BCLK = 256 
+× fS and DRE disabled
+AVDD = 3.3 V, internal AREG 12.9
+mAIIOVDD IOVDD = 3.3 V 0.1
+IIOVDD IOVDD = 1.8 V 0.05
+IAVDD Current consumption with 
+ADC 2-channel operating 
+at fS 48-kHz, BCLK = 256 
+× fS and DRE enabled
+AVDD = 3.3 V, internal AREG 14
+mAIIOVDD IOVDD = 3.3 V 0.1
+IIOVDD IOVDD = 1.8 V 0.05
+(1) Ratio of output level with 1-kHz full-scale sine-wave input, to the output level with the AC signal input shorted to ground, measured 
+A-weighted over a 20-Hz to 20-kHz bandwidth using an audio analyzer.
+(2) All performance measurements done with a 20-kHz, low-pass filter and, where noted, an A-weighted filter. Failure to use such a filter 
+may result in higher THD and lower SNR and dynamic range readings than shown in the Electrical Characteristics. The low-pass filter 
+removes out-of-band noise, which, although not audible, may affect dynamic specification values.
+(3) For best distortion performance, use input AC-coupling capacitors with a low-voltage-coefficient.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 7
+Product Folder Links: PCM1820 PCM1821
+(4) Gain drift =gain_variation(in temperature range)/ typical gain value(gain at room temperature) / temperature range × 106 measured 
+with gain in linear scale.
+(5) Phase drift =phase_deviation(in temperature range)/ (temperature range).
+7.6 Timing Requirements: TDM, I2S or LJ Interface 
+at TA = 25°C, IOVDD = 3.3 V or 1.8 V and 20-pF load on all outputs (unless otherwise noted)
+MIN NOM MAX UNIT
+t(BCLK) BCLK period 40 ns
+tH(BCLK) BCLK high pulse duration (1) 25 ns
+tL(BCLK) BCLK low pulse duration (1) 25 ns
+tSU(FSYNC) FSYNC setup time 8 ns
+tHLD(FSYNC) FSYNC hold time 8 ns
+tr(BCLK) BCLK rise time 10% - 90% rise time(2) 10 ns
+tf(BCLK) BCLK fall time 90% - 10% fall time(2) 10 ns
+(1) The BCLK minimum high or low pulse duration must be higher than 25 ns (to meet the timing specifications), if the SDOUT data line is 
+latched on the opposite BCLK edge polarity than the edge used by the device to transmit SDOUT data.
+(2) BCLK maximum rise and fall time can be relaxed to 13ns if BCLK frequency used in the system is below 20 MHz. This can cause 
+noise increase due to higher clock jitter.
+7.7 Switching Characteristics: TDM, I2S or LJ Interface 
+at TA = 25°C, IOVDD = 3.3 V or 1.8 V and 20-pF load on all outputs (unless otherwise noted)
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+td(SDOUT-BCLK) BCLK to SDOUT delay 50% of BCLK to 50% of SDOUT 3 18 ns
+td(SDOUT-FSYNC)
+FSYNC to SDOUT delay in TDM 
+or LJ mode (for MSB data with 
+TX_OFFSET = 0)
+50% of FSYNC to 50% of 
+SDOUT 18 ns
+f(BCLK) BCLK output clock frequency: master mode (1) 24.576 MHz
+tH(BCLK) BCLK high pulse duration: master mode 14 ns
+tL(BCLK) BCLK low pulse duration: master mode 14 ns
+td(FSYNC) BCLK to FSYNC delay: master mode 50% of BCLK to 50% of FSYNC 3 18 ns
+tr(BCLK) BCLK rise time: master mode 10% - 90% rise time 8 ns
+tf(BCLK) BCLK fall time: master mode 90% - 10% fall time 8 ns
+(1) The BCLK output clock frequency must be lower than 18.5 MHz (to meet the timing specifications), if the SDOUT data line is latched 
+on the opposite BCLK edge polarity than the edge used by the device to transmit SDOUT data.
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+8 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+7.8 Typical Characteristics
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × 
+fS, TDM slave mode, PLL on, DRE_LVL = –36 dB, channel gain = 0 dB, and linear phase decimation filter (unless otherwise 
+noted); all performance measurements are done with a 20-kHz, low-pass filter, and an A-weighted filter
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+D001
+Channel-1
+Channel-2
+ 
+Figure 7-1. PCM1820: THD+N vs Input Amplitude
+With DRE Enabled
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+D002
+Channel-1
+Channel-2
+ 
+Figure 7-2. PCM1820: THD+N vs Input Amplitude
+With DRE Disabled
+Frequency (Hz)
+THD+N (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+FreqD003
+Channel-1 : DRE enabled
+Channel-2 : DRE enabled
+ 
+Figure 7-3. PCM1820: THD+N vs Input Frequency
+With a –60-dBr Input
+Frequency (Hz)
+THD+N (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D004
+Channel-1 : DRE enabled
+Channel-2 : DRE enabled
+ 
+Figure 7-4. PCM1820: THD+N vs Input Frequency
+With a –60-dBr Input
+Frequency (Hz)
+THD+N (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D005
+Channel-1
+Channel-2
+ 
+Figure 7-5. PCM1820: THD+N vs Input Frequency
+With a –1-dBr Input
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 50 70100 200300 500 1000 2000 5000 10000 20000 100000
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+20
+FreqD006
+Channel-1
+Channel-2
+ 
+Figure 7-6. PCM1820: Frequency Response
+With a –12-dBr Input
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 9
+Product Folder Links: PCM1820 PCM1821
+7.8 Typical Characteristics (continued)
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × 
+fS, TDM slave mode, PLL on, DRE_LVL = –36 dB, channel gain = 0 dB, and linear phase decimation filter (unless otherwise 
+noted); all performance measurements are done with a 20-kHz, low-pass filter, and an A-weighted filter
+Frequency (Hz)
+PSRR (dB)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D007
+Channel-1
+Channel-2
+ 
+Figure 7-7. PCM1820: Power-Supply Rejection Ratio vs
+Ripple Frequency With a 100-mVPP Amplitude
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D008
+Channel-1 : DRE enabled
+Channel-2 : DRE enabled
+ 
+Figure 7-8. PCM1820: FFT With Idle Input and DRE Enabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D009
+Channel-1 : DRE disabled
+Channel-2 : DRE disabled
+ 
+Figure 7-9. PCM1820: FFT With Idle Input and DRE Disabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D010
+Channel-1 : DRE enabled
+Channel-2 : DRE enabled
+ 
+Figure 7-10. PCM1820: FFT With a –60-dBr Input and DRE 
+Enabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D011
+Channel-1 : DRE disabled
+Channel-2 : DRE disabled
+ 
+Figure 7-11. PCM1820: FFT With a –60-dBr Input and DRE 
+Disabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D012
+Channel-1
+Channel-2
+ 
+Figure 7-12. PCM1820: FFT With a –1-dBr Input
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+10 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+7.8 Typical Characteristics (continued)
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × 
+fS, TDM slave mode, PLL on, DRE_LVL = –36 dB, channel gain = 0 dB, and linear phase decimation filter (unless otherwise 
+noted); all performance measurements are done with a 20-kHz, low-pass filter, and an A-weighted filter
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+D001
+Channel-1
+Channel-2
+ 
+Figure 7-13. PCM1821: THD+N vs Input Amplitude 
+Frequency (Hz)
+THD+N (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D002
+Channel-1
+Channel-2
+ 
+Figure 7-14. PCM1821: THD+N vs Input Frequency
+With a –60-dBr Input
+Frequency (Hz)
+THD+N (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D003
+Channel-1
+Channel-2
+ 
+Figure 7-15. PCM1821: THD+N vs Input Frequency
+With a –1-dBr Input
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 50 70100 200300 500 1000 2000 5000 10000 20000 100000
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+20
+FreqD004
+Channel-1
+Channel-2
+ 
+Figure 7-16. PCM1821: Frequency Response
+With a –12-dBr Input
+Frequency (Hz)
+PSRR (dB)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+D005
+Channel-1
+Channel-2
+ 
+Figure 7-17. PCM1821: Power-Supply Rejection Ratio vs
+Ripple Frequency With a 100-mVPP Amplitude
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D006
+Channel-1
+Channel-2
+ 
+Figure 7-18. PCM1821: FFT With Idle Input
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 11
+Product Folder Links: PCM1820 PCM1821
+7.8 Typical Characteristics (continued)
+at TA = 25°C, AVDD = 3.3 V, IOVDD = 3.3 V, fIN = 1-kHz sinusoidal signal, fS = 48 kHz, 32-bit audio data, BCLK = 256 × 
+fS, TDM slave mode, PLL on, DRE_LVL = –36 dB, channel gain = 0 dB, and linear phase decimation filter (unless otherwise 
+noted); all performance measurements are done with a 20-kHz, low-pass filter, and an A-weighted filter
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D007
+Channel-1
+Channel-2
+ 
+Figure 7-19. PCM1821: FFT With a –60-dBr Input
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+D008
+Channel-1
+Channel-2
+ 
+Figure 7-20. PCM1821: FFT With a –1-dBr Input
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+12 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8 Detailed Description
+8.1 Overview
+The PCM182x is a high-performance, low-power, stereo-channel, audio analog-to-digital converter (ADC) with 
+flexible audio interface control options. This device is intended for applications in voice-activated systems, 
+AV receivers, tv and blu-ray players, professional microphones, audio conferencing, portable computing, 
+communication, and entertainment applications. The high dynamic range of the device enables far-field audio 
+recording with high fidelity. This device integrates a host of features that reduces cost, board space, and power 
+consumption in space-constrained, battery-powered, consumer, home, and industrial applications. The device 
+features are controlled through hardware by pulling pins high or low with resistors or a controller general-purpose 
+inut/output (GPIO). The PCM182x also supports a power-down and reset function by means of halting the 
+system clock.
+The PCM182x consists of the following blocks and features:
+• Stereo-channel, multibit, high-performance delta-sigma (ΔΣ) ADC
+• Differential audio inputs with a 2-VRMS full-scale signal
+• Hardware pin control operation to select the device features
+• Audio bus serial interface master or slave select option
+• Audio bus serial interface format select option
+• Slave mode supports the audio bus serial interface up to 192 kHz sampling
+• Slave mode supports a dynamic range enhancer (DRE) with 123-dB dynamic range for the PCM1820
+• Slave mode supports decimation filters with linear-phase or low-latency filter selection
+• Master mode operation supported using a system clock of 256 × fS or 512 × fS
+• Power-down function by means of halting the audio clocks
+• Integrated high-pass filter (HPF) that removes the DC component of the input signal
+• Integrated low-jitter phase-locked loop (PLL) supporting a wide range of system clocks
+• Integrated digital and analog voltage regulators to support single-supply, 3.3-V operation
+8.2 Functional Block Diagram
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 13
+Product Folder Links: PCM1820 PCM1821
+8.3 Feature Description
+8.3.1 Hardware Control
+The device supports simple hardware-pin-controlled options to select a specific mode of operation and audio 
+interface for a given system. The MSZ, MD0, MD1, and FMT0 pins allow the device to be controlled by either 
+pullup or pulldown resistors.
+8.3.2 Audio Serial Interfaces
+Digital audio data flows between the host processor and the PCM182x on the digital audio serial interface (ASI), 
+or audio bus. This highly flexible ASI bus includes a TDM mode for multichannel operation, support for the I 2S, 
+and the pin-selectable master-slave configurability for bus clock lines.
+The device supports an audio bus master or slave mode of operation using the hardware pin MSZ. In slave 
+mode, FSYNC and BCLK work as input pins whereas in master mode, FSYNC and BCLK work as output pins 
+generated by the device. Table 8-1 shows the master and slave mode selection using the MSZ pin.
+Table 8-1. Master and Slave Mode Selection
+MSZ MASTER AND SLAVE SELECTION
+Low Slave mode of operation
+High Master ode of operation
+The bus protocol TDM or I 2S format can be selected by using the FMT0 pin. As shown in Table 8-2, these 
+modes are all most significant byte (MSB)-first, pulse code modulation (PCM) data format, with an output 
+channel data word-length of 32 bits.
+Table 8-2. Audio Serial Interface Format
+FMT0 AUDIO SERIAL INTERFACE FORMAT
+Low 2-channel output with inter IC sound (I2S) mode
+High 2-channel output with time division multiplexing (TDM) mode
+8.3.2.1 Time Division Multiplexed Audio (TDM) Interface
+In TDM mode, also known as DSP mode, the rising edge of FSYNC starts the data transfer with the slot 0 data 
+first. Immediately after the slot 0 data transmission, the remaining slot data are transmitted in order. FSYNC and 
+each data bit (except the MSB of slot 0 when TX_OFFSET equals 0) is transmitted on the rising edge of BCLK. 
+Figure 8-1 and Figure 8-2 show the protocol timing for TDM operation with various configurations.
+2 1 0N-1 N-2 N-1 N-2 N-3 2 1 0
+Ch1  
+(Word Length : 32)
+Ch2
+(Word Length : 32)
+2 1 0N-1 N-2
+Ch1 
+(Word Length : 32)
+BCLK
+SDOUT
+nth Sample (n+1)th Sample
+FSYNC
+Figure 8-1. TDM Mode Protocol Timing (FMT0 = HIGH) In Slave Mode
+2 1 0 N-1 N-2 N-3 1 0
+Ch1  
+(Word Length : 32)
+Ch2
+(Word Length : 32)
+FSYNC
+BCLK
+SDOUT
+nth Sample (64 BCLK Cycles) (n+1)th Sample (64 BCLK Cycles)
+0 2 1 0 N-1 N-2 N-3 1 N-10
+Ch1  
+(Word Length : 32)
+Ch2
+(Word Length : 32)
+N-1 N-2 N-3 N-1 N-2 N-3
+Figure 8-2. TDM Mode Protocol Timing (FMT0 = HIGH) In Master Mode
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+14 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+For proper operation of the audio bus in TDM mode, the number of bit clocks per frame must be greater than 
+or equal to the number of active output channels times the 32-bits word length of the output channel data. The 
+device transmits a zero data value on SDOUT for the extra unused bit clock cycles. The device supports FSYNC 
+as a pulse with a 1-cycle-wide bit clock, but also supports multiples as well.
+8.3.2.2 Inter IC Sound (I2S) Interface
+The standard I2S protocol is defined for only two channels: left and right. In I 2S mode, the MSB of the left slot 0 
+is transmitted on the falling edge of BCLK in the second cycle after the falling edge of FSYNC. The MSB of the 
+right slot 0 is transmitted on the falling edge of BCLK in the second cycle after the rising edge of FSYNC. Each 
+subsequent data bit is transmitted on the falling edge of BCLK. In master mode, FSYNC is transmitted on the 
+rising edge of BCLK. Figure 8-3 and Figure 8-4 show the protocol timing for I 2S operation in slave and master 
+mode of operation.
+1 0N-1 N-2 1 0N-1 N-2
+BCLK
+SDOUT
+nth Sample (n+1)th Sample
+1 0N-1
+FSYNC
+N-2
+Left (Ch1)
+Slot-0  
+(Word Length : 32)
+Right (Ch2) 
+Slot-0  
+(Word Length : 32)
+Left (Ch1) 
+Slot-0  
+(Word Length : 32)
+Figure 8-3. I2S Mode Protocol Timing (FMT0 = LOW) in Slave Mode
+1 0N-1 N-2
+BCLK
+SDOUT
+nth Sample (64 BCLK Cycles) (n+1) th Sample (64 BCLK Cycles)
+1 0N-1
+FSYNC
+N-21 0 1 0N-1 N-2 1 0N-1 N-2
+Left (Ch1)
+Slot-0  
+(Word Length : 32)
+Right (Ch2)
+Slot-0  
+(Word Length : 32)
+Left (Ch1)
+Slot-0  
+(Word Length : 32)
+Right (Ch2)
+Slot-0  
+(Word Length : 32)
+Figure 8-4. I2S Protocol Timing (FMT0 = LOW) In Master Mode
+For proper operation of the audio bus in I 2S mode, the number of bit clocks per frame must be greater than or 
+equal to the number of active output channels (including left and right slots) times the 32-bits word length of the 
+output channel data. The device FSYNC low pulse must be a number of BCLK cycles wide that is greater than 
+or equal to the number of active left slots times the 32-bits data word length. Similarly, the FSYNC high pulse 
+must be a number of BCLK cycles wide that is greater than or equal to the number of active right slots times the 
+32-bits data word length. The device transmit zero data value on SDOUT for the extra unused bit clock cycles.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 15
+Product Folder Links: PCM1820 PCM1821
+8.3.3 Phase-Locked Loop (PLL) and Clock Generation
+The device uses an integrated, low-jitter, phase-locked loop (PLL) to generate internal clocks required for the 
+ADC modulator and digital filter engine, as well as other control blocks.
+In slave mode of operation, the device supports the various output data sample rates (of the FSYNC signal 
+frequency) and the BCLK to FSYNC ratio to configure all clock dividers, including the PLL configuration, 
+internally without host programming. Table 8-3 and Table 8-4 list the supported FSYNC and BCLK frequencies.
+Table 8-3. Supported FSYNC (Multiples or Submultiples of 48 kHz) and BCLK Frequencies
+BCLK TO 
+FSYNC RATIO
+BCLK (MHz)
+FSYNC
+(8 kHz)
+FSYNC
+(16 kHz)
+FSYNC
+(24 kHz)
+FSYNC
+(32 kHz)
+FSYNC
+(48 kHz)
+FSYNC
+(96 kHz)
+FSYNC
+(192 kHz)
+16 Reserved 0.256 0.384 0.512 0.768 1.536 3.072
+24 Reserved 0.384 0.576 0.768 1.152 2.304 4.608
+32 0.256 0.512 0.768 1.024 1.536 3.072 6.144
+48 0.384 0.768 1.152 1.536 2.304 4.608 9.216
+64 0.512 1.024 1.536 2.048 3.072 6.144 12.288
+96 0.768 1.536 2.304 3.072 4.608 9.216 18.432
+128 1.024 2.048 3.072 4.096 6.144 12.288 24.576
+192 1.536 3.072 4.608 6.144 9.216 18.432 Reserved
+256 2.048 4.096 6.144 8.192 12.288 24.576 Reserved
+384 3.072 6.144 9.216 12.288 18.432 Reserved Reserved
+512 4.096 8.192 12.288 16.384 24.576 Reserved Reserved
+Table 8-4. Supported FSYNC (Multiples or Submultiples of 44.1 kHz) and BCLK Frequencies
+BCLK TO 
+FSYNC RATIO
+BCLK (MHz)
+FSYNC
+(7.35 kHz)
+FSYNC
+(14.7 kHz)
+FSYNC
+(22.05 kHz)
+FSYNC
+(29.4 kHz)
+FSYNC
+(44.1 kHz)
+FSYNC
+(88.2 kHz)
+FSYNC
+(176.4 kHz)
+16 Reserved Reserved 0.3528 0.4704 0.7056 1.4112 2.8224
+24 Reserved 0.3528 0.5292 0.7056 1.0584 2.1168 4.2336
+32 Reserved 0.4704 0.7056 0.9408 1.4112 2.8224 5.6448
+48 0.3528 0.7056 1.0584 1.4112 2.1168 4.2336 8.4672
+64 0.4704 0.9408 1.4112 1.8816 2.8224 5.6448 11.2896
+96 0.7056 1.4112 2.1168 2.8224 4.2336 8.4672 16.9344
+128 0.9408 1.8816 2.8224 3.7632 5.6448 11.2896 22.5792
+192 1.4112 2.8224 4.2336 5.6448 8.4672 16.9344 Reserved
+256 1.8816 3.7632 5.6448 7.5264 11.2896 22.5792 Reserved
+384 2.8224 5.6448 8.4672 11.2896 16.9344 Reserved Reserved
+512 3.7632 7.5264 11.2896 15.0528 22.5792 Reserved Reserved
+In the master mode of operation, the device uses the MD1 pin (as the system clock, MCLK) as the reference 
+input clock source with a supported system clock frequency option of either 256 × f S or 512 × f S as configured 
+using the MD0 pin. Master mode supports f S rates of 44.1 kHz and 48 kHz. Table 8-5 shows the system clock 
+selection for the master mode using the MD0 pin.
+Table 8-5. System Clock Selection for the Master Mode
+MD0 SYSTEM CLOCK SELECTION (Valid for Master Mode Only)
+LOW System clock with frequency 256 × fS connected to the MD1 pin as MCLK
+HIGH System clock with frequency 512 × fS connected to the MD1 pin as MCLK
+See Table 8-7 and Table 8-20 for the MD0 and MD1 pin function in the slave mode of operation.
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+16 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8.3.4 Input Channel Configurations
+The device consists of two pairs of analog input pins (INxP and INxM) as differential inputs for the recording 
+channel. The device supports simultaneous recording of up to two channels using the high-performance stereo 
+ADC. The input source for the analog pins can be from electret condenser analog microphones, micro electrical-
+mechanical system (MEMS) analog microphones, or line-in (auxiliary) inputs from the system board.
+The voice or audio signal inputs must be capacitively coupled (AC-coupled) to the device and, for best distortion 
+performance, use the low-voltage coefficient capacitors for AC coupling. The typical input impedance for the 
+PCM1820 is 2.5 k Ω for the INxP or INxM pins and 10 k Ω for the PCM1821. The value of the coupling capacitor 
+in AC-coupled mode must be chosen so that the high-pass filter formed by the coupling capacitor and the input 
+impedance do not affect the signal content. Before proper recording can begin, this coupling capacitor must be 
+charged up to the common-mode voltage at power-up. To enable quick charging, the device has a quick charge 
+scheme to speed up the charging of the coupling capacitor at power-up. The default value of the quick-charge 
+timing is set for a coupling capacitor up to 1 µF.
+8.3.5 Reference Voltage
+All audio data converters require a DC reference voltage. The PCM182x achieves low-noise performance by 
+internally generating a low-noise reference voltage. This reference voltage is generated using a band-gap 
+circuit with high PSRR performance. This audio converter reference voltage must be filtered externally using a 
+minimum 1-µF capacitor connected from the VREF pin to analog ground (AVSS). The value of this reference 
+voltage, VREF, is set to 2.75 V, which in turn supports a 2-V RMS differential full-scale input to the device. The 
+required minimum AVDD voltage for this VREF voltage is 3 V. Do not connect any external load to a VREF pin.
+8.3.6 Signal-Chain Processing
+The PCM182x signal chain is comprised of very-low-noise, high-performance, and low-power analog blocks and 
+highly flexible and programmable digital processing blocks. The high performance and flexibility combined with a 
+compact package makes the PCM182x optimized for a variety of end-equipments and applications that require 
+multichannel audio capture. Figure 8-5 shows a conceptual block diagram for the PCM1820 that highlights the 
+various building blocks used in the signal chain, and how the blocks interact in the signal chain. The PCM1821 
+does not support DRE.
+DRE
+Amplifier ADC
+Configurable
+Decimation
+Filters
+HPFDRE
+INP
+INM
+Output
+Channel 
+Data to 
+Audio Bus
+Figure 8-5. Signal-Chain Processing Flowchart
+The front-end dynamic range enhancer (DRE) gain amplifier in the PCM1820 is very low noise, with a 123-dB 
+dynamic range performance. Along with a low-noise and low-distortion, multibit, delta-sigma ADC, the front-end 
+DRE gain amplifier enables the PCM1820 to record a far-field audio signal with very high fidelity, both in quiet 
+and loud environments. Moreover, the ADC architecture has inherent antialias filtering with a high rejection of 
+out-of-band frequency noise around multiple modulator frequency components. Therefore, the device prevents 
+noise from aliasing into the audio band during ADC sampling. Further on in the signal chain, an integrated, 
+high-performance multistage digital decimation filter sharply cuts off any out-of-band frequency noise with high 
+stop-band attenuation.
+The device supports an input signal bandwidth up to 80 kHz, which allows the high-frequency non-audio signal 
+to be recorded by using a 176.4-kHz (or higher) sample rate.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 17
+Product Folder Links: PCM1820 PCM1821
+8.3.6.1 Digital High-Pass Filter
+To remove the DC offset component and attenuate the undesired low-frequency noise content in the record data, 
+the device supports a fixed high-pass filter (HPF) with –3-dB cut-off frequency of 0.00025 × f S. The HPF is not a 
+channel-independent filter but is globally applicable for all the ADC channels. This HPF is constructed using the 
+first-order infinite impulse response (IIR) filter, and is efficient enough to filter out possible DC components of the 
+signal. Table 8-6 shows the fixed –3-dB cutoff frequency value. Figure 8-6 shows a frequency response plot for 
+the HPF filter.
+Table 8-6. HPF Cutoff Frequency Value
+–3-dB CUTOFF FREQUENCY VALUE
+-3-dB CUTTOFF FREQUENCY AT 16 kHz 
+SAMPLE RATE
+-3-dB CUTTOFF FREQUENCY AT 48 kHz 
+SAMPLE RATE
+0.00025 × fS 4 Hz 12 Hz
+ 
+Normalized Frequency (1/fS)
+Magnitude (dB)
+5E-5 0.0001 0.0005 0.001 0.005 0.01 0.05
+-24
+-21
+-18
+-15
+-12
+-9
+-6
+-3
+0
+3
+DPlo
+HPF -3 dB Cutoff = 0.00025 u fS
+Figure 8-6. HPF Filter Frequency Response Plot
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+18 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2 Configurable Digital Decimation Filters
+The device record channel includes a high dynamic range, built-in digital decimation filter to process the 
+oversampled data from the multibit delta-sigma ( ΔΣ) modulator to generate digital data at the same Nyquist 
+sampling rate as the FSYNC rate. The decimation filter can be chosen from two different types only in slave 
+mode, depending on the required frequency response, group delay, and phase linearity requirements for the 
+target application. The selection of the decimation filter option can be done by the MD0 pin. Table 8-7 shows the 
+decimation filter mode selection for the record channel.
+Table 8-7. Decimation Filter Mode Selection for the Record Channel
+MD0 DECIMATION FILTER MODE SELECTION (Supported Only in Slave Mode)
+LOW Linear phase filters are used for the decimation in slave mode. For master mode, the device 
+always use linear phase filters for the decimation.
+HIGH Low latency filters are used for the decimation in slave mode. For master mode, the device 
+always use linear phase filters for the decimation.
+8.3.6.2.1 Linear Phase Filters
+The linear phase decimation filters are the default filters set by the device and can be used for all applications 
+that require a perfect linear phase with zero-phase deviation within the pass-band specification of the filter. 
+The filter performance specifications and various plots for all supported output sampling rates are listed in this 
+section.
+8.3.6.2.1.1 Sampling Rate: 8 kHz or 7.35 kHz
+Figure 8-7 and Figure 8-8 respectively show the magnitude response and the pass-band ripple for a decimation 
+filter with a sampling rate of 8 kHz or 7.35 kHz. Table 8-8 lists the specifications for a decimation filter with an
+8-kHz or 7.35-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-7. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-8. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-8. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 72.7 dB
+Frequency range is 4 × fS onwards 81.2
+Group delay or latency Frequency range is 0 to 0.454 × fS 17.1 1/fS
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 19
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.1.2 Sampling Rate: 16 kHz or 14.7 kHz
+Figure 8-9 and Figure 8-10 respectively show the magnitude response and the pass-band ripple for a decimation 
+filter with a sampling rate of 16 kHz or 14.7 kHz. Table 8-9 lists the specifications for a decimation filter with an 
+16-kHz or 14.7-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-9. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-10. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-9. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 73.3 dB
+Frequency range is 4 × fS onwards 95.0
+Group delay or latency Frequency range is 0 to 0.454 × fS 15.7 1/fS
+8.3.6.2.1.3 Sampling Rate: 24 kHz or 22.05 kHz
+Figure 8-11  and Figure 8-12  respectively show the magnitude response and the pass-band ripple for a 
+decimation filter with a sampling rate of 24 kHz or 22.05 kHz. Table 8-10 lists the specifications for a decimation 
+filter with an 24-kHz or 22.05-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-11. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-12. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-10. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 73.0 dB
+Frequency range is 4 × fS onwards 96.4
+Group delay or latency Frequency range is 0 to 0.454 × fS 16.6 1/fS
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+20 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.1.4 Sampling Rate: 32 kHz or 29.4 kHz
+Figure 8-13  and Figure 8-14  respectively show the magnitude response and the pass-band ripple for a 
+decimation filter with a sampling rate of 32 kHz or 29.4 kHz. Table 8-11 lists the specifications for a decimation 
+filter with an 32-kHz or 29.4-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-13. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-14. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-11. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 73.7 dB
+Frequency range is 4 × fS onwards 107.2
+Group delay or latency Frequency range is 0 to 0.454 × fS 16.9 1/fS
+8.3.6.2.1.5 Sampling Rate: 48 kHz or 44.1 kHz
+Figure 8-15  and Figure 8-16  respectively show the magnitude response and the pass-band ripple for a 
+decimation filter with a sampling rate of 48 kHz or 44.1 kHz. Table 8-12 lists the specifications for a decimation 
+filter with an 48-kHz or 44.1-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-15. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-16. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-12. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 73.8 dB
+Frequency range is 4 × fS onwards 98.1
+Group delay or latency Frequency range is 0 to 0.454 × fS 17.1 1/fS
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 21
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.1.6 Sampling Rate: 96 kHz or 88.2 kHz
+Figure 8-17  and Figure 8-18  respectively show the magnitude response and the pass-band ripple for a 
+decimation filter with a sampling rate of 96 kHz or 88.2 kHz. Table 8-13 lists the specifications for a decimation 
+filter with an 96-kHz or 88.2-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-17. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-18. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-13. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.454 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.58 × fS to 4 × fS 73.6 dB
+Frequency range is 4 × fS onwards 97.9
+Group delay or latency Frequency range is 0 to 0.454 × fS 17.1 1/fS
+8.3.6.2.1.7 Sampling Rate: 192 kHz or 176.4 kHz
+Figure 8-19  and Figure 8-20  respectively show the magnitude response and the pass-band ripple for a 
+decimation filter with a sampling rate of 192 kHz or 176.4 kHz. Table 8-14 lists the specifications for a decimation 
+filter with an 192-kHz or 176.4-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D001
+Figure 8-19. Linear Phase Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4
+-0.5
+-0.4
+-0.3
+-0.2
+-0.1
+0
+0.1
+0.2
+0.3
+0.4
+0.5
+D001
+Figure 8-20. Linear Phase Decimation Filter Pass-
+Band Ripple
+Table 8-14. Linear Phase Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.3 × fS –0.05 0.05 dB
+Stop-band attenuation
+Frequency range is 0.473 × fS to 4 × fS 70.0 dB
+Frequency range is 4 × fS onwards 111.0
+Group delay or latency Frequency range is 0 to 0.3 × fS 11.9 1/fS
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+22 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.2 Low-Latency Filters
+For applications where low latency with minimal phase deviation (within the audio band) is critical, the low-
+latency decimation filters on the PCM182x can be used. The device supports these filters with a group delay of 
+approximately seven samples with an almost linear phase response within the 0.365 × f S frequency band. This 
+section provides the filter performance specifications and various plots for all supported output sampling rates for 
+the low-latency filters.
+8.3.6.2.2.1 Sampling Rate: 16 kHz or 14.7 kHz
+Figure 8-21 shows the magnitude response and Figure 8-22 shows the pass-band ripple and phase deviation for 
+a decimation filter with a sampling rate of 16 kHz or 14.7 kHz. Table 8-15 lists the specifications for a decimation 
+filter with a 16-kHz or 14.7-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D002
+Figure 8-21. Low-Latency Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+Phase Deviation from Linear (Degree)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5 -0.5
+-0.4 -0.4
+-0.3 -0.3
+-0.2 -0.2
+-0.1 -0.1
+0 0
+0.1 0.1
+0.2 0.2
+0.3 0.3
+0.4 0.4
+0.5 0.5
+D002
+Pass-Band Ripple
+Phase Deviation
+Figure 8-22. Low-Latency Decimation Filter Pass-
+Band Ripple and Phase Deviation
+Table 8-15. Low-Latency Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.451 × fS –0.05 0.05 dB
+Stop-band attenuation Frequency range is 0.61 × fS onwards 87.3 dB
+Group delay or latency Frequency range is 0 to 0.363 × fS 7.6 1/fS
+Group delay deviation Frequency range is 0 to 0.363 × fS –0.022 0.022 1/fS
+Phase deviation Frequency range is 0 to 0.363 × fS –0.21 0.25 Degrees
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 23
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.2.2 Sampling Rate: 24 kHz or 22.05 kHz
+Figure 8-23 shows the magnitude response and Figure 8-24 shows the pass-band ripple and phase deviation 
+for a decimation filter with a sampling rate of 24 kHz or 22.05 kHz. Table 8-16 lists the specifications for a 
+decimation filter with a 24-kHz or 22.05-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D002
+Figure 8-23. Low-Latency Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+Phase Deviation from Linear (Degree)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5 -0.5
+-0.4 -0.4
+-0.3 -0.3
+-0.2 -0.2
+-0.1 -0.1
+0 0
+0.1 0.1
+0.2 0.2
+0.3 0.3
+0.4 0.4
+0.5 0.5
+D002
+Pass-Band Ripple
+Phase Deviation
+Figure 8-24. Low-Latency Decimation Filter Pass-
+Band Ripple and Phase Deviation
+Table 8-16. Low-Latency Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.459 × fS –0.01 0.01 dB
+Stop-band attenuation Frequency range is 0.6 × fS onwards 87.2 dB
+Group delay or latency Frequency range is 0 to 0.365 × fS 7.5 1/fS
+Group delay deviation Frequency range is 0 to 0.365 × fS –0.026 0.026 1/fS
+Phase deviation Frequency range is 0 to 0.365 × fS –0.26 0.30 Degrees
+8.3.6.2.2.3 Sampling Rate: 32 kHz or 29.4 kHz
+Figure 8-25 shows the magnitude response and Figure 8-26 shows the pass-band ripple and phase deviation for 
+a decimation filter with a sampling rate of 32 kHz or 29.4 kHz. Table 8-17 lists the specifications for a decimation 
+filter with a 32-kHz or 29.4-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D002
+Figure 8-25. Low-Latency Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+Phase Deviation from Linear (Degree)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5 -0.5
+-0.4 -0.4
+-0.3 -0.3
+-0.2 -0.2
+-0.1 -0.1
+0 0
+0.1 0.1
+0.2 0.2
+0.3 0.3
+0.4 0.4
+0.5 0.5
+D002
+Pass-Band Ripple
+Phase Deviation
+Figure 8-26. Low-Latency Decimation Filter Pass-
+Band Ripple and Phase Deviation
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+24 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+Table 8-17. Low-Latency Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.457 × fS –0.04 0.04 dB
+Stop-band attenuation Frequency range is 0.6 × fS onwards 88.3 dB
+Group delay or latency Frequency range is 0 to 0.368 × fS 8.7 1/fS
+Group delay deviation Frequency range is 0 to 0.368 × fS –0.026 0.026 1/fS
+Phase deviation Frequency range is 0 to 0.368 × fS –0.26 0.31 Degrees
+8.3.6.2.2.4 Sampling Rate: 48 kHz or 44.1 kHz
+Figure 8-27 shows the magnitude response and Figure 8-28 shows the pass-band ripple and phase deviation for 
+a decimation filter with a sampling rate of 48 kHz or 44.1 kHz. Table 8-18 lists the specifications for a decimation 
+filter with a 48-kHz or 44.1-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D002
+Figure 8-27. Low-Latency Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+Phase Deviation from Linear (Degree)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5 -0.5
+-0.4 -0.4
+-0.3 -0.3
+-0.2 -0.2
+-0.1 -0.1
+0 0
+0.1 0.1
+0.2 0.2
+0.3 0.3
+0.4 0.4
+0.5 0.5
+D002
+Pass-Band Ripple
+Phase Deviation
+Figure 8-28. Low-Latency Decimation Filter Pass-
+Band Ripple and Phase Deviation
+Table 8-18. Low-Latency Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.452 × fS –0.015 0.015 dB
+Stop-band attenuation Frequency range is 0.6 × fS onwards 86.4 dB
+Group delay or latency Frequency range is 0 to 0.365 × fS 7.7 1/fS
+Group delay deviation Frequency range is 0 to 0.365 × fS –0.027 0.027 1/fS
+Phase deviation Frequency range is 0 to 0.365 × fS –0.25 0.30 Degrees
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 25
+Product Folder Links: PCM1820 PCM1821
+8.3.6.2.2.5 Sampling Rate: 96 kHz or 88.2 kHz
+Figure 8-29 shows the magnitude response and Figure 8-30 shows the pass-band ripple and phase deviation for 
+a decimation filter with a sampling rate of 96 kHz or 88.2 kHz. Table 8-19 lists the specifications for a decimation 
+filter with a 96-kHz or 88.2-kHz sampling rate.
+Normalized Frequency (1/fS)
+Magnitude (dB)
+0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4
+-110
+-100
+-90
+-80
+-70
+-60
+-50
+-40
+-30
+-20
+-10
+0
+10
+D002
+Figure 8-29. Low-Latency Decimation Filter 
+Magnitude Response
+Normalized Frequency (1/fS)
+Magnitude (dB)
+Phase Deviation from Linear (Degree)
+0 0.05 0.1 0.15 0.2 0.25 0.3 0.35 0.4 0.45 0.5
+-0.5 -0.5
+-0.4 -0.4
+-0.3 -0.3
+-0.2 -0.2
+-0.1 -0.1
+0 0
+0.1 0.1
+0.2 0.2
+0.3 0.3
+0.4 0.4
+0.5 0.5
+D002
+Pass-Band Ripple
+Phase Deviation
+Figure 8-30. Low-Latency Decimation Filter Pass-
+Band Ripple and Phase Deviation
+Table 8-19. Low-Latency Decimation Filter Specifications
+PARAMETER TEST CONDITIONS MIN TYP MAX UNIT
+Pass-band ripple Frequency range is 0 to 0.466 × fS –0.04 0.04 dB
+Stop-band attenuation Frequency range is 0.6 × fS onwards 86.3 dB
+Group delay or latency Frequency range is 0 to 0.365 × fS 7.7 1/fS
+Group delay deviation Frequency range is 0 to 0.365 × fS –0.027 0.027 1/fS
+Phase deviation Frequency range is 0 to 0.365 × fS –0.26 0.30 Degrees
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+26 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+8.3.7 Dynamic Range Enhancer (DRE)
+The device integrates an ultra-low noise front-end DRE gain amplifier with 123-dB dynamic range performance 
+with a low-noise, low-distortion, multibit delta-sigma (ΔΣ) ADC with a 113-dB dynamic range. The dynamic range 
+enhancer (DRE) is a digitally assisted algorithm to boost the overall channel performance. The DRE monitors 
+the incoming signal amplitude and accordingly adjusts the internal DRE amplifier gain automatically. The DRE 
+achieves a complete-channel dynamic range as high as 123 dB. At a system level, the DRE scheme enables 
+far-field, high-fidelity recording of audio signals in very quiet environments and low-distortion recording in loud 
+environments.
+The DRE can be enabled only in slave mode by driving the MD1 pin high. Table 8-20 shows the DRE selection 
+for the record channel. Additionally, this feature is only supported in the PCM1820 and not in the PCM1821.
+Table 8-20. DRE Selection for the Record Channel
+MD1 DRE SELECTION (Supported Only in Slave Mode)
+Low The DRE is disabled in slave mode. For master mode, the DRE is always disabled.
+High The DRE is enabled with DRE_LVL = –36 dB and DRE_MAXGAIN = 24 dB in slave mode. 
+For master mode, the DRE is always disabled.
+This algorithm is implemented with very low latency and all signal chain blocks are designed to minimize 
+any audible artifacts that may occur resulting from dynamic gain modulation. The target signal threshold level 
+(DRE_LVL), at which the DRE is triggered, is fixed to the –36-dB input signal level. The DRE gain range can be 
+dynamically modulated by using DRE_MAXGAIN, which is fixed to 24 dB to maximize the benefit of the DRE in 
+real-world applications and to minimize any audible artifacts.
+Enabling the DRE for processing increases the power consumption of the device because of increased 
+signal processing. Therefore, disable the DRE for low-power critical applications. Furthermore, the DRE is not 
+supported for output sample rates greater than 96 kHz.
+8.4 Device Functional Modes
+8.4.1 Active Mode
+The device wakes up in active mode when AVDD and IOVDD are available. Configure all hardware control pins 
+(MSZ, MD0, MD1, and FMT0) for the device desired mode of operation before enabling clocks for the device.
+In active mode, when the audio clocks are available, the device automatically powers up all ADC channels and 
+starts transmitting data over the audio serial interface. If the clocks are stopped, then the device auto powers 
+down the ADC channels.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 27
+Product Folder Links: PCM1820 PCM1821
+9 Application and Implementation
+Note
+Information in the following applications sections is not part of the TI component specification, 
+and TI does not warrant its accuracy or completeness. TI’s customers are responsible for 
+determining suitability of components for their purposes, as well as validating and testing their design 
+implementation to confirm system functionality.
+9.1 Application Information
+The PCM182x is a multichannel, high-performance audio analog-to-digital converter (ADC) that supports output 
+sample rates of up to 192 kHz. The device supports up to two analog microphones for simultaneous recording 
+applications.
+The PCM182x configuration is supported using various hardware pin control options. The device supports a 
+highly flexible, audio serial interface (TDM and I 2S) to transmit audio data seamlessly in the system across 
+devices.
+9.2 Typical Application
+Figure 9-1 shows a typical configuration of the PCM182x for an application using stereo analog microelectrical-
+mechanical system (MEMS) microphones for simultaneous recording operation with a time-division multiplexing 
+(TDM) audio data slave interface. For best distortion performance, use input AC-coupling capacitors with a 
+low-voltage coefficient.
+3.3 V (3.0 V to 3
+OR
+1.8 V (1.65 V to 
+3.3 V
+(3.0 V to 
+3.6 V)
+PCM1820, PCM1821
+IN1P
+IN1M
+GND
+GND
+VSS
+VREF
+GND
+AREG
+0.1 F
+GND
+10 F
+AVDD
+1 F
+DREG
+10 F
+GND
+0.1 F
+IN2P
+IN2M
+Host
+Processor
+IOVDD
+GND              Thermal Pad
+(VSS)
+GND
+SDOUT
+BCLK
+FSYNC
+10 F
+AMIC1
+OUTP
+OUTM
+VDD
+VSS
+AMIC2
+OUTP
+OUTM
+VDD
+VSS
+GND
+LOW or HIGH Pin 
+Selector
+MD0
+FMT0
+MSZ
+MD1
+Figure 9-1. Two-Channel Analog Microphone Recording Diagram for 3.3-V AVDD Operation
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+28 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+9.2.1 Design Requirements
+Table 9-1 lists the design parameters for this application.
+Table 9-1. Design Parameters
+KEY PARAMETER SPECIFICATION (3.3-V AVDD Operation)
+AVDD 3.3 V
+AVDD supply current consumption 12.9 mA (two-channel recording, fS = 48 kHz)
+IOVDD 1.8 V or 3.3 V
+9.2.2 Detailed Design Procedure
+This section describes the necessary steps to configure the PCM182x for this specific application. The following 
+steps provide a sequence of steps that must be executed in the time between powering the device up and 
+reading data from the device or transitioning from one mode to another mode of operation.
+1. Apply power to the device:
+a. Power-up the IOVDD and AVDD power supplies
+b. The device now goes into low-power mode
+2. Configure the pins for correct configuration:
+a. Connect the MSZ, FMT0, MD0, and MD1 pin voltages for the desired configuration
+b. Apply FSYNC and BCLK with the desired output sample rates and the BCLK to FSYNC ratio
+See the Phase-Locked Loop (PLL) and Clock Generation section for supported sample rates and the 
+BCLK to FSYNC ratio
+c. The device recording data are now sent to the host processor via the audio serial data bus
+3. Stop the clocks to stop recording of data at any time
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 29
+Product Folder Links: PCM1820 PCM1821
+9.2.3 Application Curves
+Measurements are done on the EVM by feeding the device analog input signal using audio precision and with a 
+3.3-V AVDD supply.
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+ADC6
+Channel-1 : DRE enabled
+Channel-2 : DRE enabled
+Figure 9-2. PCM1820: FFT With a –60-dBr Input 
+With DRE Enabled
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+ADC6
+Channel-1: DRE Enabled
+Channel-2: DRE Enabled
+Figure 9-3. PCM1820: THD+N vs Input Amplitude 
+With DRE Enabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+ADC6
+Channel-1 : DRE disabled
+Channel-2 : DRE disabled
+Figure 9-4. PCM1820: FFT With a –60-dBr Input 
+With DRE Disabled
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+ADC6
+Channel-1: DRE Disabled
+Channel-2: DRE Disabled
+Figure 9-5. PCM1820: THD+N vs Input Amplitude 
+With DRE Disabled
+Frequency (Hz)
+Output Amplitude (dBFS)
+20 30 4050 70 100 200 300 500 1000 2000 5000 10000 20000
+-200
+-180
+-160
+-140
+-120
+-100
+-80
+-60
+-40
+-20
+0
+PCM1
+Channel-1
+Channel-2
+Figure 9-6. PCM1821: FFT With a –60-dBr Input
+Input Amplitude (dB)
+THD+N (dBFS)
+-130 -115 -100 -85 -70 -55 -40 -25 -10 0
+-130
+-120
+-110
+-100
+-90
+-80
+-70
+-60
+THD+PCM1
+Channel-1
+Channel-2 Figure 9-7. PCM1821: THD+N vs Input Amplitude
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+30 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+10 Power Supply Recommendations
+The power-supply sequence between the IOVDD and AVDD rails can be applied in any order. However, do not 
+provide any clocks until the IOVDD and AVDD supply voltage settles to a stable and supported operating voltage 
+range. Provide the clocks (FSYNC and BCLK) only when all hardware control pins (MSZ, MD0, MD1, and FMT0) 
+are driven to the voltage level for the device desired mode of operation.
+For the supply power-up requirement, t1 and t2 must be at least 100 µs. For the supply power-down requirement, 
+t3 and t 4 must be at least 10 ms. This timing (as shown in Figure 10-1 ) allows the device to ramp down 
+the volume on the record data, power down the analog and digital blocks, and put the device into hardware 
+shutdown mode.
+AVDD
+IOVDD
+ASI Clocks
+t1
+t2
+t3
+t4
+Figure 10-1. Power-Supply Sequencing Requirement Timing Diagram
+Make sure that the supply ramp rate is slower than 1 V/µs and that the wait time between a power-down and a 
+power-up event is at least 100 ms. All digital input pins must be held at valid input levels and not toggling during 
+supply sequencing.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 31
+Product Folder Links: PCM1820 PCM1821
+11 Layout
+11.1 Layout Guidelines
+Each system design and printed circuit board (PCB) layout is unique. The layout must be carefully reviewed in 
+the context of a specific PCB design. However, the following guidelines can optimize the device performance:
+• Connect the thermal pad to ground. Use a via pattern to connect the device thermal pad, which is the area 
+directly under the device, to the ground planes. This connection helps dissipate heat from the device.
+• The decoupling capacitors for the power supplies must be placed close to the device pins.
+• Route the analog differential audio signals differentially on the PCB for better noise immunity. Avoid crossing 
+digital and analog signals to prevent undesirable crosstalk.
+• The device internal voltage references must be filtered using external capacitors. Place the filter capacitors 
+near the VREF pin for optimal performance.
+• Directly short the VREF external capacitor ground terminal to the AVSS pin without using any vias for this 
+connection trace.
+• Use ground planes to provide the lowest impedance for power and signal current between the device and the 
+decoupling capacitors. Treat the area directly under the device as a central ground area for the device, and 
+all device grounds must be connected directly to that area.
+11.2 Layout Example
+9: IOVDD
+8: FSYNC
+7: BCLK
+6: SDOUT
+5: VSS
+4: IN2M
+3: IN2P
+2: IN1M
+1: IN1P
+20: VSS
+19: FMT0
+18: VREF
+17: AREG
+16: AVDD
+14: DREG
+13: MSZ
+12: MD0
+11: MD1
+10: VSS15: VSS
+Figure 11-1. Example Layout
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021 www.ti.com
+32 Submit Document Feedback Copyright © 2021 Texas Instruments Incorporated
+Product Folder Links: PCM1820 PCM1821
+12 Device and Documentation Support
+12.1 Receiving Notification of Documentation Updates
+To receive notification of documentation updates, navigate to the device product folder on ti.com. Click on 
+Subscribe to updates  to register and receive a weekly digest of any product information that has changed. For 
+change details, review the revision history included in any revised document.
+12.2 Support Resources
+TI E2E ™ support forums  are an engineer's go-to source for fast, verified answers and design help — straight 
+from the experts. Search existing answers or ask your own question to get the quick design help you need.
+Linked content is provided "AS IS" by the respective contributors. They do not constitute TI specifications and do 
+not necessarily reflect TI's views; see TI's Terms of Use.
+12.3 Trademarks
+Burr-Brown™ and TI E2E™ are trademarks of Texas Instruments.
+All trademarks are the property of their respective owners.
+12.4 Electrostatic Discharge Caution
+This integrated circuit can be damaged by ESD. Texas Instruments recommends that all integrated circuits be handled 
+with appropriate precautions. Failure to observe proper handling and installation procedures can cause damage.
+ESD damage can range from subtle performance degradation to complete device failure. Precision integrated circuits may 
+be more susceptible to damage because very small parametric changes could cause the device not to meet its published 
+specifications.
+12.5 Glossary
+TI Glossary This glossary lists and explains terms, acronyms, and definitions.
+13 Mechanical, Packaging, and Orderable Information
+The following pages include mechanical, packaging, and orderable information. This information is the most 
+current data available for the designated devices. This data is subject to change without notice and revision of 
+this document. For browser-based versions of this data sheet, refer to the left-hand navigation.
+www.ti.com
+PCM1820, PCM1821
+SBASA61A – DECEMBER 2020 – REVISED JUNE 2021
+Copyright © 2021 Texas Instruments Incorporated Submit Document Feedback 33
+Product Folder Links: PCM1820 PCM1821
+PACKAGE OPTION ADDENDUM
+www.ti.com 25-May-2026
+PACKAGING INFORMATION
+Orderable part number Status
+(1)
+Material type
+(2)
+Package | Pins Package qty | Carrier RoHS
+(3)
+Lead finish/
+Ball material
+(4)
+MSL rating/
+Peak reflow
+(5)
+Op temp (°C) Part marking
+(6)
+PCM1820IRTER Active Production WQFN (RTE) | 20 3000 | LARGE T&R Yes SN Level-2-260C-1 YEAR -40 to 125 PC1820
+PCM1820IRTER.A Active Production WQFN (RTE) | 20 3000 | LARGE T&R Yes SN Level-2-260C-1 YEAR -40 to 125 PC1820
+PCM1821IRTER Active Production WQFN (RTE) | 20 3000 | LARGE T&R Yes SN Level-2-260C-1 YEAR -40 to 125 PC1821
+PCM1821IRTER.A Active Production WQFN (RTE) | 20 3000 | LARGE T&R Yes SN Level-2-260C-1 YEAR -40 to 125 PC1821
+ 
+(1) Status:  For more details on status, see our product life cycle.
+ 
+(2) Material type:  When designated, preproduction parts are prototypes/experimental devices, and are not yet approved or released for full production. Testing and final process, including without limitation quality assurance,
+reliability performance testing, and/or process qualification, may not yet be complete, and this item is subject to further changes or possible discontinuation. If available for ordering, purchases will be subject to an additional
+waiver at checkout, and are intended for early internal evaluation purposes only. These items are sold without warranties of any kind.
+ 
+(3) RoHS values:  Yes, No, RoHS Exempt. See the TI RoHS Statement for additional information and value definition.
+ 
+(4) Lead finish/Ball material:  Parts may have multiple material finish options. Finish options are separated by a vertical ruled line. Lead finish/Ball material values may wrap to two lines if the finish value exceeds the maximum
+column width.
+ 
+(5) MSL rating/Peak reflow:  The moisture sensitivity level ratings and peak solder (reflow) temperatures. In the event that a part has multiple moisture sensitivity ratings, only the lowest level per JEDEC standards is shown.
+Refer to the shipping label for the actual reflow temperature that will be used to mount the part to the printed circuit board.
+ 
+(6) Part marking:  There may be an additional marking, which relates to the logo, the lot trace code information, or the environmental category of the part.
+ 
+Multiple part markings will be inside parentheses. Only one part marking contained in parentheses and separated by a "~" will appear on a part. If a line is indented then it is a continuation of the previous line and the two
+combined represent the entire part marking for that device.
+ 
+Important Information and Disclaimer:The information provided on this page represents TI's knowledge and belief as of the date that it is provided. TI bases its knowledge and belief on information provided by third parties, and
+makes no representation or warranty as to the accuracy of such information. Efforts are underway to better integrate information from third parties. TI has taken and continues to take reasonable steps to provide representative
+and accurate information but may not have conducted destructive testing or chemical analysis on incoming materials and chemicals. TI and TI suppliers consider certain information to be proprietary, and thus CAS numbers
+and other limited information may not be available for release.
+ 
+In no event shall TI's liability arising out of such information exceed the total purchase price of the TI part(s) at issue in this document sold by TI to Customer on an annual basis.
+ 
+ OTHER QUALIFIED VERSIONS OF PCM1820, PCM1821 :
+Addendum-Page 1
+PACKAGE OPTION ADDENDUM
+www.ti.com 25-May-2026
+• Automotive : PCM1820-Q1, PCM1821-Q1
+ NOTE: Qualified Version Definitions:
+• Automotive - Q100 devices qualified for high-reliability automotive applications targeting zero defects
+Addendum-Page 2
+PACKAGE MATERIALS INFORMATION
+  
+www.ti.com 3-Sep-2026
+TAPE AND REEL INFORMATION
+Reel Width (W1)
+REEL DIMENSIONS
+A0
+B0
+K0
+W
+Dimension designed to accommodate the component length
+Dimension designed to accommodate the component thickness
+Overall width of the carrier tape
+Pitch between successive cavity centers
+Dimension designed to accommodate the component width
+TAPE DIMENSIONS
+K0  P1
+B0 W
+A0Cavity
+QUADRANT ASSIGNMENTS FOR PIN 1 ORIENTATION IN TAPE
+Pocket Quadrants
+Sprocket Holes
+Q1 Q1Q2 Q2
+Q3 Q3Q4 Q4 User Direction of Feed
+P1
+Reel
+Diameter
+ 
+*All dimensions are nominal
+Device Package
+Type
+Package
+Drawing
+Pins SPQ Reel
+Diameter
+(mm)
+Reel
+Width
+W1 (mm)
+A0
+(mm)
+B0
+(mm)
+K0
+(mm)
+P1
+(mm)
+W
+(mm)
+Pin1
+Quadrant
+PCM1820IRTER WQFN RTE 20 3000 330.0 12.4 3.3 3.3 1.1 8.0 12.0 Q2
+PCM1821IRTER WQFN RTE 20 3000 330.0 12.4 3.3 3.3 1.1 8.0 12.0 Q2
+Pack Materials-Page 1
+PACKAGE MATERIALS INFORMATION
+  
+www.ti.com 3-Sep-2026
+TAPE AND REEL BOX DIMENSIONS
+Width (mm)
+W L
+H
+ 
+*All dimensions are nominal
+Device Package Type Package Drawing Pins SPQ Length (mm) Width (mm) Height (mm)
+PCM1820IRTER WQFN RTE 20 3000 360.0 360.0 36.0
+PCM1821IRTER WQFN RTE 20 3000 360.0 360.0 36.0
+Pack Materials-Page 2
+NOTES:
+1. All linear dimensions are in millimeters. Any dimensions in parenthesis are for reference only. Dimensioning and tolerancing
+per ASME Y14.5M.
+2. This drawing is subject to change without notice.
+3. The package thermal pad must be soldered to the printed circuit board for optimal thermal and mechanical performance.
+PACKAGE OUTLINE
+4225900/A   06/2020
+www.ti.com
+WQFN - 0.8 mm max height
+PLASTIC QUAD FLATPACK- NO LEAD
+RTE0020A 
+A
+0.08 C
+0.1 C A B
+0.05 C
+B
+SYMM
+SYMM
+3.1
+2.9
+3.1
+2.9
+0.05
+0.00
+0.8 MAX
+SEATING PLANE
+C
+(0.1)
+SQ
+1.4±0.1
+1.5
+1.5
+8X 0.4625
+16X 0.50.3
+16X 0.30.212X 0.5
+8X 0.2250.125
+0.1 C A B
+0.05 C
+4X (SQ 0.2)
+TYP
+PIN1 ID
+(OPTIONAL)
+PIN 1 INDEX AREA
+1
+4
+5 6 9 10
+11
+14
+151619 20
+21
+NOTES: (continued)
+4. This package is designed to be soldered to a thermal pad on the board. For more information, see Texas Instruments literature
+number SLUA271 (www.ti.com/lit/slua271).
+5. Vias are optional depending on application, refer to device data sheet. If any vias are implemented, refer to their locations shown
+          on this view. It is recommended that vias under paste be filled, plugged or tented.
+EXAMPLE BOARD LAYOUT
+4225900/A   06/2020
+www.ti.com
+WQFN - 0.8 mm max heightRTE0020A 
+PLASTIC QUAD FLATPACK- NO LEAD
+SYMM
+SYMM
+LAND PATTERN EXAMPLE
+EXPOSED METAL SHOWN
+SCALE: 20X
+EXPOSED
+METAL
+METAL
+SOLDER MASK
+OPENING
+0.07 MAX
+ALL AROUND
+SOLDER MASK DETAILS
+NON SOLDER MASK
+DEFINED
+(PREFERRED)
+SOLDER MASK
+DEFINED
+EXPOSED
+METAL
+METAL UNDER
+SOLDER MASK
+SOLDER MASK
+OPENING
+0.07 MIN
+ALL AROUND
+4X (0.175)
+4X (0.175)
+4X (0.575)
+4X (0.575)
+16X (0.6)
+16X (0.25)
+8X (0.4625)
+12X (0.5)
+(SQ 1.4)
+(2.8)
+(2.8)
+2X (0.45)
+2X (0.45)
+(2.825)
+(2.825)
+1
+4
+5 6 9 10
+11
+14
+15161920
+21
+(Ø 0.2) VIA
+TYP
+(R 0.05) TYP
+NOTES: (continued)
+6.  Laser cutting apertures with trapezoidal walls and rounded corners may offer better paste release. IPC-7525 may have alternate
+design recommendations.
+EXAMPLE STENCIL DESIGN
+4225900/A   06/2020
+www.ti.com
+WQFN - 0.8 mm max heightRTE0020A 
+PLASTIC QUAD FLATPACK- NO LEAD
+SOLDER PASTE EXAMPLE
+BASED ON 0.125 mm THICK STENCIL
+EXPOSED PAD
+86% PRINTED COVERAGE BY AREA
+SCALE: 20X
+(SQ 1.3)
+21
+METAL TYP
+SYMM
+SYMM
+4X (0.175)
+4X (0.175)
+4X (0.575)
+4X (0.575)
+16X (0.6)
+16X (0.25)
+8X (0.4625)
+12X (0.5)
+(2.8)
+(2.8)
+(2.825)
+(2.825)
+1
+4
+5 6 9 10
+11
+14
+15161920
+(R 0.05) TYP
+IMPORTANT NOTICE AND DISCLAIMER
+TI PROVIDES TECHNICAL AND RELIABILITY DATA (INCLUDING DATASHEETS), DESIGN RESOURCES (INCLUDING REFERENCE 
+DESIGNS), APPLICATION OR OTHER DESIGN ADVICE, WEB TOOLS, SAFETY INFORMATION, AND OTHER RESOURCES “AS IS” 
+AND WITH ALL FAULTS, AND DISCLAIMS ALL WARRANTIES, EXPRESS AND IMPLIED, INCLUDING WITHOUT LIMITATION ANY 
+IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE OR NON-INFRINGEMENT OF THIRD 
+PARTY INTELLECTUAL PROPERTY RIGHTS.
+These resources are intended for skilled developers designing with TI products. You are solely responsible for (1) selecting the appropriate 
+TI products for your application, (2) designing, validating and testing your application, and (3) ensuring your application meets applicable 
+standards, and any other safety, security, regulatory or other requirements.
+These resources are subject to change without notice. TI grants you permission to use these resources only for development of an 
+application that uses the TI products described in the resource. Other reproduction and display of these resources is prohibited. No license 
+is granted to any other TI intellectual property right or to any third party intellectual property right. TI disclaims responsibility for, and you fully 
+indemnify TI and its representatives against any claims, damages, costs, losses, and liabilities arising out of your use of these resources.
+TI’s products are provided subject to TI’s Terms of Sale, TI’s General Quality Guidelines, or other applicable terms available either on 
+ti.com or provided in conjunction with such TI products. TI’s provision of these resources does not expand or otherwise alter TI’s applicable 
+warranties or warranty disclaimers for TI products. Unless TI explicitly designates a product as custom or customer-specified, TI products 
+are standard, catalog, general purpose devices.
+TI objects to and rejects any additional or different terms you may propose.
+IMPORTANT NOTICE
+Copyright © 2026, Texas Instruments Incorporated
+Last updated 10/2025

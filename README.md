@@ -1,0 +1,69 @@
+# FM-1 SD + mic addon
+
+A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
+microphone input. Status: draft schematic (`hardware/sd-mic-board/`), not reviewed, not laid out. RP2354 firmware
+(`firmware/addon/`) builds and passes its host tests; not run on hardware.
+
+Start with [`docs/FINDINGS.md`](docs/FINDINGS.md): what is known about the FM-1's hardware, why the mic is the
+hard part, and the options for it.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `docs/FINDINGS.md` | Hardware facts relevant to this addon, mic options, open questions |
+| `docs/soc-ac791n/` | JieLi AC791N / AC7911B (the FM-1's SoC) docs from JieLi's SDK |
+| `docs/soc-ac791n/datasheet/` | AC7911B QFN-48 datasheet V1.3 (the FM-1's package), AC791N selection table |
+| `docs/soc-ac791n/reference-schematics/` | JieLi reference designs for the AC7911B, several with mics (PDF, and Protel `.sch` where available) |
+| `docs/soc-ac791n/hardware-design-guide_20220212.pdf` | JieLi layout, power and audio-ground guidance (Chinese) |
+| `docs/soc-ac791n/_text/` | Text extracted from the PDFs, for grepping. Lossy: check the PDF |
+| `docs/fm1-board/photos/` | FM-1 PCB photos: `ip2k_*` from ip2k/lunar-modulator, `aroum_*` from aroum/fm1-custom-fw |
+| `docs/fm1-board/j12/` | J12 (LCD connector) annotated photos and case measurements, from w0ts/optimist |
+| `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43434 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM |
+| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
+| `firmware/addon/` | The RP2354 firmware: SD card emulation, real card, mic, CMD56. See its README |
+| `firmware/common/` | The CMD56 protocol (`fmx_proto.h`) and the FM-1 side's client (`fmx_client.c`). See its README |
+| `firmware/common/examples/` | Sample code for FM-1 firmware: `mic_example.c` (mic live feed, WAV recording) |
+| `.toolchain/` | `fetch.sh` sets up CMake, Arm GCC, Pico SDK, picotool here (the rest is ignored by git) |
+| `docs/parts/` | Datasheets: ICS-43434 mic, PCM182x ADC, SJ3-3506x jack |
+| `refs/` | Shallow copies of the community repos (no `.git`). See `refs/README.md` |
+
+No official FM-1 schematic is public. Everything about the FM-1 board here is community reverse engineering,
+from photos, probing and firmware.
+
+## Firmware
+
+- **Addon (RP2354):** `firmware/addon/`. `sh .toolchain/fetch.sh` once, then `firmware/addon/build.sh`.
+- **FM-1 side:** not written. Any firmware with an SD driver can use `firmware/common/fmx_client.c` to find the
+  addon and read the mic (see "Using the mic" below). Candidate bases: SLOOP (`refs/isod89_sloop-fm1`, GPL-3.0), Optimist (`refs/w0ts_optimist`,
+  GPL-3.0, already streams samples from SD), or fm1-base / felucca-bsp (MPL-2.0).
+
+## Using the mic from FM-1 firmware
+
+The addon looks like an ordinary SD card. A firmware that knows about it finds it by the card's ID and reads the mic
+over CMD56, mixed freely with its normal card reads and writes. Full sample code:
+[`firmware/common/examples/mic_example.c`](firmware/common/examples/mic_example.c) (compiled and run against the
+emulator by `firmware/addon/tests/compat/test_fm1base.c`).
+
+```c
+#include "fmx_client.h"            /* firmware/common/: fmx_client.c, plus four hooks into your SD driver */
+
+static fmx_ring_t mic;             /* from mic_example.c */
+
+/* once, after the card mounts: 0 means an ordinary SD card */
+if (fmx_mic_open(&io, 2 /* gain */)) { ... }
+
+/* every main loop pass (never in the audio interrupt: the bus is the LCD's too) */
+fmx_mic_pump(&io, &mic, 3);
+
+/* in the audio callback: the mic at 44117.647 Hz, the FM-1's own rate */
+out[i] += fmx_mic_sample(&mic);
+
+/* or record straight to the card, mono 16-bit WAV */
+fmx_mic_record(&io, "REC/TAKE001.WAV", 10 * 44118, still_recording);
+```
+
+`io` is four hooks around the firmware's own SD driver: send a command, read a data block, write one, and
+deselect. `mic_example.c` has them for fm1-base (`device/sd.c`), with notes on Optimist's equivalents. The protocol
+itself is in [`firmware/common/fmx_proto.h`](firmware/common/fmx_proto.h).
+

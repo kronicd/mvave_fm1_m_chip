@@ -1,0 +1,108 @@
+date 09/12/2024
+page
+1 of 4
+SERIES: SJ3-3506X | DESCRIPTION: AUDIO JACK
+sameskydevices.com
+FEATURES
+• 3.5 mm audio jack
+• through hole
+• tray packaging
+• multiple switch variations
+PART NUMBER KEY
+Base Number Switch Options:
+A = no switch
+B = tip switch
+AG = isolated switch
+BG = tip switch & isolated 
+switch
+SJ3 - 3506 3 X
+SPECIFICATIONS
+parameter conditions/description min typ max units
+rated input voltage 12 Vdc
+rated input current 1 A
+contact resistance 30 mΩ
+insulation resistance at 500 Vdc 100 MΩ
+voltage withstand for 1 minute 500 Vac
+insertion/withdrawal force 0.3 3 kg
+operating temperature -25 85 °C
+life 5,000 cycles
+flammability rating UL94V-0
+RoHS yes
+CUI Devices is now Same Sky!    Learn More
+Additional Resources:    Product Page    |    3D Model    |    PCB Footprint
+SAME SKY | SERIES: SJ3-3506X | DESCRIPTION: AUDIO JACK date 09/12/2024 | page 2 of 4
+sameskydevices.com
+MECHANICAL DRAWING
+Recommended PCB Layout
+Top View
+Model No. SJ3-35063A SJ3-35063B SJ3-35063AG SJ3-35063BG
+Schematic
+1
+2
+3
+1
+3
+2
+ 4 5
+6
+1
+3
+2
+1
+3
+4
+2
+5
+6
+PIN
+1 sleeve sleeve sleeve sleeve
+2 ring ring ring ring
+3 tip tip tip tip
+4 NP tip switch NP tip switch
+5 NP NP isolated ring isolated ring
+6 NP NP isolated ring switch (N-O) isolated ring switch (N-O)
+1 23
+14
+Ø3.5 MATING PLUG 
+units: mm
+tolerance:
+X.X ±0.30 mm
+X.XX ±0.25 mm
+X.XXX ±0.03 mm
+PCB: ±0.05 mm
+unless otherwise specified
+ITEM DESCRIPTION MATERIAL PLATING/COLOR
+1 terminal 1 phosphor bronze t=0.20 tin over nickel
+2 terminal 2 phosphor bronze t=0.20 tin over nickel
+3 terminal 3 phosphor bronze t=0.25 tin over nickel
+4 terminal 4 C2680 t=0.20 tin over nickel
+5 terminal 5 phosphor bronze t=0.20 tin over nickel
+6 terminal 6 phosphor bronze t=0.20 tin over nickel
+7 housing PA9T (UL94V-0) black
+Additional Resources:    Product Page    |    3D Model    |    PCB Footprint
+SAME SKY | SERIES: SJ3-3506X | DESCRIPTION: AUDIO JACK date 09/12/2024 | page 3 of 4
+sameskydevices.com
+SOLDERABILITY
+parameter conditions/description min typ max units
+wave soldering for max 5 seconds 255 260 265 °C
+A. Preheating
+B. Soldering
+C. Cooling
+Pin Temperature
+Component Temperature
+Additional Resources:    Product Page    |    3D Model    |    PCB Footprint
+SAME SKY | SERIES: SJ3-3506X | DESCRIPTION: AUDIO JACK date 09/12/2024 | page 4 of 4
+Same Sky offers a one (1) year limited warranty.  Complete warranty information is listed on our website.
+Same Sky reserves the right to make changes to the product at any time without notice.  Information provided by Same Sky is believed to be accurate and 
+reliable.  However, no responsibility is assumed by Same Sky for its use, nor for any infringements of patents or other rights of third parties which may result 
+from its use.
+Same Sky products are not authorized or warranted for use as critical components in equipment that requires an extremely high level of reliability.  A critical 
+component is any component of a life support device or system whose failure to perform can be reasonably expected to cause the failure of the life support 
+device or system, or to affect its safety or effectiveness.
+sameskydevices.com
+rev. description date
+1.0 initial release 06/12/2024
+1.01 CUI Devices rebranded to Same Sky 09/12/2024
+The revision history provided is for informational purposes only and is believed to be accurate.
+REVISION HISTORY
+Additional Resources:    Product Page    |    3D Model    |    PCB Footprint

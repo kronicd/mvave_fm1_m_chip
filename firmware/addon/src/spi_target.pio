@@ -1,0 +1,43 @@
+; The FM-1's SD bus, seen as an SD card: SPI mode 0 (data out on the falling edge, sampled on the rising), MSB first.
+;
+; Two state machines on one PIO:
+;   sd_spi_target   shifts bytes in and out. out_base = MISO, in_base = MOSI. OSR and ISR shift left.
+;                   X holds the "idle byte" (0xFFFFFFFF or 0) that goes out when the TX FIFO is empty.
+;   sd_spi_guard    owns MISO's output enable: on while LCD_CS is high (card selected), off while the LCD has the bus.
+;
+; The pins are numbers here (pins.h must agree): CS = GPIO2 (the LCD's CS: high = the card is selected), SCK = GPIO3.
+; Run with the input synchronizers bypassed on GPIO2..4 (bus.c), so an edge is seen within a cycle.
+;
+; Timing at 150 MHz (6.7 ns per instruction): MISO changes about 2 cycles after SCK falls; MOSI is sampled about
+; 1 cycle after SCK rises. The byte boundary (push, pull, set) runs in the high phase of the last bit. That holds to
+; ~20 MHz SPI. The FM-1 lowers its clock on CRC errors (Optimist sd_clock_probe), and 30 MHz needs CMD6's high speed,
+; which sdemu refuses.
+
+.define PUBLIC CS_GPIO 2
+.define PUBLIC SCK_GPIO 3
+
+.program sd_spi_target
+public entry:
+    pull noblock            ; (after a restart) the first byte: X if nothing is queued
+    set y, 7
+.wrap_target
+bit:
+    out pins, 1             ; next bit on MISO (the falling edge has just passed)
+    wait 1 gpio CS_GPIO     ; stop here while the LCD is selected: at most one stray bit; bus.c restarts us
+    wait 1 gpio SCK_GPIO
+    in pins, 1              ; sample MOSI on the rising edge
+    jmp y-- low
+    push noblock            ; last bit in: the byte to core 1 ...
+    pull noblock            ; ... and the next byte out (core 1 queued it two bytes ago, or X)
+    set y, 7
+low:
+    wait 0 gpio SCK_GPIO
+.wrap
+
+.program sd_spi_guard
+.wrap_target
+    wait 1 gpio CS_GPIO
+    set pindirs, 1
+    wait 0 gpio CS_GPIO
+    set pindirs, 0
+.wrap

@@ -1,0 +1,8 @@
+# third-party clones: re-fetch with refs/fetch.sh
+/refs/*
+!/refs/README.md
+!/refs/fetch.sh
+# the toolchain (.toolchain/.gitignore keeps only fetch.sh)
+.DS_Store
+__pycache__/
+*.pyc

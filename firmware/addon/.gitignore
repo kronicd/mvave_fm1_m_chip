@@ -1,0 +1,7 @@
+build/
+build-*/
+tests/test_sdemu
+tests/test_sdemu.dSYM/
+tests/compat/test_*
+!tests/compat/test_*.c
+tests/compat/*.dSYM/

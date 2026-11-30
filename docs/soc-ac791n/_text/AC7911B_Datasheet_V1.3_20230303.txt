@@ -1,0 +1,558 @@
+AC7911BDatasheet
+ZhuhaiJieliTechnologyCo.,LTD
+Version：V1.3
+Date：2023.03.03
+Copyright©ZhuhaiJieliTechnologyCo.,LTD.Allrightsreserved
+AC7911B Datasheet
+1/17
+AC7911BFeatures
+Highperformance32-bitRISCCPU
+DoublecoreRISC32-bitCPU(SupportFPU)
+DC-320MHzoperation
+128Vectoredinterrupts
+FourLevelsinterruptpriority
+ImageSignalProcessor
+SupportDVPandBT656interfacetiming
+SupportYUV422format(Input)
+SupportYUV422andYUV420format
+(Output)
+Support720p@30fpsinputsize
+FlexibleI/O
+28GPIOpins
+AllGPIOpinscanbeprogrammableasinput
+oroutputindividually
+AllGPIOpinsareinternalpull-up/pull-down
+selectableindividually
+CMOS/TTLlevelSchmitttriggeredinput
+Externalwakeup/interruptonallGPIOs
+PeripheralFeature
+FUSB1.1OTGcontroller
+AudiointerfacesupportsIIS,leftadjusted,
+rightadjustedandDSPmode
+Multi-function32-bittimers,supportcapture
+andPWMmode
+16-bitPWMgeneratorformotordriving
+Threefull-duplexadvancedUART
+ThreeSPIinterfacesupportshostanddevice
+mode
+TwoSDCardHostcontroller
+OneIICinterfacesupportshostanddevice
+mode
+OneSPDIFreceivinginterfacewithoutanalog
+amplify
+Quadratedecoder
+Watchdog
+OneCrystalOscillator
+Onechannel16-bitDACwithheadphone
+amplifier
+FourchannelsAudio16-bitADC
+FourchannelsMICamplifier
+FourchannelsanalogMUX
+Tenchannels10-bitADC
+Power-onreset
+EmbeddedPMUsupportlowpowermode
+BluetoothFeature
+CMOSsingle-chipfully-integratedradioand
+baseband
+CompliantwithBluetoothV2.1(BR+EDR)+
+BLEV5.3specification
+BluetoothPiconetandScatternetsupport
+Meetclass2andclass3transmittingpower
+requirement
+SupportGFSKandπ/4DQPSKallpakettypes
+Provides+15dbmtransmittingpower
+Receiverwith-93dBmsensitivity
+Supporta2dp\avctp\avdtp\avrcp\hfp\spp\smp
+\att\gap\gatt\rfcomm\sdp\l2capprofile
+WIFIFeature
+SupportallmandatoryIEEE802.11bdata
+ratesof1,2,5.5and11Mbps,all802.11g
+payloaddataratesof6,9,12,18,24,36,48
+and54Mbps,aswellas802.11nMCS0~
+MCS7,MCS32,20MHz/40MHzBW,800ns
+and400nsguardinterval.
+Supportadvanced1x1802.11nfeatures:
+Full/HalfGuardInterval
+FrameAggregation
+ReducedInter-frameSpace(RIFS)
+SpaceTimeBlockCoding(STBC)
+Greenfieldmode
+AC7911B Datasheet
+2/17
+SupportWEP/WPA-PSK(TKIP/CCMP)
+/WPA2-PSCK/AES256/AES128/SHA256
+/SHA128
+SupportapplytoAP/STA
+Transmitterpower:
+DSSS1M/S 17 dBm
+MCS0 16 dBm
+MCS7 13 dBm
+Receiversensitivity:
+DSSS1M/S -95 dBm
+MCS0 -92 dBm
+MCS7 -74 dBm
+Packages
+QFN48(6mm*6mm)
+Temperature
+Operatingtemperature:-40℃to+85℃
+Storagetemperature:-65℃to+150℃
+AC7911B Datasheet
+3/17
+1. PinDefinition
+1.1PinAssignment
+Figure1-1 AC7911B_QFN48PackageDiagram
+AC7911B Datasheet
+4/17
+1.2PinDescription
+Table1-1 AC7911B_QFN48PinDescription
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+1 IOVDD P / IOPower3.3V -
+2 PA10 I/O 24/16/8/2.4 GPIO
+LCD_SYNC1_A:
+LCDSynchronization1(A)
+SENSOR0_SYNC1_A:
+Sensor0Synchronization1(A)
+SD0_DAT1B:SD0Data1(B)
+ALNK0_DAT3B1:AudioLink0Data3(B1)
+ALNK1_DAT3B1:AudioLink1Data3(B1)
+ADC2:ADCChannel2
+TMR7CK(MCPWM)
+3 PA9 I/O 24/16/8/2.4 GPIO
+LCD_SYNC0_A:
+LCDSynchronization0(A)
+SENSOR0_SYNC0_A:
+Sensor0Synchronization0(A)
+SD0_DAT0B:SD0Data0(B)
+ALNK0_DAT2B1:AudioLink0Data2(B1)
+ALNK1_DAT2B1:AudioLink1Data2(B1)
+TMR6CK(MCPWM)
+4 PA8 I/O 24/16/8/2.4 GPIO
+LCD_CLK_A:LCDClock(A)
+SENSOR0_CLK_A:Sensor0Clock(A)
+IIC_SDA_B:IICSDA(B)
+SD0_CLKB:SD0Clock(B)
+ALNK0_DAT1B1:AudioLink0Data1(B1)
+ALNK1_DAT1B1:AudioLink1Data1(B1)
+SPDIF_D
+ADC1:ADCChannel1
+PWMCH1L(MCPWM)
+Wakeup4:PortWakeup4
+SDTAP_DATD
+5 PA7 I/O 24/16/8/2.4 GPIO
+LCD_D0_A:LCDData0(A)
+SENSOR0_D7_A:Sensor0Data7(A)
+IIC_SCL_B:IICSCL(B)
+SD0_CMDB:SD0CMD(B)
+ALNK0_DAT0B1:AudioLink0Data0(B1)
+ALNK1_DAT0B1:AudioLink1Data0(B1)
+SPDIF_C
+ADC0:ADCChannel0
+PWMCH1H(MCPWM)
+TMR0:Timer0ClockIn
+Wakeup3:PortWakeup3
+SDTAP_CLKD
+AC7911B Datasheet
+5/17
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+6 PA6 I/O 24/16/8/2.4 GPIO
+LCD_D1_A:LCDData1(A)
+SENSOR0_D6_A:Sensor0Data6(A)
+UART0_RXA:Uart0DataIn(A)
+SD0_DAT3B:SD0Data3(B)
+ALNK0_LRCKB1:AudioLink0Word
+Select(B1)
+ALNK1_LRCKB1:AudioLink1Word
+Select(B1)
+FPIN0(MCPWM)
+7 PA5 I/O 24/16/8/2.4 GPIO
+LCD_D2_A:LCDData2(A)
+SENSOR0_D5_A:Sensor0Data5(A)
+UART0_TXA:Uart0DataOut(A)
+SD0_DAT2B:SD0Data2(B)
+AMUX2:SimulatorChannel2
+ALNK0_SCLKB1:AudioLink0Serial
+Clock(B1)
+ALNK1_SCLKB1:AudioLink1Serial
+Clock(B1)
+CAP3:Timer3Capture
+8 PA4 I/O 24/16/8/2.4 GPIO
+LCD_D3_A:LCDData3(A)
+SENSOR0_D4_A:Sensor0Data4(A)
+CLKOUT1:ClockOut1
+SPI2_DOC:SPI2DataOut(C)
+MIC2N:MIC2NChannel
+ALNK0_MCKB1:AudioLink0Master
+Clock(B1)
+ALNK1_MCKB1:AudioLink1Master
+Clock(B1)
+UART0_RXC:Uart0DataIn(C)
+PWMCH0L(MCPWM)
+9 PA3 I/O 24/16/8/2.4 GPIO
+LCD_D4_A:LCDData4(A)
+SENSOR0_D3_A:Sensor0Data3(A)
+SPI2_CLKC:SPI2Clock(C)
+MIC2P:MIC2PChannel
+UART0_TXC:Uart0DataOut(C)
+PWMCH0H(MCPWM)
+10 PA2 I/O 24/16/8/2.4 GPIO
+LCD_D5_A:LCDData5(A)
+SENSOR0_D2_A:Sensor0Data2(A)
+SPI2_DIC:SPI2DataIn(C)
+MIC0P:MIC0PChannel
+TMR0CK(MCPWM)
+11 PA1 I/O 24/16/8/2.4 GPIO
+LCD_D6_A:LCDData6(A)
+SENSOR0_D1_A:Sensor0Data1(A)
+MIC0N:MIC0NChannel
+PWM0:Timer0PWMOutput
+AC7911B Datasheet
+6/17
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+12 PA0 I/O 24/16/8/2.4 GPIO
+LCD_D7_A:LCDData7(A)
+SENSOR0_D0_A:Sensor0Data0(A)
+AMUX0:SimulatorChannel0
+TMR1CK(MCPWM)
+Wakeup2:PortWakeup2
+13 DACL O / DACLeftChannel -
+14 VCM P / VCM -
+15 HPVSS P / AudioGround -
+16 DACVDD P / DACPower -
+17 AHVDD P / AudioPower -
+18 PH9 I/O 24/16/8/2.4 GPIO MIC1P:MIC1PChannel
+19
+PH8 I/O 24/16/8/2.4 GPIO MIC1N:MIC1NChannel
+PH7 I/O 24/16/8/2.4 GPIO
+AMUX1:SimulatorChannel1
+UART1_RXA:Uart1DataIn(A)
+PWMCH5L(MCPWM)
+Wakeup13:PortWakeup13
+20
+PH6 I/O 24/16/8/2.4 GPIO
+MIC3P:MIC3PChannel
+UART1_TXA:Uart1DataOut(A)
+FPIN3(MCPWM)
+PWM2:Timer2PWMOutput
+PH4 I/O 24/16/8/2.4 GPIO AMUX3:SimulatorChannel3FPIN4(MCPWM)
+21 DVDD P / CorePower1.2V -
+22 WFVDD14 P / RFPower1.4V -
+23 WFVDD33A P / RFPower3.3V -
+24 WFRF - / RFAntenna -
+25 WFVDD14 P / RFPower1.4V -
+26 XOSCI I / RFOSCI -
+27 XOSCO O / RFOSCO -
+28 IOVDD P / IOPower3.3V -
+29 PC10 I/O 24/16/8/2.4 GPIO
+SD0_CLKD:SD0Clock(D)
+SPI1_DOB:SPI1DataOut(B)
+ISP_DI_B
+Q-decoder1
+UART2_RXB:Uart2DataIn(B)
+ADC9:ADCChannel9
+TMR5CK(MCPWM)
+PWM3:Timer3PWMOutput
+TOUCH10:TouchInputChannel10
+SDTAP_DATA
+AC7911B Datasheet
+7/17
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+30 PC9 I/O 24/16/8/2.4 GPIO
+SD0_CMDD:SD0CMD(D)
+SPI1_CLKB:SPI1Clock(B)
+ISP_CLK_B
+Q-decoder0
+UART2_TXB:Uart2DataOut(B)
+ADC8:ADCChannel8
+TMR4CK(MCPWM)
+TOUCH9:TouchInputChannel9
+SDTAP_CLKA
+31 PC8 I/O 24/16/8/2.4 GPIO
+SD0_DAT0D:SD0Data0(D)
+SPI1_DIB:SPI1DataIn(B)
+SPDIF_B
+PWMCH2L(MCPWM)
+CAP5:Timer5Capture
+TOUCH8:TouchInputChannel8
+32 PC7 I/O 24/16/8/2.4 GPIO
+SD0_DAT1D:SD0Data1(D)
+SPDIF_A
+PWMCH2H(MCPWM)
+CAP4:Timer4Capture
+TOUCH7:TouchInputChannel7
+33 PC6 I/O 24/16/8/2.4 GPIO
+SD0_DAT2D:SD0Data2(D)
+ALNK0_DAT3A:AudioLink0Data3(A)
+ALNK1_DAT3A:AudioLink1Data3(A)
+TMR3CK(MCPWM)
+PWM5:Timer5PWMOutput
+TOUCH6:TouchInputChannel6
+34
+PC5 I/O 24/16/8/2.4 GPIO
+SD0_DAT3D:SD0Data3(D)
+ALNK0_DAT2A:AudioLink0Data2(A)
+ALNK1_DAT2A:AudioLink1Data2(A)
+TMR2CK(MCPWM)
+PWM4:Timer4PWMOutput
+TOUCH5:TouchInputChannel5
+PC2 I/O 24/16/8/2.4 GPIO
+IIC_SDA_C:IICSDA(C)
+ALNK0_LRCKA:AudioLink0Word
+Select(A)
+ALNK1_LRCKA:AudioLink1Word
+Select(A)
+SD1_DAT0B:SD1Data0(B)
+PWMCH4L(MCPWM)
+CAP1:Timer1Capture
+TOUCH2:TouchInputChannel2
+AC7911B Datasheet
+8/17
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+35 PC1 I/O 24/16/8/2.4 GPIO
+IIC_SCL_C:IICSCL(C)
+ALNK0_SCLKA:AudioLink0Serial
+Clock(A)
+ALNK1_SCLKA:AudioLink1Serial
+Clock(A)
+SD1_CLKB:SD1Clock(B)
+ADC7:ADCChannel7
+PWM1:Timer1PWMOutput
+Wakeup11:PortWakeup11
+TOUCH1:TouchInputChannel1
+36
+PC0 I/O 24/16/8/2.4 GPIO
+CLKOUT0:ClockOut0
+ALNK0_MCKA:AudioLink0Master
+Clock(A)
+ALNK1_MCKA:AudioLink1Master
+Clock(A)
+SD1_CMDB:SD1CMD(B)
+ADC6:ADCChannel6
+PWMCH4H(MCPWM)
+Wakeup10:PortWakeup10
+TOUCH0:TouchInputChannel0
+PB8 I/O 24/16/8/2.4 GPIO SDGAT:SDPowerGate
+37 PD5 I/O 24/16/8/2.4 GPIO SPI0_DOA(0):SPI0DataOut(A)
+SFC_DOA(0):SFCDataOut(A)
+38 PD4 I/O 24/16/8/2.4 GPIO SPI0_CLKA:SPI0Clock(A)
+SFC_CLKA:SFCClock(A)
+39 PD6 I/O 24/16/8/2.4 GPIO SFGAT:FlashPowerGate
+40 PD1 I/O 24/16/8/2.4 GPIO SPI0_DIA(1):SPI0DataIn(A)
+SFC_DIA(1):SFCDataIn(A)
+41 PD0 I/O 24/16/8/2.4 GPIO(pullup) SPI0_CSA:SPI0ChipSelect(A)SFC_CSA:SFCChipSelect(A)
+42 PB1 I/O 24/16/8/2.4 GPIO(pullup)
+ISP_DO
+UART0_TXB:Uart0DataOut(B)
+ADC3:ADCChannel3
+LongPressreset
+TMR1:Timer1ClockIn
+Wakeup8:PortWakeup8
+43 DCVDD14 P / CorePower1.4V -
+44 VBAT P / LDOPower -
+45 SW P / DC-DCSwitchPin -
+46 PGND P / PMUGround -
+AC7911B Datasheet
+9/17
+PIN
+NO. Name I/OType Drive(mA) Function OtherFunction
+47 FUSBDM I/O 10
+USBNegative
+Data
+(pulldown)
+UART1_RXD:Uart1DataIn(D)
+ISP_DI_A
+SPI2_DOB:SPI2DataOut(B)
+IIC_SDA_A:IICSDA(A)
+ADC12:ADCChannel12
+SDTAP_DATB
+48 FUSBDP I/O 10
+USBPositive
+Data
+(pulldown)
+UART1_TXD:Uart1DataOut(D)
+ISP_CLK_A
+SPI2_CLKB:SPI2Clock(B)
+IIC_SCL_A:IICSCL(A)
+ADC13:ADCChannel13
+SDTAP_CLKB
+PAD P / VSS -
+AC7911B Datasheet
+10/17
+2. ElectricalCharacteristics
+2.1 AbsoluteMaximumRatings
+Table2-1
+Symbol Parameter Min Max Unit
+Tamb AmbientTemperature -40 +85 °C
+Tstg Storagetemperature -65 +150 °C
+VBAT SupplyVoltage -0.3 5.5 V
+WFVDD33A RFPower3.3VVoltage -0.3 3.5 V
+AHVDD AudioPowerVoltage -0.3 3.5 V
+WFVDD14 RFPower1.4VVoltage -0.3 1.55 V
+V3.3IO 3.3VIOInputVoltage -0.3 IOVDD+0.3 V
+2.2 PMUCharacteristics
+Table2-2
+Symbol Parameter Min Typ Max Unit TestConditions
+VBAT VoltageInput 2.2 3.7 5.5 V _
+IOVDD Voltageoutput 2.1 3.3 3.5 V LDO5V=5V,200mAloading
+DCVDD14 Voltageoutput 1.2 1.4 1.55 V
+LDOmode:70mAloading
+DC-DCmode:120mAloading
+DVDD Voltageoutput 0.87 1.2 1.32 V LDO5V=5V,100mAloading
+WFVDD33A VoltageInput 2.1 3.3 3.5 V _
+AHVDD VoltageInput 2.1 3.3 3.5 V _
+WFVDD14 VoltageInput 1.2 1.4 1.55 V _
+AC7911B Datasheet
+11/17
+2.3IOInput/OutputElectricalLogicalCharacteristics
+Table2-3
+IOinputcharacteristics
+Symbol Parameter Min Typ Max Unit TestConditions
+VIL
+Low-LevelInput
+Voltage -0.3 _ 0.3*IOVDD V IOVDD=3.3V
+VIH
+High-LevelInput
+Voltage
+0.7*
+IOVDD _ IOVDD+0.3 V IOVDD=3.3V
+IOoutputcharacteristics
+VOL
+Low-LevelOutput
+Voltage _ _ 0.33 V IOVDD=3.3V
+VOH
+High-LevelOutput
+Voltage 2.7 _ _ V IOVDD=3.3V
+2.4InternalResistorCharacteristics
+Table2-4
+Port GeneralOutput HighDrive InternalPull-UpResistor InternalPull-DownResistor Comment
+PA,PC,PD,
+PH,PB1,PB8 8mA 24mA 10K 10K
+1.PB1&PD0defaultpullup
+2.FUSBDM&FUSBDP
+defaultpulldown
+3.Internalpull-up/pull-down
+resistance|accuracy±20%
+FUSBDP
+FUSBDM 10mA _ 1.5K 15K
+AC7911B Datasheet
+12/17
+2.5 DACCharacteristics
+Table2-5
+Parameter Min Typ Max Unit TestConditions
+FrequencyResponse 20 _ 20K Hz
+1KHz/0dB
+10Kohmloading
+WithA-WeightedFilter
+THD+N _ -72 _ dB
+S/N _ 99 _ dB
+OutputSwing _ 0.9 _ Vrms
+DynamicRange _ 93 _ dB
+1KHz/-60dB
+10Kohmloading
+WithA-WeightedFilter
+DACOutputPower 15 _ _ mW 32ohmloading
+2.6ADCCharacteristics
+Table2-6
+Parameter Min Typ Max Unit TestConditions
+DynamicRange _ 87 _ dB
+1KHz/-60dB
+10Kohmloading
+WithA-WeightedFilter
+S/N _ 90 _ dB 1KHz/0dB
+10Kohmloading
+WithA-WeightedFilter
+THD+N _ -72 _ dB
+Crosstalk _ -80 _ dB
+2.7ESDProtection
+Table2-7
+Parameter Typ. Testpin Referencestandard
+HumanBodyMode ±4KV Allpins(exceptWFRF) JEDECEIA/JESD22-A114
+MachineMode ±200V Allpins JEDECEIA/JESD22-A115
+ChargeDeviceModel ±1KV Allpins JEDECEIA/JESD22-C101F
+Latchup
+±200mA AllGPIOpins
+JEDECSTANDARDNO.78E
+1.5xVopmax Allpowerpins
+Note:1.5xVopmax=1.5timesmaximumoperatingvoltage.
+AC7911B Datasheet
+13/17
+3. PackageInformation
+3.1 QFN48(6mm*6mm)
+Figure3-1 AC7911B_QFN48Package
+AC7911B Datasheet
+14/17
+4. PackageTypeSpecification
+①Representsdifferentchips(differentpackagesorbindings)
+②Representsdifferentmemorysizes
+0:Nomemory
+2:2MbitFlash
+4:4MbitFlash
+8:8MbitFlash
+6:16MbitFlash
+3:32MbitFlash
+5:64MbitFlash
+7:128MbitFlash
+A:1Mx16SDRAM
+B:4Mx16SDRAM
+C:16MbitPSRAM
+D:64MbitPSRAM
+AC7911B Datasheet
+15/17
+5. Solder-ReflowCondition
+Figure5-1 ClassificationReflowProfile
+ClassiﬁcationProﬁles Table5-1
+ProﬁleFeature Sn-PbEutecticAssembly Pb-FreeAssembly
+Preheat/Soak
+TemperatureMin(Tsmin) 100℃ 150℃
+TemperatureMax(Tsmax) 150℃ 200℃
+Time(ts)from(TsmintoTsmax) 60-120seconds 60-180seconds
+Averageramp-uprate(TsmaxtoTp) 3℃/secondmax 3℃/secondmax
+Liquidoustemperature(TL)
+Time(tL)maintainedaboveTL
+183℃
+60-150seconds
+217℃
+60-150seconds
+Peakpackagebodytemperature(Tp) SeeTable6-2 SeeTable6-3
+Timewithin5℃ofactual
+PeakTemperature(tp)2 10-30seconds 20-40seconds
+Ramp-downrate(TptoTL) 6℃/secondmax 6℃/secondmax
+Time25℃topeaktemperature 6minutesmax 8minutesmax
+Note1:Alltemperaturesrefertotopsideofthepackage,measuredonthepackagebodysurface.
+Note2:Timewithin5℃ofactualpeaktemperature(tp)specifiedforthereflowprofilesisa“supplier”minimumand“user”
+maximum.
+SnPb-ClassificationTemperature Table5-2
+Package
+Thickness
+Volumemm3
+<350
+Volumemm3
+≥350
+<2.5mm 240+0/-5℃ 225+0/-5℃
+≥2.5mm 225+0/-5℃ 225+0/-5℃
+AC7911B Datasheet
+16/17
+Pb-free-ClassificationTemperature Table5-3
+Package
+Thickness
+Volumemm3
+<350
+Volumemm3
+350-2000
+Volumemm3
+>2000
+<1.6mm 260℃ 260℃ 260℃
+1.6mm-2.5mm 260℃ 250℃ 245℃
+>2.5mm 250℃ 245℃ 245℃
+AC7911B Datasheet
+17/17
+6. RevisionHistory
+Date Revision Description
+2021.08.27 V1.0 InitialRelease
+2021.09.03 V1.1 ModifythedescriptionoftheDACfunction
+2022.07.20 V1.2 Updatedparameter
+2023.03.03 V1.3 Modifythechipfeaturedescription
