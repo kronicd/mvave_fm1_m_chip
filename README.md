@@ -7,6 +7,11 @@ microphone input. Status: draft schematic (`hardware/sd-mic-board/`), not review
 Start with [`docs/FINDINGS.md`](docs/FINDINGS.md): what is known about the FM-1's hardware, why the mic is the
 hard part, and the options for it.
 
+## !!!SLOP WARNING!!!
+
+**This repo is 100% slop. Do not rely on it for anything. Assume everything in here is incorrect.**
+
+
 ## Layout
 
 | Path | What |
