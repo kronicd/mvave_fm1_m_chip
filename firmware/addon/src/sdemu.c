@@ -6,11 +6,14 @@
 
 #include "sd_crc.h"
 
-enum { IN_IDLE = 0, IN_CMD, IN_WTOKEN, IN_WDATA, IN_WCRCH, IN_WCRCL };
+enum { IN_IDLE = 0, IN_CMD, IN_WTOKEN, IN_WDATA, IN_WCRCH, IN_WCRCL };   /* (sdemu.h uses the numbers) */
 enum { OUT_NONE = 0, OUT_DATA };
 enum { D_WAIT = 0, D_TOKEN, D_DATA, D_CRCH, D_CRCL };
 enum { K_REG = 0, K_READ, K_MREAD, K_VENDOR };
-enum { W_SINGLE = 0, W_MULTI, W_VENDOR };
+enum { W_SINGLE = 0, W_MULTI, W_VENDOR };   /* (sdemu.h uses W_MULTI = 1) */
+/* fast paths (sdemu_step): the few states where most bytes go, handled in ~10 instructions */
+enum { F_NONE = SDEMU_F_NONE, F_IDLE = SDEMU_F_IDLE, F_BUSY = SDEMU_F_BUSY, F_DOUT = SDEMU_F_DOUT, F_DIN = SDEMU_F_DIN,
+       F_CMD = SDEMU_F_CMD };
 
 /* R1 bits */
 #define R1_IDLE 0x01u
@@ -75,20 +78,7 @@ static SDEMU_RAM sdemu_buf_t *wr_free(sdemu_t *e)
     return 0;
 }
 
-/* Busy (0x00 on the wire) while the backend still owes us: CMD24 and a stopped CMD25 wait for every write, a CMD25
- * between blocks only for a free buffer, a CMD56 write for its command to have run. */
-static SDEMU_RAM bool busy(const sdemu_t *e)
-{
-    const sdemu_shared_t *sh = e->sh;
-    if (sh->vwr.state != BUF_FREE)
-        return true;
-    bool f0 = sh->wr[0].state == BUF_FREE, f1 = sh->wr[1].state == BUF_FREE;
-    if (e->wbusy_all)
-        return !(f0 && f1);
-    if (e->in == IN_WTOKEN && e->wkind == W_MULTI)
-        return !(f0 || f1);
-    return false;
-}
+#define busy sdemu_busy
 
 /* --- the data stream ------------------------------------------------------------------------------------------- */
 
@@ -183,6 +173,10 @@ static SDEMU_RAM uint8_t stream_byte(sdemu_t *e)
 
 static SDEMU_RAM uint8_t next_out(sdemu_t *e)
 {
+    if (e->has_resend) {                             /* the byte that didn't go out last time */
+        e->has_resend = 0;
+        return e->resend;
+    }
     if (e->tok) {
         uint8_t t = e->tok;
         e->tok = 0;
@@ -229,8 +223,9 @@ static SDEMU_RAM void dispatch(sdemu_t *e)
     sh->stat_cmds++;
 
     if (e->crc_on || idx == 0 || idx == 8) {
-        /* CMD0 and CMD8 are always checked, as on a real card; the rest once CMD59 turned CRCs on */
-        if ((uint8_t)(sd_crc7(e->cmd, 5) << 1 | 1u) != e->cmd[5]) {
+        /* CMD0 and CMD8 are always checked, as on a real card; the rest once CMD59 turned CRCs on. The CRC7 was
+         * worked out byte by byte as the command came in (e->crc7, left-aligned) */
+        if ((uint8_t)(e->crc7 | 1u) != e->cmd[5]) {
             sh->stat_crc_errors++;
             q_put(e, r1(e, R1_CRC));
             return;
@@ -405,6 +400,7 @@ static SDEMU_RAM void rx_byte(sdemu_t *e, uint8_t rx)
         if ((rx & 0xC0u) == 0x40u) {
             e->cmd[0] = rx;
             e->ncmd = 1;
+            e->crc7 = sd_crc7_table[rx];
             e->in = IN_CMD;
             /* a command cuts a data stream at once (CMD12 during CMD18), so the byte after its CRC is 0xFF
              * (the "stuff byte") and the R1 after it is clean */
@@ -414,6 +410,8 @@ static SDEMU_RAM void rx_byte(sdemu_t *e, uint8_t rx)
         return;
     case IN_CMD:
         e->cmd[e->ncmd++] = rx;
+        if (e->ncmd < 6)
+            e->crc7 = sd_crc7_table[e->crc7 ^ rx];
         if (e->ncmd == 6) {
             e->in = IN_IDLE;
             dispatch(e);
@@ -485,7 +483,41 @@ static SDEMU_RAM void rx_byte(sdemu_t *e, uint8_t rx)
 
 /* --- interface ---------------------------------------------------------------------------------------------------- */
 
-SDEMU_RAM uint8_t sdemu_step(sdemu_t *e, uint8_t rx)
+/* Which fast path the next byte can take, if any: only in states where the answer is known without the general
+ * code. Busy can only END behind our back (the backend frees a buffer), never start: F_IDLE is safe to keep. */
+static SDEMU_RAM void pick_fast(sdemu_t *e)
+{
+    e->fast = F_NONE;
+    if (e->tok || e->qh != e->qt || e->has_resend)
+        return;
+    bool maybe_busy = e->wbusy_all || e->sh->vwr.state != BUF_FREE || e->in == IN_WTOKEN;
+    if (e->out == OUT_DATA) {
+        if (e->dph == D_DATA && e->dleft > 1 && e->in == IN_IDLE)
+            e->fast = F_DOUT;
+        return;
+    }
+    switch (e->in) {
+    case IN_IDLE:
+        e->fast = maybe_busy ? F_BUSY : F_IDLE;
+        return;
+    case IN_WTOKEN:
+        e->fast = F_BUSY;
+        return;
+    case IN_WDATA:
+        if (e->wbuf && e->wn < SDEMU_BLOCK)
+            e->fast = F_DIN;
+        return;
+    case IN_CMD:
+        if (e->ncmd < 5 && !maybe_busy)
+            e->fast = F_CMD;
+        return;
+    default:
+        return;
+    }
+}
+
+/* the general path: every byte the fast paths don't take */
+static SDEMU_RAM uint8_t step_slow(sdemu_t *e, uint8_t rx)
 {
     if (e->sh->card == CARD_ABSENT) {                /* an empty slot: never answers */
         if (e->in != IN_IDLE || e->out != OUT_NONE || !e->idle) {
@@ -497,16 +529,30 @@ SDEMU_RAM uint8_t sdemu_step(sdemu_t *e, uint8_t rx)
             e->app = false;
             e->crc_on = false;
         }
+        e->fast = F_NONE;
         return 0xFF;
     }
     if (e->wbusy_all && e->sh->wr[0].state == BUF_FREE && e->sh->wr[1].state == BUF_FREE)
         e->wbusy_all = false;
     rx_byte(e, rx);
-    return next_out(e);
+    uint8_t out = next_out(e);
+    pick_fast(e);
+    return out;
+}
+
+SDEMU_RAM uint8_t sdemu_step_slow(sdemu_t *e, uint8_t rx) { return step_slow(e, rx); }
+
+SDEMU_RAM void sdemu_unsend(sdemu_t *e, uint8_t b)
+{
+    e->resend = b;
+    e->has_resend = 1;
+    e->fast = F_NONE;
 }
 
 SDEMU_RAM void sdemu_deselect(sdemu_t *e)
 {
+    e->fast = F_NONE;
+    e->has_resend = 0;
     q_clear(e);
     e->tok = 0;
     if (e->out == OUT_DATA)

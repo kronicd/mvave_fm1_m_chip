@@ -90,12 +90,15 @@ void __not_in_flash_func(bus_core1_main)(void)
             uint8_t rx = (uint8_t)*rxf;
             uint8_t out = sdemu_step(&g_eng, rx);
             /* The reply is for byte k + 2, and lands there only if byte k + 1 is still on the wire. If it's already
-             * in (we were late), its slot has gone: drop the reply rather than send it a byte late, which would
-             * shift every later byte (a write's data response, above all). That byte goes out as X instead. */
-            if (p->fstat & rx_empty)
+             * in (we were late), its slot has gone (it goes out as X): queuing the reply now would shift every later
+             * byte by one, for good. So hand it back: the engine sends it in the next slot, one byte late, which
+             * the host's polling (R1, data tokens, busy) takes in its stride. */
+            if (p->fstat & rx_empty) {
                 *txf = (uint32_t)out << 24;
-            else
+            } else {
                 g_bus_late++;
+                sdemu_unsend(&g_eng, out);
+            }
             was_sel = true;
             continue;
         }
