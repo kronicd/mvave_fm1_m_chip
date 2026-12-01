@@ -1,8 +1,10 @@
 # FM-1 SD + mic addon
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
-microphone input. Status: draft schematic (`hardware/sd-mic-board/`), not reviewed, not laid out. RP2354 firmware
-(`firmware/addon/`) builds and passes its host tests; not run on hardware.
+microphone input. Status: draft schematic (`hardware/sd-mic-board/`), ERC'd, not reviewed, not laid out. RP2354
+firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
+and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
+[`todo.md`](todo.md).
 
 Start with [`docs/FINDINGS.md`](docs/FINDINGS.md): what is known about the FM-1's hardware, why the mic is the
 hard part, and the options for it.
@@ -16,6 +18,7 @@ hard part, and the options for it.
 
 | Path | What |
 |---|---|
+| `todo.md` | What's done and what's left: bring-up, board changes, decisions |
 | `docs/FINDINGS.md` | Hardware facts relevant to this addon, mic options, open questions |
 | `docs/soc-ac791n/` | JieLi AC791N / AC7911B (the FM-1's SoC) docs from JieLi's SDK |
 | `docs/soc-ac791n/datasheet/` | AC7911B QFN-48 datasheet V1.3 (the FM-1's package), AC791N selection table |
@@ -25,12 +28,12 @@ hard part, and the options for it.
 | `docs/fm1-board/photos/` | FM-1 PCB photos: `ip2k_*` from ip2k/lunar-modulator, `aroum_*` from aroum/fm1-custom-fw |
 | `docs/fm1-board/j12/` | J12 (LCD connector) annotated photos and case measurements, from w0ts/optimist |
 | `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43434 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM |
-| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
+| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
 | `firmware/addon/` | The RP2354 firmware: SD card emulation, real card, mic, CMD56. See its README |
 | `firmware/common/` | The CMD56 protocol (`fmx_proto.h`) and the FM-1 side's client (`fmx_client.c`). See its README |
 | `firmware/common/examples/` | Sample code for FM-1 firmware: `mic_example.c` (mic live feed, WAV recording) |
-| `.toolchain/` | `fetch.sh` sets up CMake, Arm GCC, Pico SDK, picotool here (the rest is ignored by git) |
-| `docs/parts/` | Datasheets: ICS-43434 mic, PCM182x ADC, SJ3-3506x jack |
+| `.toolchain/` | `fetch.sh` sets up the build and test tools here, for macOS x86_64 and Linux x86_64: Arm GCC, Pico SDK, picotool, pioasm, epio, a Python venv (the rest is ignored by git) |
+| `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43434 mic, PCM182x ADC, SJ3-3506x jack |
 | `refs/` | Shallow copies of the community repos (no `.git`). See `refs/README.md` |
 
 No official FM-1 schematic is public. Everything about the FM-1 board here is community reverse engineering,
@@ -38,7 +41,8 @@ from photos, probing and firmware.
 
 ## Firmware
 
-- **Addon (RP2354):** `firmware/addon/`. `sh .toolchain/fetch.sh` once, then `firmware/addon/build.sh`.
+- **Addon (RP2354):** `firmware/addon/`. `sh .toolchain/fetch.sh` once, then `firmware/addon/build.sh` (the DMA
+  bus path; add `bytes` for the per-byte one) and `make -C firmware/addon/tests`.
 - **FM-1 side:** not written. Any firmware with an SD driver can use `firmware/common/fmx_client.c` to find the
   addon and read the mic (see "Using the mic" below). Candidate bases: SLOOP (`refs/isod89_sloop-fm1`, GPL-3.0), Optimist (`refs/w0ts_optimist`,
   GPL-3.0, already streams samples from SD), or fm1-base / felucca-bsp (MPL-2.0).

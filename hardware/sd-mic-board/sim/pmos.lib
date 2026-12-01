@@ -1,0 +1,10 @@
+* Generic MOSFET models for usb_power.sh: not the parts' real curves, only their polarity and rough values.
+* A generic P-channel enhancement MOSFET, close to the AO3401A: Vth about -0.9 V, a few tens of mOhm fully on, and its
+* body diode drain (anode) -> source (cathode): every enhancement MOSFET's, from the body tied to the source.
+.model PM PMOS (LEVEL=1 VTO=-0.9 KP=20 LAMBDA=0)
+.model DBODY D (IS=1e-12 N=1.0 RS=0.05)
+.subckt PFET D G S
+M1 D G S S PM
+Dbody D S DBODY
+.ends
+.model NM NMOS (LEVEL=1 VTO=2.5 KP=0.05)

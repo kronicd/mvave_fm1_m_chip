@@ -18,6 +18,11 @@ C0402 = "Capacitor_SMD:C_0402_1005Metric"
 R0402 = "Resistor_SMD:R_0402_1005Metric"
 SOT235 = "Package_TO_SOT_SMD:SOT-23-5"
 TP = "TestPoint:TestPoint_Pad_D1.5mm"
+SOT233 = "Package_TO_SOT_SMD:SOT-23-3"
+SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
+# The USB-A plug is the board itself: four contact pads on a tongue at its edge, no part (DESIGN.md, "USB for
+# programming"). A footprint of our own, still to draw at layout from a proven PCB-plug design.
+USB_PLUG = "usbplug:USB_A_Plug_PCB_Edge"
 FPC10 = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20"   # (Optimist's footprint for C3446068)
 
 # J12 as probed (refs/w0ts_optimist/hardware/research/archive-v6-tested/DESIGN.md): pins 6, 8, 9 unknown, passed through
@@ -35,6 +40,15 @@ def C(ref, value, a, b, group, fp=C0603, lcsc=""):
 
 def T(ref, net, label, group):
     return (ref, "Connector:TestPoint", label, TP, "", group, {"1": net})
+
+
+def SW(ref, a, b, label, group):    # a 5.1 x 5.1 mm tactile switch to GND (TS-1187A, Basic)
+    return (ref, "Switch:SW_Push", label, "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "C318884", group,
+            {"1": a, "2": b})
+
+
+# Parts that are copper on the board, not parts: never in the BOM (the generator also leaves out TP, JP and #FLG).
+BOARD_ONLY = {"J4"}
 
 
 PARTS = [
@@ -111,6 +125,12 @@ PARTS = [
     C("C23", "100nF", "1V1", "GND", "mcu"),                     # (DVDD x3)
     R("R10", "1k", "QSPI_SS", "BOOTSEL", "mcu"),
     T("TP10", "BOOTSEL", "BOOT (to GND)", "mcu"),
+    # BOOTSEL and RESET buttons (DESIGN.md, "USB for programming"): hold BOOTSEL, tap RESET, and the bootrom shows
+    # up as a USB drive. RUN has a pull-up and a cap, as on the Pico; RESET pulls it low.
+    SW("SW1", "BOOTSEL", "GND", "BOOTSEL", "mcu"),
+    SW("SW2", "RUN", "GND", "RESET", "mcu"),
+    R("R16", "10k", "RUN", "3V3", "mcu"),
+    C("C26", "100nF", "RUN", "GND", "mcu"),
     ("Y1", "Device:Crystal_GND24", "12MHz ABM8-272-T3", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm", "C20625731", "mcu",
      {"1": "XIN", "2": "GND", "3": "XTAL_OUT", "4": "GND"}),
     R("R11", "1k", "XOUT", "XTAL_OUT", "mcu"),
@@ -122,6 +142,32 @@ PARTS = [
     T("TP18", "EXT_SEL", "EXT SEL (595 Q)", "mcu"), T("TP19", "SPARE_ADC0", "ADC0", "mcu"),
     R("R14", "1k", "LED", "LED_A", "mcu"),
     ("D1", "Device:LED_Small", "LED", "LED_SMD:LED_0603_1608Metric", "", "mcu", {"1": "GND", "2": "LED_A"}),
+
+    # --- USB for programming (DESIGN.md): the board's edge is a USB-A plug, used with the board out of the FM-1 ----
+    ("J4", "Connector:USB_A", "USB-A plug (PCB edge pads)", USB_PLUG, "", "usb",
+     {"1": "VBUS", "2": "USB_DM_PAD", "3": "USB_DP_PAD", "4": "GND", "SH": NC}),     # (no shell: bare pads)
+    # ESD at the pads (bare pads get touched): SRV05-4, Preferred Extended. IO1 = D+, IO2 = D-, VP = VBUS.
+    ("U6", "Power_Protection:SRV05-4", "SRV05-4", SOT236, "C7420376", "usb",
+     {"1": "USB_DP_PAD", "2": "GND", "3": "USB_DM_PAD", "4": NC, "5": "VBUS", "6": NC}),
+    # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
+    C("C50", "1uF", "VBUS", "GND", "usb"),
+    ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "usb",
+     {"1": "GND", "2": "3V3_USB", "3": "VBUS"}),
+    C("C51", "1uF", "3V3_USB", "GND", "usb"),
+    # U7's output onto the rail through Q1, a P-MOSFET switched by VBUS (an ideal diode, all Basic parts). With USB,
+    # Q2 pulls Q1's gate low and Q1 is fully on: about 1 mV lost at 40 mA, where a Schottky lost 0.3-0.45 V and left
+    # the USB PHY below its 3.135 V minimum (DESIGN.md). Without USB, R17 holds Q1's gate at the rail and Q1 is off;
+    # its body diode (drain = anode, on the LDO side) then blocks the FM-1's 3.3 V from back-feeding the LDO.
+    # Q2's gate is driven from VBUS directly (through R18): a divider let a 2.5 V-threshold 2N7002 drop out at 4.75 V
+    # USB. R19 holds it low when VBUS floats. Simulated in ngspice over Vth 1.0-2.5 V and VBUS 4.75-5.25 V (DESIGN.md).
+    ("Q1", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", "C15127", "usb",
+     {"1": "Q1_G", "2": "3V3", "3": "3V3_USB"}),                     # (G, S on the rail, D on the LDO)
+    R("R17", "100k", "Q1_G", "3V3", "usb"),
+    ("Q2", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "usb",
+     {"1": "Q2_G", "2": "GND", "3": "Q1_G"}),                        # (G, S, D)
+    R("R18", "10k", "VBUS", "Q2_G", "usb"),
+    R("R19", "100k", "Q2_G", "GND", "usb"),
+    ("#FLG08", "power:PWR_FLAG", "PWR_FLAG", "", "", "usb", {"1": "VBUS"}),   # (VBUS comes from the computer)
 
     # --- The card, owned by the MCU (4-bit SD) --------------------------------------------------------------------
     ("J1", "Connector:Micro_SD_Card_Det1", "TF-01A push-push", "sdboard:TF-SMD_TF-01A", "C91145", "card",

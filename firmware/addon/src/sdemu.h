@@ -90,6 +90,50 @@ uint8_t sdemu_idle_byte(const sdemu_t *e);          /* what the PIO sends when n
  * next time instead, one byte late: harmless for everything the host polls for (R1, data tokens, busy). */
 void sdemu_unsend(sdemu_t *e, uint8_t b);
 
+/* --- the buffer API: the same engine, a whole command or block at a time -------------------------------------------
+ * For the DMA bus path (todo.md section 2), where core 1 reacts per command and per block, not per byte. Use it
+ * INSTEAD of sdemu_step() while a selection lasts (sdemu_deselect() ends one either way); the timing contract above
+ * becomes the caller's job: R1 within 1-8 bytes of the command, the data response in the byte after the CRC.
+ *   sdemu_command()   a complete 6-byte command frame, its CRC7 checked here. Returns false on an empty slot (no
+ *                     answer at all). Otherwise the reply is ready:
+ *   sdemu_reply()     pops the reply bytes (R1, then R2/R3/R7's extra bytes, or a data error token) into dst (>= 8).
+ *   sdemu_data_out()  a read command's data: token + data + CRC16 into dst, up to max bytes. 0: not ready yet (the
+ *                     backend is fetching it: ask again); otherwise the bytes so far. A CMD18 goes on with the next
+ *                     block after the previous one was taken whole; CMD12 (sdemu_command) cuts it.
+ *   sdemu_write_token()  the host sent t while a write waits for its start token. Returns 0 if no block follows
+ *                     (0xFD, CMD25's stop, is handled here; anything else is ignored), else the data response the
+ *                     engine can promise now: 0x05, or 0x0D when it has no buffer for the block. The caller queues
+ *                     it ahead of the block (the CRC is only known once the block is in); sdemu_write_block()
+ *                     then says what really became of it.
+ *   sdemu_streaming() / sdemu_wants_block()  a data stream is going out / a write waits for its start token.
+ *   sdemu_write_block()  that block's 512 data bytes and its CRC16 as received: returns the data response token
+ *                     (0x05, 0x0B, 0x0D), and has handed an accepted block to the backend.
+ *   sdemu_busy_now()  the card holds DO low (a write still on its way to the real card).
+ */
+bool sdemu_command(sdemu_t *e, const uint8_t cmd[6]);
+bool sdemu_command_crc(sdemu_t *e, const uint8_t cmd[6], uint8_t crc7);   /* the same, its CRC7 already worked out
+                                                                             * (sd_crc7(cmd, 5), unshifted) */
+/* A read command's next block whole, for a DMA stream: 1 and *data / *len / *crc (the caller sends 0xFE, the data,
+ * the CRC16), 0 while the backend is fetching it, or -token: a data error token goes out instead. *data points
+ * into the engine's buffer: copy it out, then call sdemu_data_block_done(), which frees that buffer for the backend
+ * (and moves a CMD18 on to its next block). */
+int sdemu_data_block(sdemu_t *e, const uint8_t **data, unsigned *len, uint16_t *crc);
+void sdemu_data_block_done(sdemu_t *e);
+unsigned sdemu_reply(sdemu_t *e, uint8_t *dst);
+unsigned sdemu_data_out(sdemu_t *e, uint8_t *dst, unsigned max);
+uint8_t sdemu_write_token(sdemu_t *e, uint8_t t);
+bool sdemu_streaming(const sdemu_t *e);
+bool sdemu_wants_block(const sdemu_t *e);
+bool sdemu_crc_on(const sdemu_t *e);               /* CMD59 turned CRC checking on */
+uint8_t sdemu_write_block(sdemu_t *e, const uint8_t *data, uint16_t crc);
+bool sdemu_busy_now(sdemu_t *e);
+/* A block that is not collected first: after sdemu_write_token() accepted a start token, the caller copies the 512
+ * bytes straight to sdemu_write_dest() (0: no buffer free, the data is dropped), working the CRC16 out as it goes,
+ * and ends the block with sdemu_write_end(): the CRC16 it received and the one it calculated. Returns the data
+ * response, as sdemu_write_block() does (which is these three steps with the copy and the CRC done here). */
+uint8_t *sdemu_write_dest(sdemu_t *e);
+uint8_t sdemu_write_end(sdemu_t *e, uint16_t rx_crc, uint16_t calc_crc);
+
 /* fast paths: the states most bytes arrive in, handled inline in core 1's loop */
 enum { SDEMU_F_NONE = 0, SDEMU_F_IDLE, SDEMU_F_BUSY, SDEMU_F_DOUT, SDEMU_F_DIN, SDEMU_F_CRCH, SDEMU_F_CMD };
 

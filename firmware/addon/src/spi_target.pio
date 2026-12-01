@@ -7,32 +7,55 @@
 ;
 ; The pins are numbers here (pins.h must agree): CS = GPIO2 (the LCD's CS: high = the card is selected), SCK = GPIO3.
 ; Run with the input synchronizers bypassed on GPIO2..4 (bus.c), so an edge is seen within a cycle.
+; sd_spi_target's EXECCTRL needs JMP_PIN = CS and STATUS = TX level < 1 (bus.c).
 ;
 ; Timing at 150 MHz (6.7 ns per instruction): MISO changes about 2 cycles after SCK falls; MOSI is sampled about
-; 1 cycle after SCK rises. The byte boundary (push, pull, set) runs in the high phase of the last bit. That holds to
-; ~20 MHz SPI. The FM-1 lowers its clock on CRC errors (Optimist sd_clock_probe), and 30 MHz needs CMD6's high speed,
+; 1 cycle after SCK rises. Both phases take 3 instructions, so it holds to 20 MHz SPI (epio-tested, tests/pio).
+; The FM-1 lowers its clock on CRC errors (Optimist sd_clock_probe), and 30 MHz needs CMD6's high speed,
 ; which sdemu refuses.
 
 .define PUBLIC CS_GPIO 2
 .define PUBLIC SCK_GPIO 3
 
 .program sd_spi_target
+; Every bit runs the same instructions: the byte boundary is found by the shift counters (PUSH IFFULL / PULL IFEMPTY
+; at 8 bits, SHIFTCTRL's thresholds: bus.c), not by a loop counter, so there is no slow path at the boundary. Each SCK
+; phase is 3 instructions, so a bit fits in 7.5 cycles: 20 MHz at 150 MHz.
+;   low phase:  the bit on MISO; the next byte if that was the last one (or X: PULL NOBLOCK on an empty FIFO); CS
+;   high phase: MOSI sampled; the byte to core 1 if it is whole
+; The order is the lockstep (sdemu.h): byte k + 1's reply is pulled in byte k's last low phase, before byte k is
+; pushed in its last high phase, so whatever core 1 queues after seeing byte k goes out in byte k + 2, however fast.
+; Self-aligning: CS is checked at the start of every bit (jmp pin = LCD_CS, bus.c), in the low phase of SCK. A host
+; changes CS while SCK is idle low, so the check sees it before the LCD's first clock: no stray bit is shifted in.
+; When the LCD takes the bus, a marker word goes into the RX FIFO in order with the bytes, and the state machine
+; waits for CS to come back, drops stale TX bytes and the partial byte, and restarts at entry. Core 1 only has to
+; notice the marker (a word above 0xFF: real bytes are 0..0xFF), drop the replies it queued late, and set X.
 public entry:
-    pull noblock            ; (after a restart) the first byte: X if nothing is queued
-    set y, 7
+    pull noblock            ; the first byte: X if nothing is queued (a fresh OSR: its count is full)
 .wrap_target
 bit:
-    out pins, 1             ; next bit on MISO (the falling edge has just passed)
-    wait 1 gpio CS_GPIO     ; stop here while the LCD is selected: at most one stray bit; bus.c restarts us
+    out pins, 1             ; (low) the bit on MISO; on a byte's last bit, this empties the OSR ...
+    pull ifempty noblock    ; (low) ... so the next byte (or X) is taken here, BEFORE this byte reaches core 1
+    jmp pin, selected       ; (low) CS high: the card is selected
+    jmp realign             ; the LCD has the bus
+selected:
     wait 1 gpio SCK_GPIO
-    in pins, 1              ; sample MOSI on the rising edge
-    jmp y-- low
-    push noblock            ; last bit in: the byte to core 1 ...
-    pull noblock            ; ... and the next byte out (core 1 queued it two bytes ago, or X)
-    set y, 7
-low:
+    in pins, 1              ; (high) sample MOSI
+    push iffull noblock     ; (high) at a byte boundary: the byte to core 1
     wait 0 gpio SCK_GPIO
 .wrap
+realign:
+    mov isr, ~null
+    push block              ; marker: "deselected" (blocks only if core 1 is 4+ bytes behind)
+    wait 1 gpio CS_GPIO     ; the card is selected again
+drain:
+    mov y, status           ; all ones when the TX FIFO is empty (STATUS_N = 1)
+    jmp !y, pop
+    mov isr, null           ; (and the partial byte's count: a fresh ISR)
+    jmp entry
+pop:
+    pull noblock            ; a reply for a byte of the old selection: drop it
+    jmp drain
 
 .program sd_spi_guard
 .wrap_target

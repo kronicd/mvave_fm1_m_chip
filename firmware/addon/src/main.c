@@ -48,11 +48,11 @@ static void console_task(void)
     if (c == PICO_ERROR_TIMEOUT)
         return;
     if (c == 's') {
-        printf("card %d, %lu sectors; cmds %lu, crc errors %lu, write errors %lu, bus late %lu; mic %s, level %lu, dropped %lu\n",
+        printf("card %d, %lu sectors; cmds %lu, crc errors %lu, write errors %lu; mic %s, level %lu, dropped %lu\n",
                g_shared.card, (unsigned long)g_shared.sectors, (unsigned long)g_shared.stat_cmds,
                (unsigned long)g_shared.stat_crc_errors, (unsigned long)g_shared.write_errors,
-               (unsigned long)g_bus_late, mic_running() ? "on" : "off", (unsigned long)mic_level(),
-               (unsigned long)mic_dropped());
+               mic_running() ? "on" : "off", (unsigned long)mic_level(), (unsigned long)mic_dropped());
+        bus_report();
     } else if (c == 'm') {
         if (mic_running())
             mic_stop();
@@ -75,17 +75,21 @@ static void console_task(void)
 
 int main(void)
 {
-    /* The RP2354 runs at its default 150 MHz: spi_target.pio's timing and the mic's exact 44117.647 Hz assume it */
-    stdio_init_all();
-    gpio_init(PIN_LED);
-    gpio_set_dir(PIN_LED, true);
-
+    /* The RP2354 runs at its default 150 MHz: spi_target.pio's timing and the mic's exact 44117.647 Hz assume it.
+     *
+     * The bus first, before anything else: the FM-1 and the addon power up together (J12 pin 7), and the FM-1's
+     * drivers give up after a few CMD0s with no answer (m-bootloader: 20, in well under a millisecond). From the moment
+     * core 1 runs, the card answers as "still starting" (CARD_INIT: R1 idle, ACMD41 not done), which every driver
+     * waits through for about 1 s. card_task() then makes it CARD_READY, or CARD_ABSENT if the socket is empty. */
     sd_crc_init();
     sdemu_init(&g_eng, &g_shared);
-    g_shared.card = CARD_ABSENT;
+    g_shared.card = CARD_INIT;
     bus_init();
     multicore_launch_core1(bus_core1_main);
 
+    stdio_init_all();
+    gpio_init(PIN_LED);
+    gpio_set_dir(PIN_LED, true);
     card_init();
     mic_init();
     printf("\nFMX addon %d.%d, sys %lu MHz\n", FW_MAJOR, FW_MINOR, (unsigned long)(clock_get_hz(clk_sys) / 1000000u));

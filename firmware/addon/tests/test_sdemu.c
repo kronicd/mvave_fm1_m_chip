@@ -605,7 +605,7 @@ int main(void)
 {
     sd_crc_init();
     disk = malloc((size_t)DISK_SECTORS * 512);
-    uint8_t v[9] = "123456789";
+    uint8_t v[9] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'};
     CHECK(sd_crc16(v, 9) == 0x31C3, "CRC16-CCITT (XMODEM) check value");
     uint8_t c0[5] = {0x40, 0, 0, 0, 0};
     CHECK((sd_crc7(c0, 5) << 1 | 1) == 0x95, "CMD0's CRC");

@@ -1,7 +1,7 @@
 # Compatibility tests: the addon against the FM-1 firmwares' own SD code
 
 These tests run the SD drivers of the FM-1 firmwares on the host and point them at the addon's card emulator
-(`../../src/sdemu.c`) instead of a card. If one of these drivers can't use the addon, a test here should fail
+(`../../src/sdemu.c`, through either bus path) instead of a card. If one of these drivers can't use the addon, a test here should fail
 before anyone flashes anything.
 
 ```sh
@@ -25,8 +25,8 @@ SLOOP and Clipper have no SD driver.
 ## The wire
 
 `emu_wire.c` puts the emulator and its backend (on a RAM disk) behind a small `ew_*` interface. That keeps each
-driver in its own compile unit, so their names (`sd_crc7`, `sd_cmd`, ...) don't clash with the emulator's. It
-models the wire as `bus.c` runs it on the RP2354:
+driver in its own compile unit, so their names (`sd_crc7`, `sd_cmd`, ...) don't clash with the emulator's. By
+default it models the wire as `bus.c` runs it on the RP2354:
 
 - the emulator's reply to host byte k arrives at byte k + 2;
 - at each deselect, X (the idle byte) is set: the first two bytes after a reselect are 0x00 while a write is busy,
@@ -38,8 +38,26 @@ models the wire as `bus.c` runs it on the RP2354:
 - the real card can start late (`init_ms`), be pulled (`ew_card_out`) and come back (`ew_card_in`);
 - the mic is a mock: a ramp, 10 samples a ms.
 
-The wire has no clock speed, so these tests check the protocol, not the timing. Whether the PIO and core 1 keep up
-at 15–20 MHz can only be checked on hardware.
+With `EW_DMA=1` it models the DMA path (`bus_dma.c`) instead and runs the real `dmabus.c` (core 1's logic) behind it:
+an RX ring the host's bytes land in (and a marker word at each deselect), a 4-deep TX FIFO the PIO pulls a byte from
+at each byte boundary (X when it is empty), a TX DMA stream, and the RX channel's write address and the TX FIFO
+register, which `dmabus.c` reads and writes directly, as on the board. Two knobs:
+
+- `EW_SERVICE=n`: core 1 looks at the ring only every n bytes (or every byte while a deadline is near). The drivers
+  pass up to n = 9 and fail at 10: R1 lands after they stop polling.
+- `EW_R1_DELAY=n`: dispatching a command takes core 1 n byte times. The drivers pass up to 8 and fail at 9. That is
+  the limit `../timing/step_cost.py --dma` judges core 1's measured dispatch time by.
+
+- `EW_STOP_DELAY=n`: core 1 takes n bytes to see CMD25's stop token, so busy starts late. m-apps fails at n = 1: it
+  polls for busy from the byte after the stuff byte. That's the stop token's real limit, which `dmabus_poll()` meets;
+  `make` checks m-apps does fail at 1, so a model that stopped modelling it would show.
+- `EW_BOOT_MS=n` (either path): the addon itself starts n ms late, silent until then, as if the FM-1 sent its CMD0s
+  before the RP2354 was up. Every driver gives up when it misses them (see `../../../../todo.md`, the FM-1's boot).
+
+`make` runs all four drivers through the byte path, the DMA path at n = 1, 2, 4, 8, and dispatch at 8.
+
+The wire has no clock speed, so these tests check the protocol and the deadlines in byte times, not cycles. Core 1's
+cycles are measured in `../timing/` and the PIO's in `../pio/`; the pads and the DMA hardware only on a board.
 
 ## What they found
 

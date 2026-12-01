@@ -4,7 +4,6 @@ at its end (no wires), so the drawing reads as the netlist; KiCad's ERC can chec
 bom.csv next to it.
 
     python3 hardware/tools/make_schematic.py hardware/sd-mic-board
-    python3 hardware/tools/make_schematic.py hardware/mic-board
 
 Before writing, it checks: every symbol pin is in the part's map (a net or NC), every map key is a real pin, every
 net has at least two pins, and no net is driven by two power outputs. Layout is automatic and plain: parts in
@@ -28,6 +27,11 @@ _mod = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mod)
 PARTS = _mod.PARTS
 TITLE = getattr(_mod, "TITLE", NAME)
+BOARD_ONLY = set(getattr(_mod, "BOARD_ONLY", ()))   # copper on the board (a PCB-edge plug), not parts: not in the BOM
+
+
+def in_bom(ref):
+    return not ref.startswith(("#", "TP", "JP")) and ref not in BOARD_ONLY
 NS = uuid.uuid5(uuid.UUID("3b0f6a52-8c1e-4f7d-9a21-5e6d7c8b9a10"), NAME)
 ROOT = str(uuid.uuid5(NS, "root"))
 G = 2.54
@@ -151,9 +155,9 @@ for ref, lib, value, fp, lcsc, group, out in resolved:
     pins = SYMS[lib][1]
     flag = ref.startswith("#")
     ys = [p["y"] for p in pins]
-    in_bom = "no" if flag or ref.startswith(("TP", "JP")) else "yes"
+    bom_flag = "yes" if in_bom(ref) else "no"
     pin_txt = " ".join(f'(pin "{n}" (uuid "{uid(ref, "pin", n)}"))' for n in dict.fromkeys(p["number"] for p in pins))
-    lines.append(f'(symbol (lib_id "{lib}") (at {x} {y} 0) (unit 1) (exclude_from_sim no) (in_bom {in_bom})'
+    lines.append(f'(symbol (lib_id "{lib}") (at {x} {y} 0) (unit 1) (exclude_from_sim no) (in_bom {bom_flag})'
                  f' (on_board {"no" if flag else "yes"}) (dnp no) (uuid "{uid(ref)}")'
                  f' {prop("Reference", ref, x, round(y - max(ys) - 2.54, 2), flag)}'
                  f' {prop("Value", value, x, round(y - min(ys) + 2.54, 2), flag)}'
@@ -189,7 +193,7 @@ with open(os.path.join(HERE, "nets.txt"), "w") as f:
 
 bom = collections.defaultdict(list)
 for ref, lib, value, fp, lcsc, group, out in resolved:
-    if not ref.startswith(("#", "TP", "JP")):
+    if in_bom(ref):
         bom[(value, fp, lcsc)].append(ref)
 with open(os.path.join(HERE, "bom.csv"), "w") as f:
     f.write("Comment,Designator,Footprint,LCSC,Qty\n")

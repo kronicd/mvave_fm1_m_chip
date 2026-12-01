@@ -97,7 +97,9 @@ card and answers as an SD card in SPI mode. Behind it, it owns the real card (4-
   I/O. So there's no select line, no swap and no soldering.
 - It works because the FM-1's SD drivers allow 100 ms for a read's data token, 600 ms of write busy and 1 s for
   card start-up (`refs/w0ts_optimist/firmware/src/storage/sd/sd_mmc.c`, `refs/w0ts_fm1-base/device/sd.c`). The
-  tight limit is the command reply: within about 8 bytes, roughly 7 µs at 12 MHz. Prototype that first.
+  tight limit is the command reply. Measured since against the four drivers (`firmware/addon/tests/compat`): they
+  take R1 up to 8 bytes late and fail at 9. The firmware meets it (`todo.md`, section 1); a board still has to
+  confirm it.
 - The risk: a bug in the MCU firmware takes the card away from every FM-1 firmware. Test it against m-bootloader,
   m-apps, Optimist and SLOOP.
 
@@ -119,4 +121,6 @@ board) to limit feedback.
 4. Where in the case can a mic hole go without picking up the speaker or key noise?
 5. What can J12 pin 7 (3.3 V) supply? The addon may draw up to about 150 mA.
 6. Firmware owner: extend SLOOP, Optimist or fm1-base? Optimist already streams samples from SD, so
-   record-to-SD fits there with the least new work.
+   record-to-SD fits there with the least new work. (SLOOP has no SD driver: `firmware/addon/tests/compat/README.md`.)
+7. How long does the FM-1 take from power-on to its firmware's first SD access? Only Optimist's SD build probes the
+   card at boot, once (`todo.md`, section 5); the RP2354 needs about 2–8 ms to answer.

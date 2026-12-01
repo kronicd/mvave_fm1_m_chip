@@ -22,9 +22,19 @@ pico_sdk_init()
 set(FATFS_SD_PATH ${CMAKE_CURRENT_LIST_DIR}/../../.toolchain/no-OS-FatFS CACHE PATH "carlk3's library")
 add_subdirectory(${FATFS_SD_PATH}/src no-OS-FatFS)
 
+# The bus: bus_dma.c (the default: DMA moves the bytes, core 1 works per command and per block: dmabus.c), or, with
+# -DFMX_BUS_DMA=OFF, bus.c (core 1 steps every byte). The DMA path is the one that fits core 1's budget at 20 MHz
+# (todo.md, section 1); bus.c is kept to compare against during bring-up.
+option(FMX_BUS_DMA "SPI bus by DMA (bus_dma.c) instead of per byte (bus.c)" ON)
+if(FMX_BUS_DMA)
+    set(BUS_SRC src/bus_dma.c src/dmabus.c)
+else()
+    set(BUS_SRC src/bus.c)
+endif()
+
 add_executable(fmx_addon
     src/main.c
-    src/bus.c
+    ${BUS_SRC}
     src/card.c
     src/mic.c
     src/sdemu.c

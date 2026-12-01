@@ -1,7 +1,9 @@
 # SD + mic board: design (draft 0, schematic only)
 
-**Status:** schematic generated from `netlist.py`, net-checked by `make_schematic.py` and parsed by kiutils.
-It has **not** been opened in KiCad, ERC'd, laid out, reviewed or built. Treat every value as a first pass.
+**Status (2026-12-02):** schematic generated from `netlist.py`, net-checked by `make_schematic.py`, and ERC'd by
+KiCad 10 (`hardware/tools/erc.sh`): clean apart from J4's footprint library, which doesn't exist until J4's footprint
+is drawn. It has **not** been laid out (there is no `.kicad_pcb`), reviewed or built. Treat every value as a first
+pass.
 
 ## The idea
 
@@ -67,10 +69,11 @@ support parts follow Raspberry Pi's "Hardware design with RP2350" (`docs/parts/r
 | R15 33 Ω + C12 4.7 µF | RC filter for VREG_AVDD, the regulator's noise-sensitive analog supply (about 200 µA) |
 | 100 nF × 11 | One per power pin: IOVDD × 6, DVDD × 3, ADC_AVDD, and one shared by USB_OTP_VDD and QSPI_IOVDD |
 | Y1 ABM8-272-T3, C24/C25 15 pF, R11 1 kΩ | 12 MHz crystal, exactly as the guide (it's tuned for this crystal at 3.3 V IOVDD) |
-| R10 1 kΩ + TP10 | BOOTSEL: short TP10 to GND at reset for the USB bootloader. It stays on QSPI_SS with the flash inside |
+| R10 1 kΩ, SW1, TP10 | BOOTSEL: SW1 (or TP10 to GND) held at reset starts the USB bootloader. It stays on QSPI_SS with the flash inside |
+| R16 10 kΩ, C26 100 nF, SW2 | RUN's pull-up and cap, as on the Pico; SW2 is RESET |
 
-QSPI_SD0–3 and QSPI_SCLK stay open: the internal flash uses them. Programming and debug pads: SWD, USB D+/D-
-(27 Ω series), UART, RUN.
+QSPI_SD0–3 and QSPI_SCLK stay open: the internal flash uses them. Programming: the board's edge is a USB-A plug,
+with BOOTSEL and RESET buttons (see "USB for programming"). Debug pads: SWD, USB D+/D- (27 Ω series), UART, RUN.
 
 **The regulator's layout is critical.** The guide says to copy its layout closely, or not to count on the
 regulator. That covers the input cap's ground return to VREG_PGND, the output cap's placement, and the
@@ -106,6 +109,102 @@ gets its own bead and caps (FB2, C40, C41).
 up to about 150 mA on top of the FM-1's own 3.3 V load. If J12-7 comes from the AC7911B's IOVDD regulator (rated
 200 mA in its datasheet), this may be too much. Measure what the rail can give before ordering. If it's short,
 add an LDO fed from the battery (the battery leads are near the board, `MEASUREMENTS.md`) into TP4.
+
+## USB for programming (in the schematic, 2026-12-02)
+
+The board plugs straight into a computer's USB-A socket for programming, taken out of the FM-1 (it's never
+programmed in place, so the plug needn't line up with anything on the case). No connector part: four USB-A
+contact pads on the PCB's edge, and the outline cut so that end of the board is a USB-A plug (as on PCB-plug USB
+sticks). Two buttons, BOOTSEL and RESET, put it into the bootloader: hold BOOTSEL, tap RESET (or plug in with
+BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` onto it. USB D+ / D- go through the
+27 Ω series resistors (R12, R13) the design guide asks for, and stay on pads TP11 / TP12 too.
+
+**The plug** (for the layout: there's no PCB yet).
+
+- Four pads on one side of a tongue at the board's edge, in USB-A order: VBUS, D-, D+, GND, at the standard
+  pitch and length. Copy a proven PCB-plug footprint (several open designs and KiCad footprints exist) rather than
+  drawing it from the spec. GND and VBUS are the long outer pads so they meet first.
+- The tongue's width is the plug's (about 12 mm), cut by the board outline, with chamfered corners at the tip so it
+  slides in.
+- **Thickness.** A USB-A socket expects about 2.0–2.4 mm at the contacts; a standard 1.6 mm board is loose and
+  makes poor contact. Order the board at 2.0 mm (JLCPCB offers it: check the price), or add a shim on the tongue's
+  back. Hard-gold (ENIG at least) on the pads if it'll be plugged in often: HASL wears and is uneven.
+- The tongue is part of the board, so it still has to fit inside the tray when the board is installed (the outline
+  starts from Optimist's v7, 78.2 × 25.4 mm): put it where there's room.
+
+**In `netlist.py`:**
+
+| Ref | Part | LCSC | Library | Job |
+|---|---|---|---|---|
+| J4 | the USB-A plug, PCB edge pads | (none: copper) | | VBUS, D-, D+, GND. Footprint `usbplug:USB_A_Plug_PCB_Edge`, still to draw |
+| U6 | SRV05-4, SOT-23-6 | C7420376 | Preferred Extended | ESD: IO1 = D+, IO2 = D-, VP = VBUS (IO3, IO4 unused) |
+| U7 | XC6206P332MR-G, SOT-23-3 | C5446 | Basic | 5 V to 3.3 V (pin 1 GND, 2 VOUT, 3 VIN: check Torex's datasheet) |
+| C50, C51 | 1 µF 0603 | C15849 | Basic | U7's input and output |
+| Q1 | AO3401A, SOT-23 | C15127 | Basic | U7's output onto 3V3: an ideal diode (about 1 mV lost), so USB never back-feeds the FM-1 |
+| Q2, R17, R18, R19 | 2N7002, SOT-23; 100 kΩ, 10 kΩ, 100 kΩ | C8545, C25803, C25804 | Basic | Q1's gate, switched by VBUS |
+| SW1, SW2 | TS-1187A-B-A-B, 5.1 × 5.1 mm | C318884 | Basic | BOOTSEL, RESET (to GND) |
+| R16, C26 | 10 kΩ, 100 nF 0603 | C25804, C14663 | Basic | RUN's pull-up and cap |
+
+J4 is in `BOARD_ONLY`: on the schematic, not in the BOM. SW1 and SW2 are one part with different values (their
+labels on the silkscreen), so the BOM lists them on two lines with the same LCSC number. The ERC is clean apart from
+J4's footprint library, which doesn't exist until the footprint is drawn.
+
+**The buttons.** Two small tactile switches, both to GND:
+
+- **BOOTSEL** (SW1) on the BOOTSEL net (TP10, through R10's 1 kΩ to QSPI_SS, as the guide has it).
+- **RESET** (SW2) on RUN (TP15), with R16 (10 kΩ to 3.3 V) and C26 (100 nF to GND), as on the Pico.
+- The pads stay, for test clips.
+
+**5 V to 3.3 V.** USB gives 5 V (VBUS) and the board has no 5 V rail: everything runs from J12 pin 7's 3.3 V. So it
+needs its own regulator, 5 V in, 3.3 V out. The RP2350's own switching regulator only makes the 1.1 V core from 3.3 V.
+
+The part: **XC6206P332MR-G, Torex, SOT-23-3, LCSC C5446, a Basic part** (no feeder fee; 681k in stock, $0.13,
+2026-12-02). 200 mA, 6 V max input, low dropout (about 0.25 V at 100 mA, so 5 V USB has plenty of headroom), 1 µF
+ceramic in and out (check Torex's datasheet for the exact values and layout). Chosen from JLCPCB's catalog
+(`hardware/tools/jlc_lookup.py`): of about 800 regulators searched, only three 3.3 V ones are Basic, and none is
+Preferred Extended:
+
+| LCSC | Part | Package | Current | Why not |
+|---|---|---|---|---|
+| C5446 | XC6206P332MR-G | SOT-23-3 | 200 mA | **chosen** |
+| C6186 | AMS1117-3.3 | SOT-223 | 1 A | big, 1.1 V dropout, 5 mA quiescent; the fallback if USB has to power more |
+| C14289 | HT7533-1 | SOT-89-3 | 100 mA | too small |
+| C3034127 | RT9013-33GU5 (what was used before) | SC-70-5 | 500 mA | Extended, and only 2 in stock; the SOT-23-5 RT9013-33GB clones are Extended too |
+
+200 mA is enough because **USB only powers the board for programming**: it's out of the FM-1, so the bootrom and the
+RP2354 draw about 20–40 mA and the card isn't being written. The 150 mA budget (above) is for normal use, from J12
+pin 7. If USB ever has to run the card as well (a USB disk mode, say), 200 mA is too tight and too hot for SOT-23
+(about 0.26 W at 150 mA): use the AMS1117 then.
+
+**Not back-feeding the FM-1.** Plugged into a computer, the board is out of the FM-1, so the two 3.3 V sources never
+meet in normal use. As insurance against a board on USB while still cabled to a powered FM-1 on the bench, U7 joins
+the rail through **an ideal diode made of two Basic parts**, and a silkscreen note says to unplug J12 first:
+
+- **Q1, AO3401A (C15127, Basic, $0.08)**, a P-MOSFET: drain on the LDO's output (3V3_USB), source on 3V3. With USB
+  present its gate is low and it's fully on: about 1 mV lost at 40 mA (60–85 mΩ). Without USB, **R17 (100 kΩ)**
+  holds its gate at the rail, so it's off, and its body diode (drain = anode, on the LDO side) blocks the FM-1's 3.3 V.
+- **Q2, 2N7002 (C8545, Basic, $0.015)** switches Q1's gate: drain on Q1's gate, source to GND, gate from VBUS through
+  **R18 (10 kΩ)**, with **R19 (100 kΩ)** to GND for when VBUS floats.
+
+Why not the simpler versions (all tried and simulated, `sim/usb_power.sh`):
+
+| Version | On USB | USB off, FM-1 on |
+|---|---|---|
+| A Schottky (B5819W) | 2.9–3.0 V: **below the USB PHY's 3.135 V minimum** | blocked |
+| Q1 with its gate grounded | 3.3 V | **back-feeds** (the channel is on either way: it's a wire) |
+| Q1 + Q2, Q2's gate through a 10k/10k divider | **2.67 V** with a 2.5 V-threshold 2N7002 at 4.75 V USB | blocked |
+| **Q1 + Q2, Q2's gate from VBUS (chosen)** | **3.299 V** over Vth 1.0–2.5 V, VBUS 4.75–5.25 V | **blocked** (pA) |
+
+The RP2350's operating range (`docs/parts/rp2350/`): IOVDD 1.62–3.63 V and VREG_VIN 2.7–5.5 V, but USB_OTP_VDD (the
+USB PHY) and VREG_AVDD need 3.135 V minimum, and both are on 3V3. `sim/usb_power.sh` (ngspice, generic MOSFET models)
+checks the rail and the back-feed at each corner; it fails on Q1 swapped, Q1's gate grounded, or the divider.
+
+**Also:**
+
+- **ESD:** U6, an SRV05-4 TVS array on D+, D- and VBUS at the pads: a plug with bare pads gets touched.
+- **VBUS sense (optional):** VBUS through a divider to a spare GPIO tells the firmware a computer is there.
+- **Firmware:** none for programming: the bootrom does USB itself. The firmware has no USB yet
+  (`firmware/addon/README.md`, "Known gaps"); a USB serial console or disk would be new work.
 
 ## The mic
 
@@ -158,7 +257,10 @@ would also need the analog mic and jack placed at the bottom wall, or a cable ba
 ## Firmware
 
 **The RP2354 side is written:** `firmware/addon/` (builds; host-tested; not run on hardware). Its README has the
-details, and `firmware/common/fmx_proto.h` replaces the CMD56 draft below. The notes here were the plan.
+details, and `firmware/common/fmx_proto.h` replaces the CMD56 draft below. The notes here were the plan; where the
+build differs, the README and `todo.md` are current. Two that changed: the bus moves its bytes by DMA
+(`bus_dma.c`), as a per-byte core 1 can't keep up at 20 MHz; and the real R1 limit, measured against the four
+drivers, is 8 bytes late (they fail at 9), not the 7 µs guessed below.
 
 ### On the RP2354
 1. **SPI target, SD-card protocol**, in PIO + a dedicated core. Answer each command's R1 within 8 bytes. Optimist
@@ -189,12 +291,16 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 
 ## To check before layout
 
-1. Open in KiCad 9/10, run ERC, assign footprints properly (the Optimist `sdboard:` footprints need copying from
-   `refs/w0ts_optimist/hardware/sd-board/lib`; GPL-3.0, see licence note).
+1. ~~Open in KiCad, run ERC~~: done (KiCad 10, 2026-12-02; `hardware/tools/erc.sh`). Still: assign footprints
+   properly (the Optimist `sdboard:` footprints need copying from
+   `refs/w0ts_optimist/hardware/research/archive-v6-tested/lib/sdboard.pretty`; GPL-3.0, see licence note).
 2. The 3.3 V budget (above).
+2a. USB for programming (above): in the schematic. Still to do: draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`,
+   from a proven PCB-plug design), order the board at 2.0 mm with ENIG, leave room for the tongue in the tray, and
+   check U7's pinout against Torex's datasheet.
 3. J12 pins 6, 8, 9: still unprobed. They only pass through here, so the answer doesn't change this schematic.
 4. Parts: every line has a JLCPCB / LCSC number (`bom.csv`, see "Parts and cost" below). Watch the 10-pin FPC
-   socket's stock (C3446068: 154 left on 2026-11-30, and the board uses 2).
+   socket's stock (C3446068: 154 left on 2026-11-30, 119 on 2026-12-02, and the board uses 2).
 5. L1's footprint: KiCad has no 0806 (2016 metric) inductor. Draw it from Abracon's land pattern, or copy it from
    Raspberry Pi's minimal-board KiCad files.
 6. Board outline and tray: start from Optimist's v7 outline (78.2 × 25.4 mm, right of the battery). The RP2354, its
@@ -204,14 +310,15 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 7. A prototype of the SD emulation on a Pico 2 (RP2350) wired to an m-card-style tap. That tests the hard part (reply time at
    12 MHz) before any board is ordered.
 
-## Parts and cost (JLCPCB catalog, 2026-11-30)
+## Parts and cost (JLCPCB catalog, 2026-12-02)
 
 `python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5 10` re-prices it from the live catalog.
 
-- **Parts: about $7.03 per board** at 5 boards ($35.14), $6.43 at 10. The ICS-43434 ($4.26) and the RP2354A ($1.25)
+- **Parts: about $7.39 per board** at 5 boards ($36.96), $6.79 at 10 (2026-12-02, with the USB parts: about $0.36 more, no new Extended type). The ICS-43434 ($4.26) and the RP2354A ($1.25)
   are most of it.
-- **Basic parts** for every passive, the bead and the LED. The 27 Ω USB resistors are Preferred Extended, which
-  has no fee.
+- **Basic parts** for every passive, the bead, the LED, the USB LDO (U7), its ideal diode (Q1, Q2) and the buttons
+  (SW1, SW2).
+  The 27 Ω USB resistors and the USB ESD array (U6) are Preferred Extended, which has no fee.
 - **6 Extended part types**: RP2354A, the crystal, L1, the card socket, the 10-pin FPC socket, and the ICS-43434.
   None has a Basic or Preferred Extended equivalent: JLCPCB's Basic list (351 parts) and Preferred Extended list
   (1,235) were checked in full on 2026-11-30. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $18, whatever the
@@ -239,4 +346,6 @@ inherits it. Decide the licence for this project before copying them in.
 | `../tools/make_schematic.py` | `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` writes the schematic, `nets.txt` and `bom.csv`. It stops if a pin is unassigned, a net has one pin, or a net has two power drivers |
 | `sd-mic-board.kicad_sch` / `.kicad_pro` | Generated. Don't hand-edit (rerun the script) |
 | `nets.txt`, `bom.csv` | Generated |
-| `../symbols/` | KiCad's own symbols (CC-BY-SA 4.0 with the KiCad library exception), fetched from gitlab.com/kicad/libraries/kicad-symbols; `local/` has ours, written by `make_local.py` |
+| `../tools/erc.sh` | KiCad's ERC on the generated schematic (macOS KiCad.app, or KiCad from apt on Linux) |
+| `sim/usb_power.sh`, `sim/pmos.lib` | The USB power path's ideal diode in ngspice: the rail on USB and the back-feed, at each corner |
+| `../symbols/` | KiCad's own symbols (CC-BY-SA 4.0 with the KiCad library exception), fetched from gitlab.com/kicad/libraries/kicad-symbols; a symbol that `extends` another in KiCad's library is stored flattened (the parent's body, the child's properties), as `make_schematic.py` needs; `local/` has ours, written by `make_local.py` |

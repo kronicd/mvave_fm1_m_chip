@@ -2,6 +2,8 @@
  * timing contract and spi_target.pio for the wire. */
 #include "bus.h"
 
+#include <stdio.h>
+
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
 #include "hardware/structs/sio.h"
@@ -21,17 +23,15 @@ static uint g_entry;   /* the offset of sd_spi_target's entry point */
 
 static_assert(PIN_LCD_CS == CS_GPIO && PIN_SCK == SCK_GPIO, "pins.h vs spi_target.pio");
 
-/* Put the shifter back at a byte boundary with empty FIFOs and the given idle byte in X. Only while the LCD has the
- * bus (CS low): the state machine is parked at "wait 1 gpio CS" and no card byte is on the wire. */
-static void __not_in_flash_func(rx_restart)(uint8_t idle)
+/* The idle byte (what goes out when nothing is queued) in the shifter's X. A forced instruction: safe while the state
+ * machine runs or waits, it doesn't touch the program counter. spi_target.pio realigns itself on CS, so this is all
+ * core 1 does at a deselect (with sdemu_deselect). */
+static void __not_in_flash_func(set_idle)(uint8_t idle)
 {
-    PIO p = BUS_PIO;
-    pio_sm_set_enabled(p, SM_RX, false);
-    pio_sm_clear_fifos(p, SM_RX);
-    pio_sm_restart(p, SM_RX);
-    pio_sm_exec(p, SM_RX, pio_encode_jmp(g_entry));
-    pio_sm_exec(p, SM_RX, idle ? pio_encode_mov_not(pio_x, pio_null) : pio_encode_mov(pio_x, pio_null));
-    pio_sm_set_enabled(p, SM_RX, true);
+    /* replies queued for the old selection after the PIO drained its TX FIFO: drop them (a forced pull each) */
+    while (!(BUS_PIO->fstat & (1u << (PIO_FSTAT_TXEMPTY_LSB + SM_RX))))
+        pio_sm_exec(BUS_PIO, SM_RX, pio_encode_pull(false, false));
+    pio_sm_exec(BUS_PIO, SM_RX, idle ? pio_encode_mov_not(pio_x, pio_null) : pio_encode_mov(pio_x, pio_null));
 }
 
 void bus_init(void)
@@ -58,8 +58,10 @@ void bus_init(void)
     pio_sm_config c = sd_spi_target_program_get_default_config(off_rx);
     sm_config_set_out_pins(&c, PIN_MISO, 1);
     sm_config_set_in_pins(&c, PIN_MOSI);
-    sm_config_set_out_shift(&c, false, false, 32);   /* left, no autopull */
-    sm_config_set_in_shift(&c, false, false, 32);    /* left, no autopush */
+    sm_config_set_out_shift(&c, false, false, 8);    /* left, no autopull; PULL IFEMPTY at 8 bits */
+    sm_config_set_in_shift(&c, false, false, 8);     /* left, no autopush; PUSH IFFULL at 8 bits */
+    sm_config_set_jmp_pin(&c, PIN_LCD_CS);
+    sm_config_set_mov_status(&c, STATUS_TX_LESSTHAN, 1);   /* STATUS: all ones when the TX FIFO is empty */
     sm_config_set_clkdiv(&c, 1.0f);
     pio_sm_init(p, SM_RX, g_entry, &c);
     pio_sm_set_pins_with_mask(p, SM_RX, 1u << PIN_MISO, 1u << PIN_MISO);   /* idle level high */
@@ -82,13 +84,16 @@ void __not_in_flash_func(bus_core1_main)(void)
     io_ro_32 *rxf = &p->rxf[SM_RX];
     io_wo_32 *txf = &p->txf[SM_RX];
     const uint32_t rx_empty = 1u << (PIO_FSTAT_RXEMPTY_LSB + SM_RX);
-    const uint32_t cs_bit = 1u << PIN_LCD_CS;
-    bool was_sel = false;                            /* CS was high at the last look */
 
     for (;;) {
         if (!(p->fstat & rx_empty)) {
-            uint8_t rx = (uint8_t)*rxf;
-            uint8_t out = sdemu_step(&g_eng, rx);
+            uint32_t w = *rxf;
+            if (w > 0xFFu) {                         /* the marker: the LCD took the bus (spi_target.pio realigned) */
+                sdemu_deselect(&g_eng);
+                set_idle(sdemu_idle_byte(&g_eng));
+                continue;
+            }
+            uint8_t out = sdemu_step(&g_eng, (uint8_t)w);
             /* The reply is for byte k + 2, and lands there only if byte k + 1 is still on the wire. If it's already
              * in (we were late), its slot has gone (it goes out as X): queuing the reply now would shift every later
              * byte by one, for good. So hand it back: the engine sends it in the next slot, one byte late, which
@@ -99,15 +104,11 @@ void __not_in_flash_func(bus_core1_main)(void)
                 g_bus_late++;
                 sdemu_unsend(&g_eng, out);
             }
-            was_sel = true;
-            continue;
         }
-        bool sel = sio_hw->gpio_in & cs_bit;
-        if (was_sel && !sel) {                       /* the LCD has the bus again: realign (even with no byte seen,
-                                                      * an LCD clock may have shifted in one stray bit) */
-            sdemu_deselect(&g_eng);
-            rx_restart(sdemu_idle_byte(&g_eng));
-        }
-        was_sel = sel;
     }
+}
+
+void bus_report(void)
+{
+    printf("bus (per byte): late %lu\n", (unsigned long)g_bus_late);
 }

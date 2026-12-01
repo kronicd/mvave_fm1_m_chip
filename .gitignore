@@ -6,3 +6,21 @@
 .DS_Store
 __pycache__/
 *.pyc
+# build outputs
+/firmware/addon/build/
+/firmware/addon/build-*/
+/firmware/addon/tests/test_sdemu
+/firmware/addon/tests/test_sdemu_buf
+/firmware/addon/tests/*.dSYM/
+/firmware/addon/tests/compat/test_fm1base
+/firmware/addon/tests/compat/test_optimist
+/firmware/addon/tests/compat/test_mboot
+/firmware/addon/tests/compat/test_mapps
+/firmware/addon/tests/compat/*.dSYM/
+/firmware/addon/tests/timing/*.elf
+/firmware/addon/tests/pio/pio_spi
+/firmware/addon/tests/pio/spi_target.pio.h
+/firmware/addon/tests/mic/mic_i2s
+/firmware/addon/tests/mic/i2s_rx.pio.h
+/firmware/addon/tests/pio/pio_dma
+/firmware/addon/tests/test_dmabus_stats

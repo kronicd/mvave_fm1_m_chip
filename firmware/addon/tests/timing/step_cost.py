@@ -22,10 +22,10 @@ import capstone
 from unicorn import UC_ARCH_ARM, UC_HOOK_CODE, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, Uc
 from unicorn.arm_const import UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_SP
 
-KINDS = ["idle", "command byte", "command's last byte", "data in", "data out", "other"]
+KINDS = ["idle", "command byte", "command's last byte", "data in", "data out", "other", "crc1", "crc2", "block out",
+         "deselect", "write token", "stop token"]
 BUS_OVERHEAD = 10         # bus.c's loop beyond the harness's copy of it: 3 PIO register accesses (+2 wait states
                           # each, the bus fabric's), the FSTAT test's branch back to the loop's top (2)
-CPI = 1.5                 # cycles per instruction, conservative for the M33
 
 
 def load_elf(path):
@@ -87,7 +87,9 @@ def main():
     cycles = [0]
     prev = [None]
     start = [None]
+    queued = [None]
     costs = {k: [] for k in range(len(KINDS))}
+    to_queue = {}                     # kind -> cycles from the call's start to its first queued reply (g_mark = 3)
     mark = syms["g_mark"]
 
     def hook(uc_, addr, size, _):
@@ -102,13 +104,37 @@ def main():
         if addr != mark:
             return
         if value == 1:
-            start[0] = (cycles[0], struct.unpack("<I", uc_.mem_read(kind_addr, 4))[0])
-        elif value == 2 and start[0]:
-            c0, k = start[0]
-            costs.setdefault(k, []).append(cycles[0] - c0 - 2)    # (less the two marker stores)
+            start[0] = cycles[0]
+            queued[0] = None
+        elif value == 3 and start[0] is not None and queued[0] is None:
+            queued[0] = cycles[0] - start[0]
+        elif value == 2 and start[0] is not None:
+            k = struct.unpack("<I", uc_.mem_read(kind_addr, 4))[0]   # (read at the end: the harness may retag a call)
+            costs.setdefault(k, []).append(cycles[0] - start[0] - 2)    # (less the two marker stores)
+            if queued[0] is not None:
+                to_queue.setdefault(k, []).append(queued[0])
             start[0] = None
 
     uc.hook_add(UC_HOOK_MEM_WRITE, on_write, begin=mark, end=mark + 3)
+    if "xreg" in syms:                    # the idle byte set straight in the PIO's SMx_INSTR: busy is queued then
+        xr = syms["xreg"]
+
+        def on_xreg(uc_, access, addr, size, value, _):
+            if start[0] is not None and queued[0] is None and value:
+                queued[0] = cycles[0] - start[0]
+        uc.hook_add(UC_HOOK_MEM_WRITE, on_xreg, begin=xr, end=xr + 3)
+    if "txf_reg" in syms:                 # the data response written straight to the FIFO register: queued too
+        txf = syms["txf_reg"]
+
+        cnt = syms["txf_writes"]
+
+        def on_txf(uc_, access, addr, size, value, _):
+            # every store is a FIFO entry, whatever its value: count it for the harness (take_txf)
+            n = struct.unpack("<I", uc_.mem_read(cnt, 4))[0]
+            uc_.mem_write(cnt, struct.pack("<I", n + 1))
+            if start[0] is not None and queued[0] is None:
+                queued[0] = cycles[0] - start[0]
+        uc.hook_add(UC_HOOK_MEM_WRITE, on_txf, begin=txf, end=txf + 3)
     uc.hook_add(UC_HOOK_CODE, hook)
     uc.reg_write(UC_ARM_REG_SP, 0x200FFF00)
     # run until g_done
@@ -133,15 +159,59 @@ def main():
     ok = fails == 0
     if fails:
         print(f"FAIL: the driver saw {fails} errors on the emulated M33")
-    for name, est in worst.items():
-        if name == "command byte":
-            continue      # its reply is 0xFF either way: may be late
-        if est > byte_cycles:
-            print(f"FAIL: '{name}' steps take up to {est} cycles, more than a byte ({byte_cycles:.0f})")
+    if "--dma" in sys.argv:
+        # The DMA path (dmabus.c). What matters is the few calls with a deadline, in byte times from the byte landing
+        # to the reply being queued (the lockstep of sdemu.h; epio: a reply queued within a byte of byte k goes out in
+        # byte k + 2):
+        #   crc1          a block's first CRC byte: the data response goes out in the byte after the next: 1 byte
+        #   command's last byte   dispatch: the four drivers take R1 up to 8 bytes late and fail at 9 (measured:
+        #                 tests/compat, EW_R1_DELAY). 7 bytes: a byte of margin
+        #   stop token    CMD25's 0xFD: busy (the idle byte 0x00) by the byte after the stuff byte: m-apps polls from
+        #                 there (measured: tests/compat, EW_STOP_DELAY, fails at 1 byte late): 1 byte, as a data response
+        # No reply, so no byte-time deadline (the ring holds ~2000 bytes): the deselect marker (core 1 sets X before
+        # the reselect's first bytes, a gap of several bytes), a write's start token, the idle scan; reported only.
+        # The bulk calls (idle, data in, data out, crc2) are reported, and judged on throughput: the per-byte calls
+        # must average no more than a byte, or core 1 falls behind the ring (it has 2000 bytes of slack).
+        # Judged on the time to the reply being queued (the g_mark = 3 store in the harness's TX hooks), not the whole
+        # call: what comes after (bookkeeping, the epilogue) delays nothing on the wire.
+        limits = {"crc1": 1, "command's last byte": 7, "stop token": 1}
+        # spi_target.pio takes byte k + 1's reply in byte k's last low phase, 5 PIO cycles before byte k reaches core
+        # 1 (tests/pio: core 1 may react within a byte less 5 cycles). The data response is the one deadline that tight.
+        PIO_EARLY = 5
+        print(f"  {'to the reply queued':22} {'calls':>7} {'mean':>6} {'max':>5}  cycles, with the bus loop's {BUS_OVERHEAD}")
+        for k, name in enumerate(KINDS):
+            q = to_queue.get(k, [])
+            if not q or name not in limits:
+                continue
+            m = max(q) + BUS_OVERHEAD
+            print(f"  {name:22} {len(q):7} {sum(q) / len(q) + BUS_OVERHEAD:6.1f} {m:5}  ({m / byte_cycles:.1f} bytes, "
+                  f"limit {limits[name]})")
+            if m > limits[name] * byte_cycles - (PIO_EARLY if limits[name] == 1 else 0):
+                print(f"FAIL: '{name}' queues its reply up to {m} cycles in ({m / byte_cycles:.1f} bytes), "
+                      f"limit {limits[name]} byte(s)")
+                ok = False
+        burst = struct.unpack("<I", uc.mem_read(syms["g_burst"], 4))[0] if "g_burst" in syms else 1
+        c = costs.get(3, [])                # data in: each call took `burst` bytes
+        if c:
+            per = (sum(c) / len(c) + BUS_OVERHEAD) / burst
+            print(f"data in, {burst} byte(s) a call: {per:.0f} cycles a byte (a byte is {byte_cycles:.0f})")
+            if per > byte_cycles:
+                print(f"FAIL: a block's data costs {per:.0f} cycles a byte: core 1 falls behind the ring")
+                ok = False
+        blk = costs.get(8, [])
+        if blk:
+            print(f"note: a block out costs up to {max(blk)} cycles, {max(blk) / 515:.0f} a byte "
+                  f"({'fits' if max(blk) / 515 < byte_cycles else 'over'} a byte time)")
+    else:
+        for name, est in worst.items():
+            if name == "command byte":
+                continue      # its reply is 0xFF either way: may be late
+            if est > byte_cycles:
+                print(f"FAIL: '{name}' steps take up to {est} cycles, more than a byte ({byte_cycles:.0f})")
+                ok = False
+        if "command byte" in worst and worst["command byte"] > 2 * byte_cycles:
+            print(f"FAIL: 'command byte' steps take up to {worst['command byte']} cycles: more than two bytes")
             ok = False
-    if "command byte" in worst and worst["command byte"] > 2 * byte_cycles:
-        print(f"FAIL: 'command byte' steps take up to {worst['command byte']} cycles: more than two bytes")
-        ok = False
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 

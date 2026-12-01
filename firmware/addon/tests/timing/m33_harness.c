@@ -7,6 +7,9 @@
 
 #include "../../src/backend.h"
 #include "../../src/cardinfo.h"
+#ifdef M33_DMA
+#include "../../src/dmabus.h"
+#endif
 #include "../../src/mic.h"
 #include "../../src/sd_crc.h"
 #include "../../src/sdemu.h"
@@ -49,7 +52,8 @@ static bool wr(void *c, uint32_t s, const uint8_t *b) { (void)c; if (s >= SECTOR
 static const blockdev_t bd = {rd, wr, 0};
 
 /* --- what step_cost.py reads --------------------------------------------------------------------------------------- */
-enum { K_IDLE = 0, K_CMDBYTE, K_CMDLAST, K_DATA_IN, K_DATA_OUT, K_OTHER, K_N };
+enum { K_IDLE = 0, K_CMDBYTE, K_CMDLAST, K_DATA_IN, K_DATA_OUT, K_OTHER, K_CRC1, K_CRC2, K_BLOCKOUT, K_MARKER, K_WTOKEN,
+       K_STOP, K_N };
 volatile uint32_t g_kind;          /* the kind of the step about to run */
 volatile uint32_t g_done;          /* 1: the run finished */
 volatile uint32_t g_fail;          /* checks failed (the driver's view: must stay 0) */
@@ -60,10 +64,11 @@ volatile uint32_t fake_fstat, fake_rxf, fake_txf;
 
 static sdemu_shared_t sh;
 static sdemu_t eng;
-static uint8_t pend[2] = {0xFF, 0xFF}, xr = 0xFF;
 static int sel;
 static unsigned bk;
 static int in_data_in;              /* the host is sending a block (for tagging) */
+#ifndef M33_DMA
+static uint8_t pend[2] = {0xFF, 0xFF}, xr = 0xFF;
 
 /* one byte as bus.c's loop handles it: FSTAT, the RX pop, the step (inline), FSTAT, the TX push */
 static inline uint8_t bus_byte(uint8_t tx)
@@ -117,6 +122,145 @@ static void cs(int on)
         xr = sdemu_idle_byte(&eng);
     }
 }
+
+#else
+
+/* --- the DMA bus path (M33_DMA): dmabus.c, core 1's per-command, per-block logic, behind the same model of the
+ * hardware as tests/compat/emu_wire.c: an RX ring, a 4-deep TX FIFO, a TX stream, the idle byte in X. The service
+ * call (the code between the g_mark stores) runs after EVERY byte: the worst case, as when core 1 watches the ring
+ * byte by byte (a write block coming in, CMD18 streaming). step_cost.py --dma judges the calls by kind. */
+static uint32_t ring[1024] __attribute__((aligned(4096)));
+static uint32_t rhead;
+static volatile uint32_t wa_reg;   /* the RX channel's WRITE_ADDR: where the next word lands */
+static volatile uint32_t txf_reg;  /* the PIO TX FIFO register: a write to it is a FIFO entry (take_txf) */
+volatile uint32_t xreg;            /* the PIO's SMx_INSTR: a write sets X, the idle byte (step_cost.py times it) */
+static uint32_t txf_seen;          /* txf_writes taken so far */
+volatile uint32_t txf_writes;      /* step_cost.py counts the stores to txf_reg here (a value 0 is a write too) */
+static uint8_t fifo[4];
+static unsigned nfifo;
+static const uint32_t *sp;
+static unsigned sn;
+static uint8_t out_reg = 0xFF, idle_x = 0xFF;
+static int marked;
+static dmabus_t bus;
+#ifndef BURST
+#define BURST 1
+#endif
+static unsigned burst_n;
+volatile uint32_t g_burst = BURST;   /* step_cost.py reads it */
+
+static void take_txf(void)                     /* a CPU write to the TX FIFO register is a FIFO entry, at once */
+{
+    if (xreg) {
+        idle_x = xreg == 1u ? 0xFF : 0x00;
+        xreg = 0;
+    }
+    if (txf_writes != txf_seen) {                /* (one write per call at most: the data response, or an R1) */
+        txf_seen = txf_writes;
+        if (nfifo < 4)
+            fifo[nfifo++] = (uint8_t)(txf_reg >> 24);
+    }
+}
+
+static void stream_fill(void)
+{
+    take_txf();
+    while (sn && nfifo < 4) {
+        fifo[nfifo++] = (uint8_t)(*sp++ >> 24);
+        sn--;
+    }
+}
+static uint32_t h_head(void *c) { (void)c; return rhead; }
+static void h_push(void *c, uint8_t b) { (void)c; g_mark = 3; if (nfifo < 4) fifo[nfifo++] = b; }   /* (3: queued) */
+static void h_stream(void *c, unsigned n)
+{
+    (void)c;
+    g_mark = 3;                              /* the reply is queued: the deadline is met from here on */
+    if (n > 8)
+        g_kind = K_BLOCKOUT;                 /* a block: this call is the per-block cost */
+    sp = bus.txw;
+    sn = n;
+    stream_fill();
+}
+static bool h_busy(void *c) { (void)c; return sn != 0; }
+static void h_cut(void *c) { (void)c; sn = 0; }
+static void h_idle(void *c, uint8_t v) { (void)c; g_mark = 3; idle_x = v; }   /* (busy's start: queued too) */
+static const dmabus_hal_t hal = {0, h_head, h_push, h_stream, h_busy, h_cut, h_idle};
+
+static void tag(uint8_t tx)
+{
+    if (bus.st == 0 /* S_CMD */) {
+        if (bus.ncmd == 5)
+            g_kind = K_CMDLAST;
+        else if (bus.ncmd > 0 || (tx & 0xC0u) == 0x40u)
+            g_kind = K_CMDBYTE;
+        else if (bus.streaming)
+            g_kind = K_DATA_OUT;
+        else
+            g_kind = K_IDLE;
+    } else if (bus.st == 2 /* S_WBLK */) {
+        g_kind = bus.bn < 512 ? K_DATA_IN : bus.bn == 512 ? K_CRC1 : K_CRC2;
+    } else {                                         /* S_WTOK */
+        g_kind = tx == 0xFF ? K_IDLE : tx == 0xFD ? K_STOP : (tx == 0xFE || tx == 0xFC) ? K_WTOKEN : K_OTHER;
+    }
+}
+
+static uint8_t x(uint8_t tx)
+{
+    if (++bk >= 16) {
+        bk = 0;
+        backend_service(&sh, &bd);
+    }
+    if (!sel) {
+        if (!marked && rhead) {                     /* the PIO saw CS low as a bit began: the marker */
+            ring[rhead++ & 1023u] = 0x100u;
+            wa_reg = (uint32_t)(uintptr_t)&ring[rhead & 1023u];
+            marked = 1;
+            g_kind = K_MARKER;
+            g_mark = 1;
+            dmabus_service(&bus);
+            g_mark = 2;
+            take_txf();
+        }
+        return 0xFF;
+    }
+    tag(tx);
+    uint8_t out = out_reg;
+    ring[rhead++ & 1023u] = tx;
+    wa_reg = (uint32_t)(uintptr_t)&ring[rhead & 1023u];
+    marked = 0;
+    out_reg = nfifo ? fifo[0] : idle_x;
+    if (nfifo) {
+        for (unsigned i = 1; i < nfifo; i++)
+            fifo[i - 1] = fifo[i];
+        nfifo--;
+        stream_fill();
+    }
+    /* In a block's data core 1 is behind by a few bytes and takes them together (it spins on the ring): the data in
+     * is serviced every BURST bytes, so one call's cost / BURST is the cost per byte that keeps up. Every other byte,
+     * and the block's CRC bytes (which carry the deadlines), is serviced on its own. */
+    if (g_kind == K_DATA_IN && bus.bn + 1u < 512u && ++burst_n < BURST)
+        return out;
+    burst_n = 0;
+    g_mark = 1;
+    dmabus_poll(&bus);
+    g_mark = 2;
+    take_txf();
+    return out;
+}
+
+static void cs(int on)
+{
+    if (on == sel)
+        return;
+    sel = on;
+    if (on && marked) {                              /* the PIO realigned: TX FIFO dropped, X for the first bytes */
+        nfifo = 0;
+        out_reg = idle_x;
+    }
+}
+
+#endif
 
 static uint8_t cmd(uint8_t c, uint32_t a)
 {
@@ -176,6 +320,15 @@ int main(void)
     for (unsigned i = 0; i < sizeof disk; i++)
         disk[i] = (uint8_t)(i * 7 + (i >> 9));
     sdemu_init(&eng, &sh);
+#ifdef M33_DMA
+    dmabus_init(&bus, &eng, &hal, ring, 1024);
+    wa_reg = (uint32_t)(uintptr_t)ring;
+    bus.head_reg = &wa_reg;
+    bus.txf = &txf_reg;
+    bus.xreg = &xreg;
+    bus.x_ff = 1u;
+    bus.x_00 = 2u;
+#endif
     cardinfo_fill(&sh, SECTORS * 1024u, 0, 0, 1);   /* (size: the CSD rounds to 512 KiB) */
     sh.sectors = SECTORS;
     sh.card = CARD_READY;

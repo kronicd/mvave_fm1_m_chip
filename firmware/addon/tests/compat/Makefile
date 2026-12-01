@@ -9,7 +9,7 @@ CC ?= cc
 REFS = ../../../../refs
 WARN = -Wall -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable -Wno-sign-compare
 CFLAGS ?= -std=gnu11 -O1 -g $(WARN) -fsanitize=address,undefined
-EMU = emu_wire.c ../../src/sdemu.c ../../src/sd_crc.c ../../src/cardinfo.c ../../src/backend.c ../../src/vendor.c \
+EMU = emu_wire.c ../../src/dmabus.c ../../src/sdemu.c ../../src/sd_crc.c ../../src/cardinfo.c ../../src/backend.c ../../src/vendor.c \
       ../../../common/fmx_client.c
 DEPS = emu_wire.h $(EMU) ../../src/*.h ../../../common/*.h
 
@@ -30,6 +30,20 @@ test_mapps: test_mapps.c $(DEPS)
 
 run: test_fm1base test_optimist test_mboot test_mapps
 	./test_fm1base && ./test_optimist && ./test_mboot && ./test_mapps
+	@# the same drivers through the DMA bus model (emu_wire.c, the real dmabus.c): core 1 away up to 8 bytes between
+	@# services (from 10 the drivers' R1 polling gives up), and dispatch taking up to 8 byte times (from 9 it fails):
+	@# the limits tests/timing/step_cost.py --dma judges core 1's measured cost by.
+	@for sv in 1 2 4 8; do echo "-- DMA model, core 1 every $$sv bytes"; \
+	  EW_DMA=1 EW_SERVICE=$$sv ./test_fm1base && EW_DMA=1 EW_SERVICE=$$sv ./test_optimist && \
+	  EW_DMA=1 EW_SERVICE=$$sv ./test_mboot && EW_DMA=1 EW_SERVICE=$$sv ./test_mapps || exit 1; done
+	@echo "-- DMA model, dispatch taking 8 byte times"; \
+	  EW_DMA=1 EW_R1_DELAY=8 ./test_fm1base && EW_DMA=1 EW_R1_DELAY=8 ./test_optimist && \
+	  EW_DMA=1 EW_R1_DELAY=8 ./test_mboot && EW_DMA=1 EW_R1_DELAY=8 ./test_mapps
+	@# CMD25's stop token: busy must be on by the byte after its stuff byte (m-apps polls from there). With core 1
+	@# missing it by a byte (EW_STOP_DELAY=1) m-apps fails, as it should: that's the limit dmabus_poll() meets.
+	@echo "-- DMA model, CMD25's stop token seen a byte late (m-apps must fail)"; \
+	  if EW_DMA=1 EW_STOP_DELAY=1 ./test_mapps > /dev/null; then echo "FAIL: m-apps took busy a byte late"; exit 1; \
+	  else echo "  m-apps failed, as it should"; fi
 
 clean:
 	rm -rf test_fm1base test_optimist test_mboot test_mapps *.dSYM

@@ -11,7 +11,11 @@
 #include "sd_card.h"
 #include "vendor.h"
 
-/* carlk3's hardware description (hw_config.h): one card, 4-bit SDIO on PIO1. 150 MHz / 6 = 25 MHz, default speed. */
+/* carlk3's hardware description (hw_config.h): one card, 4-bit SDIO on PIO1. 150 MHz / 6 = 25 MHz, default speed.
+ * PIO1 is carlk3's alone: rp2040_sdio_init() calls pio_clear_instruction_memory() on it at every card start-up
+ * (insertion included), so a program of ours there would vanish. Ours are on PIO0 (the bus) and PIO2 (the mic).
+ * Its DMA channels come from dma_claim_unused_channel(), as ours do, and its DMA_IRQ_1 handler is enabled from
+ * core 0 (card_task -> sd.init), in core 0's NVIC only: core 1 runs with interrupts off and never sees it. */
 static sd_sdio_if_t sdio_if = {
     .CMD_gpio = PIN_SDIO_CMD,
     .D0_gpio = PIN_SDIO_D0,

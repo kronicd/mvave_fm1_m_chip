@@ -2,71 +2,122 @@
 
 Work list for getting the addon working on real hardware. The approach for each risk is to write a host test that exposes it, watch it fail, fix it, and keep all existing tests passing (`make -B -s -C firmware/addon/tests`).
 
-## Uncommitted work in progress
+## State (2026-12-02)
 
-- `sdemu.c/h`: inline `sdemu_step()` fast paths, running CRC7, `sdemu_unsend()`.
-- `sd_crc.c/h`: table-driven CRC7.
-- `bus.c`: a late byte calls `sdemu_unsend()` instead of dropping the reply.
-- `tests/timing/`: the M33 cycle-cost test (`m33_harness.c`, `m33.ld`, `step_cost.py`). It currently FAILS.
+Everything that can be checked without hardware has been. Host tests, the four drivers through both bus paths, the mic test, the PIO tests (583 checks, and a whole card session through the PIO, an epio DMA ring and the real `dmabus.c`: 84) and the DMA path's M33 timing all pass. `make timing` exits non-zero only because the byte path (`bus.c`) is over budget, which is expected. What's left needs a board, an FM-1, a layout or a decision (sections 5, 6 and 6a). There is no PCB layout yet.
 
-All functional tests pass with these changes. Commit them once the timing harness measures correctly, even if the budget still fails.
+## Up next (2026-12-02)
 
-## 1. Core 1 timing (current blocker)
+The firmware has nothing outstanding until there's hardware. In order:
 
-At 150 MHz and 20 MHz SPI, core 1 has 60 cycles per byte (100 at 12 MHz). The measured means are 55–231 cycles and the maxes reach 256.
+1. **Bring-up on a Pico 2 wired to an FM-1** (`firmware/addon/build.sh pico2`; wiring in `firmware/addon/README.md`): the cheapest real test, before any PCB order. It settles the biggest unknowns: the DMA path on real silicon, the boot race, the SPI clock each driver settles on, the console's bus counters. Section 6.
+2. **Datasheet checks before ordering** (LCSC's download returned a web page, not the PDF): the XC6206's pinout and caps (a wrong pinout is a dead board), the AO3401A's on-resistance at 3.3 V gate drive, the 2N7002's threshold. Section 6a.
+3. **Board layout** (section 6a): there's no `.kicad_pcb` yet.
+4. **Push** the local commits.
 
-- [ ] Fix the harness so only bus-loop and engine work falls between the `g_mark` stores. Compute `g_kind` and call `backend_service` outside the window, then re-measure.
-- [ ] Decide whether per-byte stepping on core 1 can ever fit. If the fixed numbers are still well over budget, skip further micro-optimisation and go to DMA (section 2).
-- [ ] If staying per-byte: put hot `sdemu_t` fields first, use a global engine, use 32-bit counters, and let command dispatch run over budget (relying on `sdemu_unsend` and the driver's 8–16 byte R1 polling).
-- [ ] Add a step_cost check that late-byte recovery works.
-- [ ] Wire the timing test into `firmware/addon/tests/Makefile` (skip it with a message when unicorn or capstone is missing).
+## 1. Core 1 timing
 
-## 2. Migrate the SPI data path to DMA
+At 150 MHz and 20 MHz SPI, core 1 has 60 cycles per byte (100 at 12 MHz). `make timing` measures both bus paths on an emulated Cortex-M33 (`tests/timing/`, the firmware's `-O3`, cycles per the M33 TRM).
 
-Goal: core 1 works per command and per block instead of per byte, so the per-byte budget stops mattering for data transfers.
+- [x] Harness check: only bus-loop and engine work fall between the `g_mark` stores.
+- [x] Decided: per-byte stepping (`bus.c`) can't fit. Its steps run 2–4 times a byte (max ~290 cycles). That is the reason for the DMA path; `make timing` reports it failing, as expected.
+- [x] The DMA path (`dmabus.c`) fits at 20 MHz. Judged on the time from a byte landing to its reply being queued, against limits the drivers and the PIO set:
+  - a block's first CRC byte: 50 cycles (0.8 byte; limit a byte less 5 PIO cycles, 55). Answered inline in `dmabus_poll()` from values worked out as the block arrived.
+  - command dispatch to R1: 398 cycles (6.6 bytes; limit 7: about 22 cycles of margin, now the tightest). The four drivers take R1 up to 8 bytes late and fail at 9 (measured with `EW_R1_DELAY`, in `make`). R1 is written to the TX FIFO directly; any R2/R3/R7 bytes follow by DMA.
+  - CMD25's stop token to busy: 45 cycles (0.8 byte; limit a byte less 5, 55). Answered inline in `dmabus_poll()`, which sets X through the state machine's SMx_INSTR. The limit was first guessed at 2 bytes; measured (`EW_STOP_DELAY`, in `make`), m-apps fails if busy is even one byte late: it sends 0xFD, one stuff byte, and polls from the next. At the old 115 cycles the DMA path would have failed m-apps' CMD25.
+  - a block's data: 54 cycles a byte with core 1 taking 8 bytes a pass (it spins and re-reads the DMA write address while a block arrives). A block out costs 9 cycles a byte to prepare.
+- [x] Everything core 1 runs in the DMA build is in RAM (32 functions from `bus_core1_main` and the HAL's targets, the HAL table copy, the CRC tables): `tests/core1_ram.py`, `make core1`, on the built firmware. It follows every branch form and resolves linker veneers (a RAM-to-flash call goes through one); it fails on a `printf` put on core 1's path. (An earlier version followed only `bl` / `b` / `b.w` and saw 19 functions; it happened to be right.) `sdemu.c` no longer calls the C library's `memcpy`, which is in flash.
+- [ ] The cycle model is the TRM's per-instruction timings with zero-wait-state SRAM, no bus contention. DMA traffic on the same SRAM bank can add wait states: a margin check on a board (section 6).
+- [ ] Add a step_cost check that late-byte recovery works (byte path). Low value now that the DMA path is the plan.
 
-Design sketch:
+## 2. The DMA bus path
 
-- **RX:** one DMA channel copies the PIO RX FIFO into a power-of-two ring buffer (ring wrap on the write address), chained to itself so it never stops. Core 1 reads the DMA write pointer to see how far the host has got.
-- **TX idle:** a second DMA channel feeds the PIO TX FIFO from a constant 0xFF word (no read increment), so the card always answers 0xFF when it has nothing to say.
-- **Responses (R1/R3/R7):** after the 6 command bytes arrive in the RX ring, core 1 parses them, builds the reply, and switches the TX channel to the reply buffer. The SD spec allows NCR = 1–8 bytes before R1, which gives core 1 several byte times. Check the margin against each compat driver's R1 poll count.
-- **Data out (CMD17/18, CID/CSD, CMD56 read):** core 1 prepares token + 512 bytes + CRC16 in a buffer, then TX DMA sends it in one transfer, chained back to the 0xFF channel. CMD18 needs double buffering and a CMD12 check in the RX ring while sending.
-- **Data in (CMD24/25, CMD56 write):** core 1 watches the ring for the 0xFE/0xFC start token, then DMA or a ring copy takes 512 + 2 bytes. The data response (0x05/0x0B) has to go out in the byte right after the CRC, so it needs to be queued in TX ahead of time, or keep the current decision at the first CRC byte. Busy (0x00) bytes come from a constant-0x00 TX transfer until the backend write finishes.
-- **TX/RX alignment:** a TX byte loaded into the FIFO comes out a fixed number of bytes after the RX byte core 1 is reacting to. Measure that offset and keep the reply-landing logic (today 2 bytes later) consistent.
-- **CS deselect:** on CS high, abort both channels, clear the FIFOs, reset the ring pointers and the engine framing state. This ties in with the PIO self-realign work in section 3.
-- **Resources:** pick DMA channels and IRQs that don't clash with carlk3's SDIO driver (PIO1, DMA_IRQ_1). Claim them with `dma_claim_unused_channel()`.
+Core 1 works per command and per block instead of per byte. As built (`dmabus.c`, `bus_dma.c`): **the default build** since 2026-12-02 (`firmware/addon/build.sh`; `build.sh <board> bytes` for `bus.c`, to compare against). Bring-up counters (`dmabus_stats_t`, the console's `s`): ring overruns (core 1 fell most of a ring behind: it resyncs, and nothing stale is dispatched), the worst lag, data responses sent late, R1 or a response written into a full TX FIFO. Tested by `tests/test_dmabus_stats.c`.
 
-Tasks:
+- **RX:** one DMA channel copies the PIO RX FIFO into a 2048-word ring (ring wrap on the write address, endless transfer count). Core 1 reads the channel's write address directly (`head_reg`) to see how far the host has got.
+- **Idle:** no TX channel: the PIO sends its X register when the TX FIFO is empty. Core 1 sets X to 0xFF, or 0x00 while a write is busy.
+- **Responses:** when a command's 6 bytes are in, core 1 dispatches it and writes R1 straight into the TX FIFO; any R2/R3/R7 bytes follow by DMA.
+- **Data out (CMD17/18, CID/CSD/SCR, CMD6, CMD56 read):** core 1 converts the block (token, 512 bytes, CRC16) into TX words, frees the engine's buffer, and starts one DMA transfer. A command's first byte cuts a running stream (CMD12 during CMD18).
+- **Data in (CMD24/25, CMD56 write):** core 1 copies the block from the ring as it arrives, working out the CRC16. When the 512th byte is in, it prepares both possible data responses; the first CRC byte is answered by one compare and a FIFO store in `dmabus_poll()`. Busy is X = 0x00.
+- **Deselect:** the PIO realigns itself (section 3) and pushes a marker word; core 1 cuts the stream, calls `sdemu_deselect` and sets X.
+- **Resources:** two channels from `dma_claim_unused_channel()`, no IRQs. carlk3's driver (PIO1, DMA_IRQ_1, its own two channels) checked against its source: see `card.c`'s comment. PIO1 is carlk3's alone, as it clears PIO1's instruction memory at every card start-up.
 
-- [ ] Split `sdemu` into a parser/state machine that works on buffers (command in, reply/data buffer out) as well as the current byte-step API, so both bus backends share one engine.
-- [ ] Host model of the DMA path in `tests/compat/emu_wire.c`: the RX ring, the TX queue with a fixed latency, and core 1 servicing at a configurable rate. Run all four compat drivers (fm1-base, Optimist, m-bootloader, m-apps) against it.
-- [ ] Test the worst case: core 1 stalls for N bytes (backend busy, flash/XIP miss) and the drivers still recover.
-- [ ] Implement `bus_dma.c` alongside `bus.c` and select one at build time. Keep `bus.c` until the DMA path passes on hardware.
-- [ ] Measure core 1 cost per command and per block with the M33 harness.
-- [ ] Update the firmware README and the timing notes.
+Tested:
 
-## 3. PIO deselect/restart window
+- [x] `sdemu`'s buffer API (`sdemu_command(_crc)/reply/data_out/data_block(_done)/write_token/write_dest/write_end/busy_now`), by `tests/test_sdemu_buf.c`.
+- [x] The four drivers through the real `dmabus.c` behind a host model (`tests/compat`, `EW_DMA=1`): core 1 looking every 1–8 bytes, dispatch taking 8 byte times (in `make`); they fail at 10 bytes away and at 9 for dispatch.
+- [x] A whole card session (init, CMD17 × 3, CMD24 with its data response and busy, CMD13) through the real `spi_target.pio` in epio, its RX FIFO drained into an SRAM ring by epio's DMA, and the real `dmabus.c` reading that ring through `head_reg` (`tests/pio/pio_dma.c`): 18.75, 20 and 12.5 MHz, core 1 looking every 8 to 90 PIO cycles. It catches a core 1 that's too slow, the PIO's old pull order, and a missing data response.
+- [ ] Not run anywhere: the endless RX transfer on the real DMA (TRANS_COUNT mode 0xF), and the TX stream as a DREQ-paced channel (epio has no memory-to-FIFO DMA, so `pio_dma.c` copies the stream into the TX FIFO itself). Section 6.
 
-fm1-base deselects, sends 1 LCD byte, and reselects. `rx_restart` takes about 0.5–1 µs, so a byte can be lost or misframed.
+## 3. The PIO
 
-- [ ] Wire-model test for deselect, one LCD byte, reselect. It should fail first.
-- [ ] PIO interpreter test that runs the assembled `spi_target.pio` words (from `build/spi_target.pio.h`).
-- [ ] Fix: make the PIO realign itself. Check CS at each SCK edge or wait, drop a partial byte, and wait for CS. Core 1 (or the DMA abort path) then only clears the FIFOs.
-- [ ] Check the MISO guard state machine floats GPIO5 fast enough when CS goes low.
+- [x] `spi_target.pio` realigns itself on CS: a CS check (`jmp pin`) at the start of every bit, in SCK's low phase; on CS low a marker word (above 0xFF) into the RX FIFO, then wait for CS high, drop stale TX bytes and the partial byte, restart at `entry`. Core 1 only reacts to the marker. It failed with the old `rx_restart` design (a restart of 100+ cycles landed after the reselect).
+- [x] It holds 20 MHz: the byte boundary comes from the shift counters (`PULL IFEMPTY` / `PUSH IFFULL` at 8 bits), so every bit runs 3 instructions per SCK phase. (The first self-aligning version only held 18.75 MHz; m-apps starts at 20.) Byte k+1's reply is pulled in byte k's last low phase, before byte k is pushed, so the lockstep holds however fast core 1 is. Core 1 may react within a byte less 5 PIO cycles.
+- [x] epio checks (`tests/pio/pio_spi.c`): framing at 9.4–20 MHz (20 MHz as 4+3 and 3+4 cycle phases), core 1's reaction budget at each, deselect / 1–2 LCD bytes / reselect with gaps of 0–40 cycles. 25 MHz fails, as it should.
+- [x] The MISO guard floats GPIO5 2 PIO cycles (13 ns) after CS falls, and drives it 2 cycles after CS rises (epio). The pad's own output-disable time isn't modelled: section 6.
+- [ ] Not covered: a CS change while SCK is high (the FM-1 shouldn't do that).
 
-## 4. Other risks
+## 4. The mic
 
-- [ ] **Mic I2S alignment:** simulate `i2s_rx.pio` with an ICS-43434 model (24-bit data, one BCLK delay after WS). Check `(int32_t)(w<<1)>>8` in `mic.c`.
-- [ ] **Card-detect polarity:** confirm `CARD_DET_PRESENT_LEVEL` against the socket's datasheet and the pull-up on GPIO11.
-- [ ] **Start-up time:** the real card must be initialised and the emulator ready within about 1 s of power-up, before the FM-1 sends CMD0. Test with a slow-card model; answer "idle" until the backend is ready.
-- [ ] **carlk3 resource sharing:** check PIO1 and DMA_IRQ_1 usage against our PIO0 programs and the new DMA channels.
-- [ ] **3.3 V budget:** about 150 mA from J12 pin 7, not measured. Measure on the FM-1, or add a note and a test point.
+- [x] `tests/mic/mic_i2s.c` runs `i2s_rx.pio` as assembled (its own small interpreter: epio doesn't emulate side-set, which makes the clocks) against an ICS-43434 model from its datasheet, then `mic.c`'s conversion: BCLK = clk / 2, 64 BCLK a frame, WS changing on falling BCLK, the I2S one-BCLK delay, the 24-bit sample in bits 30..7, the right slot empty, gain 0–8. It catches a missing I2S delay, a wrong shift and swapped clocks. It checks that `mic.c`'s conversion line is the one it tests.
+- [ ] On the real mic: the data's setup and hold against BCLK at 2.8 MHz, and the board's pull-down on SD (R40). Section 6.
+
+## 5. The FM-1 side: boot and clock
+
+Found by reading the drivers in `refs/` (2026-12-02):
+
+- **When each first sends CMD0.** m-bootloader only from its menu (PLAY held 1 s at power-up, or a boot fault), so at least ~1 s in, then 20 CMD0s. fm1-base only when the app calls `plat_sd_start()`, at least ~0.8 s in, then 20 CMD0s. m-apps always after m-bootloader used the card. **Optimist's SD build (`FELUCCA_SDCARD=1`) probes once at every boot, before the LCD starts, an estimated few ms to tens of ms after its entry: one CMD0, one attempt.** If that's missed, the card reads as missing until the user enters PROJECT or picks SD CARD.
+- **The RP2354's start-up:** about 2–8 ms from power-good to core 1 answering, mostly the crystal wait. That is 2 ms on the board (`PICO_XOSC_STARTUP_DELAY_MULTIPLIER` 2 in `boards/fmx_addon.h`, down from the SDK's 6; the datasheet's 1 ms is for this very crystal and load). The Pico 2 build keeps the SDK's 6. The FM-1 and the addon power up together (J12 pin 7). Nobody has timed the FM-1's own ROM-to-firmware start; its ROM runs on a very slow clock before the loader switches it, which may well take longer than the RP2354.
+- `main.c` starts core 1 first and answers as "still starting" (CARD_INIT) from boot, not as an empty slot. `EW_BOOT_MS` (tests/compat) models a late addon: every driver gives up if it misses their CMD0s.
+- **The real SPI clock.** The card's DO reaches the FM-1 through 150 Ω (R3) into the LCD's D/C line, which has a capacitor (C82) on the FM-1. m-card's and m-apps' notes: the FM-1 reads up to 8–12 MHz that way, the SMK-37 up to 16. So 20 MHz is a worst case; at 12 MHz core 1 has 100 cycles a byte. m-apps tries 20 MHz first (its "24" from a 60 MHz LSB; a true 24 MHz from `run-ram`'s 48 MHz LSB, which the PIO doesn't hold) and steps down on CRC errors, checked on data sectors.
+- [x] The crystal wait is 2 ms on the board, not the SDK's 6 (2026-12-02). 2 rather than 1 for some margin: the SDK's other boards only ever raise it (16, 64), and a crystal that isn't stable when the PLL starts is worse than a missed CMD0.
+- [ ] On the board: check it starts cleanly at power-up across a few units and cold and warm (section 6); if not, raise it first.
+- [ ] Optimist could retry its boot CMD0 a few times, or wait a few ms first: a small change in someone else's firmware, worth suggesting upstream.
+
+## 6. Bring-up (needs hardware)
+
+On a Pico 2 wired as `firmware/addon/README.md`'s bring-up section, then the board:
+
+- [ ] Power-on to the first SCK edge on J12, with Optimist's SD build: settles section 5's boot race.
+- [ ] The 2 ms crystal wait: clean starts at power-up, several units, cold and warm.
+- [ ] The DMA path's hardware: the endless RX transfer, ring wrap and `head_reg`; the TX stream's byte offset against the PIO (the reply must land in byte k+2: watch R1's slot with a logic analyser).
+- [ ] The cycle margins with real SRAM contention: the console's counters (`s`: overruns, lag max, late responses, TX full), and the tightest margins (dispatch 398 of 420, first CRC byte 50 of 55, stop token 45 of 55 at 20 MHz).
+- [ ] What clock each driver settles on (m-apps logs it; fm1-base's `plat_sd_info`).
+- [ ] The MISO guard's real switching time (the pad's output disable).
+- [ ] The mic: real samples, the I2S setup and hold at 2.8 MHz.
+- [ ] **Card-detect polarity:** `CARD_DET_PRESENT_LEVEL` against the TF-01A socket and the pull-up on GPIO11.
+- [ ] **3.3 V budget:** about 150 mA from J12 pin 7, not measured.
 - [ ] **J12 pins 6, 8 and 9:** still unprobed.
 
-## 5. Before each commit
+## 6a. Board changes (planned)
 
-- [ ] `make -B -s -C firmware/addon/tests`
-- [ ] `firmware/addon/build.sh` and `firmware/addon/build.sh pico2`
-- [ ] `hardware/tools/erc.sh hardware/sd-mic-board`
+There is no PCB layout yet (no `.kicad_pcb`): the board is a schematic generated from `netlist.py`, with its BOM and
+netlist. The items below that mention footprints, thickness or the tray are for when it's laid out.
+
+- [x] **USB for programming** in the schematic (2026-12-02): the board's edge as a USB-A plug (J4, copper pads, not a
+  part), BOOTSEL and RESET buttons, RUN's pull-up and cap, an XC6206P332MR-G LDO (C5446, Basic) from VBUS, an
+  ideal diode onto 3V3 (AO3401A + 2N7002, Basic), and SRV05-4 ESD on the pads. All Basic or Preferred Extended. ERC clean but for J4's
+  footprint library. Details in `hardware/sd-mic-board/DESIGN.md`, "USB for programming".
+- [ ] **Lay out the board** (`.kicad_pcb`). Copy the RP2350's core-regulator corner (L1, C10, C11) closely from Raspberry Pi's reference layout: the design guide says not to count on the regulator otherwise. Outline from Optimist's v7 (78.2 × 25.4 mm); the mic's port hole and sound channel (DESIGN.md, "The mic").
+- [ ] **Decide the licence** before copying in Optimist's footprints (J1, J2, J3: GPL-3.0; DESIGN.md, "Licence note").
+- [ ] Draw L1's footprint: KiCad has no 0806 (2016 metric) inductor. From Abracon's land pattern, or Raspberry Pi's minimal-board files.
+- [ ] Draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`): four USB-A pads on a tongue, from a proven PCB-plug design.
+- [ ] **Watch the 10-pin FPC socket's stock** (C3446068: 119 at JLCPCB on 2026-12-02, down from 154 two days earlier; the board takes two).
+- [ ] Order the board at 2.0 mm (a 1.6 mm tongue is loose in a USB-A socket), ENIG on the pads; room for the tongue in
+  the tray.
+- [ ] Check U7's pinout (1 GND, 2 VOUT, 3 VIN) and capacitors against Torex's XC6206 datasheet.
+- [x] USB power onto 3V3 through an ideal diode of two Basic parts (Q1 AO3401A, Q2 2N7002), not a Schottky, whose
+  0.3–0.45 V drop left the USB PHY below the RP2350's 3.135 V minimum. `hardware/sd-mic-board/sim/usb_power.sh`
+  checks it in ngspice (rail on USB, back-feed with the FM-1 on).
+- [ ] Check Q1 and Q2 against their datasheets on the board: Q1's on-resistance at 3.3 V gate drive, Q2's threshold.
+
+## 7. Before each commit
+
+Tools: `sh .toolchain/fetch.sh` sets up everything below, per host (macOS x86_64 in `.toolchain/`, Linux x86_64 in `.toolchain/linux-x86_64/`): the Arm GCC, picotool, the SDK's `pioasm` (built with `-include cstdint`: the SDK's 2.1.1 doesn't build with newer host compilers otherwise), epio and a Python venv with unicorn + capstone. `build.sh` and the tests' Makefile find them through the `env.sh` / `env.mk` it writes.
+
+- [ ] `make -B -s -C firmware/addon/tests` after the builds (`core1` checks the built firmware; `make` stops at `timing`, which fails on the byte path: run `make pio` too)
+- [ ] `firmware/addon/build.sh` and `firmware/addon/build.sh pico2` (the DMA bus path; `bytes` after either for `bus.c`), then `make -C firmware/addon/tests core1`
+- [ ] `hardware/tools/erc.sh hardware/sd-mic-board` (Linux: KiCad from apt; one expected warning until J4's footprint exists)
+- [ ] `sh hardware/sd-mic-board/sim/usb_power.sh` (ngspice) if the USB power path changes
 - [ ] Update the README "Known gaps" section.
 - [ ] `git push` (`GIT_SSH_COMMAND='ssh -o BatchMode=yes' git push`)

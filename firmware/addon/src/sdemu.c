@@ -42,6 +42,13 @@ static SDEMU_RAM void q_clear(sdemu_t *e) { e->qh = e->qt = 0; }
 
 static SDEMU_RAM uint8_t r1(const sdemu_t *e, uint8_t bits) { return (uint8_t)(bits | (e->idle ? R1_IDLE : 0u)); }
 
+/* core 1 runs from RAM: the C library's memcpy is in flash (an XIP cache miss would stall the bus) */
+static SDEMU_RAM void ram_copy(uint8_t *d, const uint8_t *s, unsigned n)
+{
+    while (n--)
+        *d++ = *s++;
+}
+
 /* --- buffers ----------------------------------------------------------------------------------------------------- */
 
 /* A read buffer for a new request: a FREE one, or a READY / ERR one left from a cancelled request (old gen). */
@@ -391,6 +398,28 @@ static SDEMU_RAM void dispatch(sdemu_t *e)
     }
 }
 
+/* A received block is complete and e->wtok says what became of it: count a refused one, hand an accepted one to the
+ * backend, and go on to the next block (CMD25) or end the write. Shared by the byte path and the buffer path. */
+static SDEMU_RAM void wfinish(sdemu_t *e)
+{
+    if (e->wtok == TOK_CRC) {
+        e->sh->stat_crc_errors++;
+        e->status2 |= ST_ERROR;
+    }
+    if (e->wbuf && e->wtok == TOK_ACCEPT) {
+        e->wbuf->sector = e->waddr++;
+        SDEMU_FENCE();
+        e->wbuf->state = BUF_FULL;
+    }
+    e->wbuf = 0;
+    if (e->wkind == W_MULTI) {
+        e->in = IN_WTOKEN;
+    } else {
+        e->in = IN_IDLE;
+        e->wbusy_all = e->wkind == W_SINGLE;
+    }
+}
+
 /* --- the received byte -------------------------------------------------------------------------------------------- */
 
 static SDEMU_RAM void rx_byte(sdemu_t *e, uint8_t rx)
@@ -461,22 +490,7 @@ static SDEMU_RAM void rx_byte(sdemu_t *e, uint8_t rx)
     default: /* IN_WCRCL */
         if (e->wtok == TOK_ACCEPT && e->crc_on && rx != (uint8_t)e->wcrc)
             e->wtok = TOK_CRC;                       /* caught late: already said "accepted"; don't write it */
-        if (e->wtok == TOK_CRC) {
-            e->sh->stat_crc_errors++;
-            e->status2 |= ST_ERROR;
-        }
-        if (e->wbuf && e->wtok == TOK_ACCEPT) {
-            e->wbuf->sector = e->waddr++;
-            SDEMU_FENCE();
-            e->wbuf->state = BUF_FULL;
-        }
-        e->wbuf = 0;
-        if (e->wkind == W_MULTI) {
-            e->in = IN_WTOKEN;
-        } else {
-            e->in = IN_IDLE;
-            e->wbusy_all = e->wkind == W_SINGLE;
-        }
+        wfinish(e);
         return;
     }
 }
@@ -564,6 +578,169 @@ SDEMU_RAM void sdemu_deselect(sdemu_t *e)
 }
 
 SDEMU_RAM uint8_t sdemu_idle_byte(const sdemu_t *e) { return busy(e) || e->wbusy_all ? 0x00u : 0xFFu; }
+
+/* --- the buffer API (sdemu.h): whole commands and blocks, for the DMA bus path ---------------------------------- */
+
+static SDEMU_RAM void absent_reset(sdemu_t *e)
+{
+    stream_stop(e);
+    q_clear(e);
+    e->tok = 0;
+    e->in = IN_IDLE;
+    e->idle = true;
+    e->app = false;
+    e->crc_on = false;
+}
+
+SDEMU_RAM bool sdemu_command(sdemu_t *e, const uint8_t cmd[6]) { return sdemu_command_crc(e, cmd, sd_crc7(cmd, 5)); }
+
+SDEMU_RAM bool sdemu_command_crc(sdemu_t *e, const uint8_t cmd[6], uint8_t crc7)
+{
+    e->fast = F_NONE;
+    e->has_resend = 0;
+    if (e->sh->card == CARD_ABSENT) {
+        absent_reset(e);
+        return false;
+    }
+    if (e->wbusy_all && e->sh->wr[0].state == BUF_FREE && e->sh->wr[1].state == BUF_FREE)
+        e->wbusy_all = false;
+    if (e->in != IN_IDLE) {                          /* (a write the host gave up on: its half block is dropped) */
+        e->wbuf = 0;
+        e->in = IN_IDLE;
+    }
+    if (e->out == OUT_DATA && e->dkind == K_MREAD)
+        stream_stop(e);                              /* CMD12 (or anything) cuts a multi-block read at once */
+    q_clear(e);
+    e->tok = 0;
+    ram_copy(e->cmd, cmd, 6);
+    e->ncmd = 6;
+    e->crc7 = (uint8_t)(crc7 << 1);
+    dispatch(e);
+    return true;
+}
+
+SDEMU_RAM unsigned sdemu_reply(sdemu_t *e, uint8_t *dst)
+{
+    unsigned n = 0;
+    while (e->qh != e->qt) {
+        dst[n++] = e->q[e->qh];
+        e->qh = (uint8_t)((e->qh + 1u) & (sizeof e->q - 1u));
+    }
+    return n;
+}
+
+SDEMU_RAM unsigned sdemu_data_out(sdemu_t *e, uint8_t *dst, unsigned max)
+{
+    e->fast = F_NONE;
+    if (e->out != OUT_DATA || !max)
+        return 0;
+    if (e->dph == D_WAIT) {
+        uint8_t b = stream_byte(e);                  /* asks the backend / takes its answer */
+        if (e->out != OUT_DATA) {                    /* a data error token instead of a block */
+            dst[0] = b;
+            return 1;
+        }
+        if (e->dph == D_WAIT)
+            return 0;                                /* the backend hasn't got it yet */
+    }
+    unsigned n = 0;
+    while (n < max && e->out == OUT_DATA && e->dph != D_WAIT) {
+        if (e->dph == D_DATA) {
+            unsigned k = e->dleft < max - n ? e->dleft : max - n;
+            ram_copy(dst + n, e->dp, k);
+            e->dp += k;
+            e->dleft = (uint16_t)(e->dleft - k);
+            n += k;
+            if (!e->dleft)
+                e->dph = D_CRCH;
+        } else {
+            dst[n++] = stream_byte(e);
+        }
+    }
+    return n;
+}
+
+SDEMU_RAM int sdemu_data_block(sdemu_t *e, const uint8_t **data, unsigned *len, uint16_t *crc)
+{
+    e->fast = F_NONE;
+    if (e->out != OUT_DATA)
+        return 0;
+    if (e->dph == D_WAIT) {
+        uint8_t b = stream_byte(e);                  /* asks the backend / takes its answer */
+        if (e->out != OUT_DATA)
+            return -(int)b;                          /* a data error token instead of the block */
+        if (e->dph == D_WAIT)
+            return 0;
+    }
+    if (e->dph != D_TOKEN)                           /* (a block already part sent by sdemu_data_out: not mixed) */
+        return 0;
+    *data = e->dp;
+    *len = e->dlen;
+    *crc = e->dcrc;
+    return 1;
+}
+
+SDEMU_RAM void sdemu_data_block_done(sdemu_t *e)
+{
+    /* the block has been copied out whole: on to the end of it, as if its last CRC byte had gone (this frees its
+     * buffer: the backend may refill it from now on) */
+    if (e->out != OUT_DATA || e->dph != D_TOKEN)
+        return;
+    e->dph = D_CRCL;
+    e->dleft = 0;
+    (void)stream_byte(e);
+}
+
+SDEMU_RAM uint8_t sdemu_write_token(sdemu_t *e, uint8_t t)
+{
+    e->fast = F_NONE;
+    if (e->in != IN_WTOKEN)
+        return 0;
+    rx_byte(e, t);
+    if (e->in != IN_WDATA)
+        return 0;
+    return e->wbuf ? TOK_ACCEPT : TOK_WERR;          /* (a CRC failure only shows once the block is in) */
+}
+
+SDEMU_RAM bool sdemu_streaming(const sdemu_t *e) { return e->out == OUT_DATA; }
+
+SDEMU_RAM bool sdemu_crc_on(const sdemu_t *e) { return e->crc_on; }
+
+SDEMU_RAM bool sdemu_wants_block(const sdemu_t *e) { return e->in == IN_WTOKEN; }
+
+SDEMU_RAM uint8_t *sdemu_write_dest(sdemu_t *e) { return e->in == IN_WDATA && e->wbuf ? e->wbuf->data : 0; }
+
+SDEMU_RAM uint8_t sdemu_write_end(sdemu_t *e, uint16_t rx_crc, uint16_t calc_crc)
+{
+    e->fast = F_NONE;
+    if (e->in != IN_WDATA)
+        return TOK_WERR;
+    if (!e->wbuf)
+        e->wtok = TOK_WERR;
+    else if (e->crc_on && rx_crc != calc_crc)
+        e->wtok = TOK_CRC;
+    else
+        e->wtok = TOK_ACCEPT;
+    uint8_t tok = e->wtok;
+    wfinish(e);
+    return tok;
+}
+
+SDEMU_RAM uint8_t sdemu_write_block(sdemu_t *e, const uint8_t *data, uint16_t crc)
+{
+    if (e->in != IN_WDATA)
+        return TOK_WERR;
+    if (e->wbuf)
+        ram_copy(e->wbuf->data, data, SDEMU_BLOCK);
+    return sdemu_write_end(e, crc, e->crc_on ? sd_crc16(data, SDEMU_BLOCK) : 0);
+}
+
+SDEMU_RAM bool sdemu_busy_now(sdemu_t *e)
+{
+    if (e->wbusy_all && e->sh->wr[0].state == BUF_FREE && e->sh->wr[1].state == BUF_FREE)
+        e->wbusy_all = false;
+    return sdemu_idle_byte(e) == 0x00u;
+}
 
 void sdemu_init(sdemu_t *e, sdemu_shared_t *sh)
 {
