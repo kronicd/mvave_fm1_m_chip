@@ -30,3 +30,4 @@ open(f"{out}/fp-lib-table", "w").write("(fp_lib_table\n  (version 7)\n" + "".joi
 EOF
 "$CLI" sch erc --severity-all --exit-code-violations --format report -o "$DIR/erc.rpt" "$DIR/$NAME.kicad_sch" 2>&1 | grep -v Fontconfig
 echo "erc: $(grep -c '^\[' "$DIR/erc.rpt" || true) violations ($DIR/erc.rpt)"
+python3 "$(dirname "$0")/netcheck.py" "$DIR"

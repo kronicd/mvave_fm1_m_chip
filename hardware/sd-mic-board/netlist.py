@@ -84,8 +84,8 @@ PARTS = [
     ("#FLG04", "power:PWR_FLAG", "PWR_FLAG", "", "", "power", {"1": "3V3_IN"}),
 
     # --- The MCU: RP2354A (RP2350A + 2 MB flash in the package), after Raspberry Pi's "Hardware design with RP2350"
-    # (docs/parts/rp2350/). KiCad's RP2354A symbol only extends RP2350A, so the RP2350A symbol is used, valued RP2354A.
-    ("U3", "MCU_RaspberryPi:RP2350A", "RP2354A", "Package_DFN_QFN:QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm", "C41378174", "mcu", {
+    # (docs/parts/rp2350/). KiCad's RP2354A symbol only extends RP2350A, so the RP2350A symbol is used, valued RP2354A. local:RP2350A is KiCad's with the stacked hidden power pins spread out (symbols/unhide_pins.py): every pin is on the drawing.
+    ("U3", "local:RP2350A", "RP2354A", "Package_DFN_QFN:QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm", "C41378174", "mcu", {
         "IOVDD": "3V3", "ADC_AVDD": "3V3", "USB_OTP_VDD": "3V3", "QSPI_IOVDD": "3V3",
         "VREG_VIN": "3V3", "VREG_AVDD": "VREG_AVDD", "VREG_LX": "VREG_LX", "VREG_FB": "1V1", "VREG_PGND": "GND",
         "DVDD": "1V1", "GND": "GND",
@@ -131,7 +131,7 @@ PARTS = [
     SW("SW2", "RUN", "GND", "RESET", "mcu"),
     R("R16", "10k", "RUN", "3V3", "mcu"),
     C("C26", "100nF", "RUN", "GND", "mcu"),
-    ("Y1", "Device:Crystal_GND24", "12MHz ABM8-272-T3", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm", "C20625731", "mcu",
+    ("Y1", "local:Crystal_GND24", "12MHz ABM8-272-T3", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm", "C20625731", "mcu",
      {"1": "XIN", "2": "GND", "3": "XTAL_OUT", "4": "GND"}),
     R("R11", "1k", "XOUT", "XTAL_OUT", "mcu"),
     C("C24", "15pF", "XIN", "GND", "mcu"), C("C25", "15pF", "XTAL_OUT", "GND", "mcu"),
