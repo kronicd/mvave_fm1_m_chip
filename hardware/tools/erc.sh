@@ -21,12 +21,15 @@ import re, sys
 sch, share, out = sys.argv[1:]
 t = open(sch).read()
 libs = sorted(set(re.findall(r'\(lib_id "([^:"]+):', t)) - {"local"})
-fps = sorted(set(re.findall(r'\(property "Footprint" "([^:"]+):', t)) - {"sdboard"})
+import os
+fps = sorted(set(re.findall(r'\(property "Footprint" "([^:"]+):', t)))
+local = {l for l in fps if os.path.isdir(f"{out}/lib/{l}.pretty")}   # (the board's own: lib/<name>.pretty)
 ent = lambda n, u, d="": f'  (lib (name "{n}")(type "KiCad")(uri "{u}")(options "")(descr "{d}"))\n'
 open(f"{out}/sym-lib-table", "w").write("(sym_lib_table\n  (version 7)\n" + "".join(ent(l, f"{share}/symbols/{l}.kicad_sym") for l in libs)
     + ent("local", "${KIPRJMOD}/../symbols/local") + ")\n")
-open(f"{out}/fp-lib-table", "w").write("(fp_lib_table\n  (version 7)\n" + "".join(ent(l, f"{share}/footprints/{l}.pretty") for l in fps)
-    + ent("sdboard", "${KIPRJMOD}/../../refs/w0ts_optimist/hardware/research/archive-v6-tested/lib/sdboard.pretty", "Optimist (GPL-3.0), from refs/") + ")\n")
+open(f"{out}/fp-lib-table", "w").write("(fp_lib_table\n  (version 7)\n"
+    + "".join(ent(l, "${KIPRJMOD}/lib/" + l + ".pretty") if l in local else ent(l, f"{share}/footprints/{l}.pretty") for l in fps)
+    + ")\n")
 EOF
 "$CLI" sch erc --severity-all --exit-code-violations --format report -o "$DIR/erc.rpt" "$DIR/$NAME.kicad_sch" 2>&1 | grep -v Fontconfig
 echo "erc: $(grep -c '^\[' "$DIR/erc.rpt" || true) violations ($DIR/erc.rpt)"

@@ -2,3 +2,8 @@ sym-lib-table
 fp-lib-table
 erc.rpt
 *.kicad_prl
+.pcb_*.log
+*.dsn
+*.ses
+~*.lck
+.history/

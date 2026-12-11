@@ -16,18 +16,33 @@ C0603 = "Capacitor_SMD:C_0603_1608Metric"
 C0805 = "Capacitor_SMD:C_0805_2012Metric"
 C0402 = "Capacitor_SMD:C_0402_1005Metric"
 R0402 = "Resistor_SMD:R_0402_1005Metric"
+# The RP2354 and its core regulator's corner are copied from Raspberry Pi's RP2350A minimal board (MIT; layout_pcb.py,
+# DESIGN.md), with its footprints (lib/rpi.pretty): the QFN with its thermal vias, the inductor, the 0402 parts.
+RPI_QFN = "rpi:rpi_rp2350a_vias"
+RPI_L = "rpi:abracon_aota-b201610s3r3-101-t"
+RPI_C = "rpi:generic_capc1005x50"
+RPI_CW = "rpi:generic_capc1005x50_wide"
+RPI_R = "rpi:generic_resc1005x35"
 SOT235 = "Package_TO_SOT_SMD:SOT-23-5"
 TP = "TestPoint:TestPoint_Pad_D1.5mm"
 SOT233 = "Package_TO_SOT_SMD:SOT-23-3"
 SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
 # The USB-A plug is the board itself: four contact pads on a tongue at its edge, no part (DESIGN.md, "USB for
 # programming"). A footprint of our own, still to draw at layout from a proven PCB-plug design.
-USB_PLUG = "usbplug:USB_A_Plug_PCB_Edge"
-FPC10 = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20"   # (Optimist's footprint for C3446068)
+USB_PLUG = "usbplug:USB_A_Plug_PCB_Edge"   # (lib/usbplug.pretty, drawn for this board: unverified)
+# The two sockets as Optimist's v6 (tested): J2, the cable from J12, bottom contact (an 80 mm type A cable arrives gold
+# down); J3, the LCD's own cable, top contact. Single-sided contacts on purpose: a cable turned over doesn't connect,
+# where a double-sided socket would take it mirrored (J12 pin 7, 3.3 V, onto pin 4, CLK). Optimist's footprints
+# (GPL-3.0), in lib/sdboard.pretty.
+FPC10_BOT = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH20"     # (C2856798)
+FPC10_TOP = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20"  # (C3446068)
 
 # J12 as probed (refs/w0ts_optimist/hardware/research/archive-v6-tested/DESIGN.md): pins 6, 8, 9 unknown, passed through
 J12 = {"1": "GND", "2": "FM_MISO_DC", "3": "LCD_CS", "4": "FM_CLK", "5": "FM_MOSI", "6": "J12_6", "7": "3V3_FM1",
        "8": "J12_8", "9": "J12_9", "10": "GND", "MP": "GND"}
+# Both sockets sit turned (180 degrees) with their openings to the head's top edge, so the part's own pin n is J12's
+# pin 11 - n: wired by place, as Optimist's J2_AT / J3_AT. J12 pin n lands on the socket's n-th contact from the left.
+J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "MP": "GND"}
 
 
 def R(ref, value, a, b, group, lcsc="", fp=None):
@@ -53,10 +68,10 @@ BOARD_ONLY = {"J4"}
 
 PARTS = [
     # --- FM-1 side: the J12 tap (as m-card / Optimist), the select, and a gated MISO -------------------------------
-    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (from FM-1 J12)", FPC10, "C3446068",
-     "fm1", dict(J12)),
-    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (LCD cable)", FPC10, "C3446068",
-     "fm1", dict(J12)),
+    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact (from FM-1 J12)", FPC10_BOT,
+     "C2856798", "fm1", dict(J12_BY_PLACE)),
+    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm top contact (LCD cable)", FPC10_TOP,
+     "C3446068", "fm1", dict(J12_BY_PLACE)),
     T("TP1", "J12_6", "J12-6", "fm1"),
     T("TP2", "J12_8", "J12-8", "fm1"),
     T("TP3", "J12_9", "J12-9", "fm1"),
@@ -85,7 +100,7 @@ PARTS = [
 
     # --- The MCU: RP2354A (RP2350A + 2 MB flash in the package), after Raspberry Pi's "Hardware design with RP2350"
     # (docs/parts/rp2350/). KiCad's RP2354A symbol only extends RP2350A, so the RP2350A symbol is used, valued RP2354A. local:RP2350A is KiCad's with the stacked hidden power pins spread out (symbols/unhide_pins.py): every pin is on the drawing.
-    ("U3", "local:RP2350A", "RP2354A", "Package_DFN_QFN:QFN-60-1EP_7x7mm_P0.4mm_EP3.4x3.4mm", "C41378174", "mcu", {
+    ("U3", "local:RP2350A", "RP2354A", RPI_QFN, "C41378174", "mcu", {
         "IOVDD": "3V3", "ADC_AVDD": "3V3", "USB_OTP_VDD": "3V3", "QSPI_IOVDD": "3V3",
         "VREG_VIN": "3V3", "VREG_AVDD": "VREG_AVDD", "VREG_LX": "VREG_LX", "VREG_FB": "1V1", "VREG_PGND": "GND",
         "DVDD": "1V1", "GND": "GND",
@@ -108,11 +123,12 @@ PARTS = [
         "GPIO25": NC, "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": NC, "GPIO28/ADC2": NC, "GPIO29/ADC3": NC,
     }),
     # Core regulator, as the guide's figure 3 / 4 (layout and inductor orientation matter: see DESIGN.md)
-    C("C10", "4.7uF", "3V3", "GND", "mcu", C0402),                     # (C6: VREG_VIN, against VREG_PGND)
-    ("L1", "Device:L", "3.3uH AOTA-B201610S3R3-101-T", "", "C42411119", "mcu", {"1": "VREG_LX", "2": "1V1"}),
-    C("C11", "4.7uF", "1V1", "GND", "mcu", C0402),                     # (C7: the output; VREG_FB senses here)
-    R("R15", "33", "3V3", "VREG_AVDD", "mcu", fp=R0402),                  # (R3 + C9: VREG_AVDD's RC filter)
-    C("C12", "4.7uF", "VREG_AVDD", "GND", "mcu", C0402),
+    C("C10", "4.7uF", "3V3", "GND", "mcu", RPI_CW, "C23733"),                    # (C6: VREG_VIN, against VREG_PGND)
+    ("L1", "Device:L", "3.3uH AOTA-B201610S3R3-101-T", RPI_L, "C42411119", "mcu", {"1": "1V1", "2": "VREG_LX"}),
+    # (L1's pin 1 on 1V1, as Raspberry Pi's minimal board: the part's polarity dot, the same way round on the reel)
+    C("C11", "4.7uF", "1V1", "GND", "mcu", RPI_CW, "C23733"),                    # (C7: the output; VREG_FB senses here)
+    R("R15", "33", "3V3", "VREG_AVDD", "mcu", "C25105", RPI_R),               # (R3 + C9: VREG_AVDD's RC filter)
+    C("C12", "4.7uF", "VREG_AVDD", "GND", "mcu", RPI_C, "C23733"),
     ("#FLG06", "power:PWR_FLAG", "PWR_FLAG", "", "", "mcu", {"1": "1V1"}),
     ("#FLG07", "power:PWR_FLAG", "PWR_FLAG", "", "", "mcu", {"1": "VREG_AVDD"}),
     # Decoupling: 100 nF per power pin (USB_OTP_VDD and QSPI_IOVDD share one, as the guide does)

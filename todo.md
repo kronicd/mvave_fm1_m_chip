@@ -98,11 +98,14 @@ netlist. The items below that mention footprints, thickness or the tray are for 
   part), BOOTSEL and RESET buttons, RUN's pull-up and cap, an XC6206P332MR-G LDO (C5446, Basic) from VBUS, an
   ideal diode onto 3V3 (AO3401A + 2N7002, Basic), and SRV05-4 ESD on the pads. All Basic or Preferred Extended. ERC clean but for J4's
   footprint library. Details in `hardware/sd-mic-board/DESIGN.md`, "USB for programming".
-- [ ] **Lay out the board** (`.kicad_pcb`). Copy the RP2350's core-regulator corner (L1, C10, C11) closely from Raspberry Pi's reference layout: the design guide says not to count on the regulator otherwise. Outline from Optimist's v7 (78.2 × 25.4 mm); the mic's port hole and sound channel (DESIGN.md, "The mic").
-- [ ] **Decide the licence** before copying in Optimist's footprints (J1, J2, J3: GPL-3.0; DESIGN.md, "Licence note").
-- [ ] Draw L1's footprint: KiCad has no 0806 (2016 metric) inductor. From Abracon's land pattern, or Raspberry Pi's minimal-board files.
-- [ ] Draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`): four USB-A pads on a tongue, from a proven PCB-plug design.
-- [ ] **Watch the 10-pin FPC socket's stock** (C3446068: 119 at JLCPCB on 2026-12-02, down from 154 two days earlier; the board takes two).
+- [x] **Lay out the board, first pass** (2026-12-11, `hardware/tools/pcb.sh`; DESIGN.md, "Board layout"): Optimist v7's outline plus the USB-A tongue; the RP2354 corner copied from Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 (CREDITS.md); J2 and J3 aligned under each other; autorouted.
+- [ ] **Finish routing by hand in KiCad.** DRC (`hardware/sd-mic-board/drc.rpt`, 2026-12-11) has 10 unconnected items, most at the RP2354's pins (RUN, XIN, MCU_CLK, MCU_MISO, SWCLK, MIC_SCK, CARD_DET, two 3V3 and one 1V1), and 44 violations: 7 tracks 0.26–0.29 mm from the edge (the rule is 0.3), 4 tracks narrowed to 0.11 mm at QFN pads, 3 starved thermals and 3 thin connections on GND, plus silk overlaps. The one schematic-parity warning (J4's unused SH pin) is expected. Rerunning `pcb.sh` overwrites hand edits, so do the hand routing as the last step.
+- [ ] Review the layout: placement is automatic, not tidy. Check the tongue against the case and tray, the mic's sound channel (DESIGN.md, "The mic"), and the tray's keep-outs.
+- [x] **Licence:** GPL-3.0 for the hardware is fine (2026-12-11), so Optimist's footprints are copied in (`lib/sdboard.pretty`).
+- [x] L1's footprint: Raspberry Pi's, from the minimal board (`lib/rpi.pretty`).
+- [x] Draw J4's footprint (`lib/usbplug.pretty`), from SparkFun's USB-A pad positions.
+- [ ] Check J4 against a real USB-A socket (print the copper layer 1:1) before ordering.
+- [ ] **Watch the FPC sockets' stock:** J3 C3446068 (top contact) had 82 at JLCPCB on 2026-12-11 (119 on 2026-12-02); J2 is now C2856798 (bottom contact, 819).
 - [ ] Order the board at 2.0 mm (a 1.6 mm tongue is loose in a USB-A socket), ENIG on the pads; room for the tongue in
   the tray.
 - [x] Check U7's pinout (1 GND, 2 VOUT, 3 VIN) and capacitors against Torex's XC6206 datasheet (2026-12-11: C5446 is Torex's own part; SOT-23 pin 1 VSS, 2 VOUT, 3 VIN; 1 uF ceramic in and out; VIN 1.8-6.0 V, so USB's 5.25 V is inside it). Copy in `docs/parts/`. Note that other makers' XC6206 clones (e.g. TWGMC's) print a different SOT-23 pin order: don't swap in an alternative without checking.

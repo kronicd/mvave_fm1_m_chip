@@ -1,0 +1,530 @@
+"""The SD + mic board's PCB: writes sd-mic-board.kicad_pcb with KiCad's own Python (pcbnew), from the schematic.
+
+    hardware/tools/pcb.sh hardware/sd-mic-board        (place, autoroute with Freerouting, pour, DRC)
+
+or step by step, with KiCad's Python (KIPY below):
+
+    $KIPY layout_pcb.py place     # outline, parts, nets, the regulator corner -> sd-mic-board.kicad_pcb, .dsn
+    (Freerouting: sd-mic-board.dsn -> sd-mic-board.ses)
+    $KIPY layout_pcb.py finish    # import the routes, ground pours, stitching -> sd-mic-board.kicad_pcb
+
+The parts and nets come from the schematic (kicad-cli's netlist export of sd-mic-board.kicad_sch, itself generated
+from netlist.py), so the board and the schematic can't drift: `kicad-cli pcb drc --schematic-parity` checks it.
+
+Where things go (DESIGN.md, "Board layout"): Optimist v7's outline (78.2 x 25.4 mm, right of the battery; GPL-3.0,
+refs/w0ts_optimist/hardware/sd-board/make_board.py) in the FM-1 board's own millimetres, u from its left edge, v up
+from its bottom edge, seen from the back; T() turns them into KiCad's page. The card socket at the bottom wall, the
+mic beside it, the RP2354 above, J2 and J3 in the head under the jacks as Optimist's v6, the USB-A tongue out of the
+right edge. Every part on the top: the only things on the bottom are copper test pads and the solder jumper.
+
+The RP2354's corner with its core regulator (L1, C10, C11, C12, R15, their copper) is copied from Raspberry Pi's
+RP2350A minimal board (MIT, lib/rpi_corner.json; CREDITS.md), as the RP2350 hardware design guide asks.
+Every other part is placed by a simple search (place_free): the nearest free spot to the pads it connects to.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NAME = os.path.basename(HERE)
+PCB = os.path.join(HERE, NAME + ".kicad_pcb")
+APP = os.environ.get("KICAD", "/Applications/KiCad/KiCad.app")
+KICAD_FP = os.path.join(APP, "Contents/SharedSupport/footprints")
+CLI = os.path.join(APP, "Contents/MacOS/kicad-cli")
+MM = pcbnew.FromMM
+
+
+def T(u, v):
+    return 100.0 + u, 200.0 - v
+
+
+def U(x, y):
+    return x - 100.0, 200.0 - y
+
+
+# ---- the outline: Optimist v7's (sd-board/make_board.py, the same names), plus the USB-A tongue -------------------
+BATTERY_R = 72.6 - 3.0
+POLE = (75.0, 40.0)
+COLLAR_R = (6.9 + 0.4) / 2 + 1.0
+POLE_R = COLLAR_R + 0.3
+TRAY_RAIL = 1.2
+U0 = BATTERY_R + 0.6 + TRAY_RAIL                 # 71.4: the left edge
+U1_ = 96.76                                      # the right edge
+V0, V1 = -1.5, POLE[1]                           # the bottom edge, the body's top (the pole's centre)
+COL_L, HEAD_BOT, HEAD_L, HEAD_TOP = 91.5, 51.5, 82.4, 76.7
+KEEP_OUT, RIGHT_END = 2.0, 24.0                  # the tray's lips: parts 2 mm inside the left edge below V1, and the
+                                                 # right edge below RIGHT_END (make_board.py's check)
+# The USB-A tongue (DESIGN.md, "USB for programming"): 12.0 mm wide, 12 mm long, out of the right edge above the tray's
+# right lip, 0.5 mm chamfers at the tip. UNCHECKED against the case: it must fit there, or the tray needs a cut.
+TONGUE_V, TONGUE_W, TONGUE_L, CHAMFER = 32.0, 12.0, 12.0, 0.5
+TIP = U1_ + TONGUE_L
+
+SEAT_END = math.degrees(math.acos((U0 - POLE[0]) / POLE_R))
+
+
+def notch(a0, a1, n=24):
+    """the seat round the pole's lower half, in (u, v), angle 0 = right, 90 = down"""
+    return [(POLE[0] + POLE_R * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+             POLE[1] - POLE_R * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+
+TV0, TV1 = TONGUE_V - TONGUE_W / 2, TONGUE_V + TONGUE_W / 2
+OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, TV0), (TIP - CHAMFER, TV0), (TIP, TV0 + CHAMFER), (TIP, TV1 - CHAMFER),
+              (TIP - CHAMFER, TV1), (U1_, TV1), (U1_, HEAD_TOP), (HEAD_L, HEAD_TOP), (HEAD_L, HEAD_BOT),
+              (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
+
+# ---- fixed parts: (u, v, rotation in KiCad degrees) ----------------------------------------------------------------
+CARD_C = (74.4 + U1_) / 2 - 5.5 + 5.5            # Optimist v7's card position (CARD_L + 5.5), its opening on the wall
+FIXED = {
+    "J1": (CARD_C, -3.0 - 0.5 + 9.62 + 1.0, 0),  # (WALL_OUT - CARD_PROUD + 9.62 + DY, v7)
+    # J2 and J3 on one line across (u = 88.0, as Optimist v7): a flat cable can't bend sideways, so the cable into J2
+    # runs straight over J3, and J2's contact n sits under J3's contact n
+    "J2": (88.0, 58.5, 180),                     # (bottom contact, turned, its opening to the top edge)
+    "J3": (88.0, 71.7, 180),                     # (top contact, turned, v7's height)
+    "U3": (85.0, 24.0, 0),
+    "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
+    "U5": (75.3, 2.6, 0),                        # (the mic left of the card, by the bottom wall; its port hole through)
+    "Y1": (78.6, 15.6, 0),
+    "SW2": (76.7, 22.0, 90),
+    "SW1": (76.7, 30.0, 90),
+}
+# The parts that only connect to GND and 3V3 (or 1V1): which pad to sit by
+ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": "U3.38", "C18": "U3.44",
+          "C19": "U3.45", "C20": "U3.53", "C21": "U3.6", "C22": "U3.23", "C23": "U3.39", "C3": "J1.4",
+          "C30": "FB1.2", "C31": "FB1.2", "TP5": "J2.1",
+          # the USB power path by the tongue (VBUS would otherwise pull it towards the middle of its pads)
+          "U7": "J4.1", "C50": "J4.1", "C51": "J4.1", "Q1": "J4.1", "Q2": "J4.1", "R17": "J4.1", "R18": "J4.1",
+          "R19": "J4.1", "U6": "J4.2"}
+BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
+BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
+
+TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.15, 0.6, 0.3
+# Board rules, inside JLCPCB's standard 2-layer process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
+# least: Raspberry Pi's thermal vias under the QFN are 0.25). Written into the .kicad_pro, which is where KiCad's DRC
+# reads them, and into the .dsn for Freerouting through the board's net classes.
+RULES = {"min_clearance": 0.127, "min_track_width": 0.127, "min_copper_edge_clearance": 0.3,
+         "min_through_hole_diameter": 0.25, "min_hole_clearance": 0.2, "min_via_diameter": 0.5,
+         "min_via_annular_width": 0.1, "min_text_height": 0.6, "min_connection": 0.127}
+POWER_NETS = ["GND", "3V3", "1V1", "VBUS", "3V3_USB", "3V3_FM1", "3V3_IN", "3V3_MIC", "VREG_AVDD", "VREG_LX"]
+
+
+# ---- the schematic's parts and nets --------------------------------------------------------------------------------
+def schematic():
+    out = "/tmp/%s.net" % NAME
+    subprocess.run([CLI, "sch", "export", "netlist", "-o", out, os.path.join(HERE, NAME + ".kicad_sch")],
+                   check=True, stderr=subprocess.DEVNULL)
+    t = open(out).read()
+    comps = {}
+    for m in re.finditer(r'\(comp\s+\(ref "([^"]+)"\)\s+\(value "([^"]*)"\)\s+\(footprint "([^"]*)"\)(.*?)\(tstamps "([^"]+)"\)', t, re.S):
+        lcsc = re.search(r'\(name "LCSC"\) "([^"]*)"', m.group(4))
+        comps[m.group(1)] = dict(value=m.group(2), fp=m.group(3), uuid=m.group(5), lcsc=lcsc.group(1) if lcsc else "")
+    nets = {}
+    for m in re.finditer(r'\(net\s+\(code "\d+"\)\s+\(name "([^"]+)"\)(.*?)\n\t\t\)', t, re.S):
+        nets[m.group(1)] = re.findall(r'\(ref "([^"]+)"\)\s+\(pin "([^"]+)"\)', m.group(2))
+    return comps, nets
+
+
+def load_fp(fpid):
+    lib, name = fpid.split(":")
+    local = os.path.join(HERE, "lib", lib + ".pretty")
+    fp = pcbnew.FootprintLoad(local if os.path.isdir(local) else os.path.join(KICAD_FP, lib + ".pretty"), name)
+    if fp is None:
+        sys.exit(f"no footprint {fpid}")
+    fp.SetFPID(pcbnew.LIB_ID(lib, name))
+    return fp
+
+
+# ---- geometry helpers ----------------------------------------------------------------------------------------------
+def inside(p, poly):
+    x, y = p
+    c = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+            c = not c
+    return c
+
+
+def seg_dist(p, a, b):
+    (px, py), (ax, ay), (bx, by) = p, a, b
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy or 1)))
+    return math.hypot(px - ax - t * dx, py - ay - t * dy)
+
+
+def in_board(box, margin=0.35):
+    """box = (u0, v0, u1, v1) inside the outline (not on the tongue), margin from the edge, off the tray's lips"""
+    u0, v0, u1, v1 = box
+    if u1 > U1_ - margin:
+        return False
+    if u0 < U0 + KEEP_OUT and v0 < V1:
+        return False
+    if u1 > U1_ - KEEP_OUT and v0 < RIGHT_END:
+        return False
+    pts = []
+    n = max(2, int((u1 - u0) / 0.5) + 1), max(2, int((v1 - v0) / 0.5) + 1)
+    for i in range(n[0]):
+        u = u0 + (u1 - u0) * i / (n[0] - 1)
+        pts += [(u, v0), (u, v1)]
+    for j in range(n[1]):
+        v = v0 + (v1 - v0) * j / (n[1] - 1)
+        pts += [(u0, v), (u1, v)]
+    poly = OUTLINE_UV
+    for p in pts:
+        if not inside(p, poly) or min(seg_dist(p, a, b) for a, b in zip(poly, poly[1:] + poly[:1])) < margin:
+            return False
+    return True
+
+
+def box_uv(fp, grow=0.0):
+    b = fp.GetBoundingBox(False, False)
+    x0, y0, x1, y1 = (pcbnew.ToMM(b.GetX()), pcbnew.ToMM(b.GetY()), pcbnew.ToMM(b.GetRight()),
+                      pcbnew.ToMM(b.GetBottom()))
+    u0, v1 = U(x0, y0)
+    u1, v0 = U(x1, y1)
+    return (u0 - grow, v0 - grow, u1 + grow, v1 + grow)
+
+
+def overlap(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+# ---- place ---------------------------------------------------------------------------------------------------------
+def place():
+    comps, nets = schematic()
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(2)
+    ds = board.GetDesignSettings()
+    ds.SetBoardThickness(MM(2.0))                # (the USB-A tongue: a 1.6 mm board is loose in the socket)
+    ds.m_TrackMinWidth = MM(0.127)
+    ds.m_MinClearance = MM(0.127)
+    ds.m_ViasMinSize = MM(0.5)
+    ds.m_MinThroughDrill = MM(0.25)
+    ds.m_CopperEdgeClearance = MM(0.3)
+    ns = ds.m_NetSettings
+    dflt = ns.GetDefaultNetclass()
+    dflt.SetTrackWidth(MM(TRACK))
+    dflt.SetClearance(MM(CLEAR))
+    dflt.SetViaDiameter(MM(VIA_D))
+    dflt.SetViaDrill(MM(VIA_DRILL))
+    pw = pcbnew.NETCLASS("Power")
+    pw.SetTrackWidth(MM(0.3))
+    pw.SetClearance(MM(CLEAR))
+    pw.SetViaDiameter(MM(VIA_D))
+    pw.SetViaDrill(MM(VIA_DRILL))
+    ns.SetNetclass("Power", pw)
+    for n in POWER_NETS:
+        for name in (n, "/" + n):
+            ns.SetNetclassPatternAssignment(name, "Power")
+
+    # outline
+    pts = [T(*p) for p in OUTLINE_UV]
+    for a, b in zip(pts, pts[1:] + pts[:1]):
+        s = pcbnew.PCB_SHAPE(board)
+        s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+        s.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
+        s.SetEnd(pcbnew.VECTOR2I(MM(b[0]), MM(b[1])))
+        s.SetLayer(pcbnew.Edge_Cuts)
+        s.SetWidth(MM(0.05))
+        board.Add(s)
+
+    netinfo = {}
+    for name in nets:
+        ni = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(ni)
+        netinfo[name] = ni
+    pin_net = {(r, p): n for n, nodes in nets.items() for r, p in nodes}
+
+    fps = {}
+    for ref, c in sorted(comps.items()):
+        if ref.startswith("#"):
+            continue
+        fp = load_fp(c["fp"])
+        fp.SetReference(ref)
+        fp.SetValue(c["value"])
+        fp.SetPath(pcbnew.KIID_PATH("/" + c["uuid"]))
+        fp.SetField("LCSC", c["lcsc"])                  # (also when empty: the schematic has the field)
+        for f in fp.GetFields():
+            if f.GetName() in ("Datasheet", "Description"):
+                f.SetText("")                            # (Raspberry Pi's point at their own drive)
+        for f in fp.GetFields():
+            if f.GetName() == "LCSC":
+                f.SetVisible(False)
+        fp.Value().SetVisible(False)
+        fp.Reference().SetVisible(False)
+        for p in fp.Pads():
+            n = pin_net.get((ref, p.GetNumber()))
+            if n:
+                p.SetNet(netinfo[n])
+        fps[ref] = fp
+
+    def put(fp, u, v, rot, bottom=False):
+        x, y = T(u, v)
+        fp.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        fp.SetOrientationDegrees(rot)
+        if fp.GetParent() is None:
+            board.Add(fp)
+        if bottom and not fp.IsFlipped():                # (Flip needs the board: it segfaults on a loose footprint)
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+
+    placed = {}
+    for ref, (u, v, rot) in FIXED.items():
+        put(fps[ref], u, v, rot)
+        placed[ref] = fps[ref]
+
+    corner = json.load(open(os.path.join(HERE, "lib", "rpi_corner.json")))
+    ux, uy = T(*FIXED["U3"][:2])
+    for ref, p in corner["parts"].items():
+        if ref == "U3":
+            continue
+        u, v = U(ux + p["dx"], uy + p["dy"])
+        put(fps[ref], u, v, p["rot"])
+        placed[ref] = fps[ref]
+    copy_corner(board, corner, ux, uy, netinfo)
+
+    def pad_uv(spec):
+        ref, num = spec.split(".")
+        for p in placed[ref].Pads():
+            if p.GetNumber() == num:
+                return U(pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y))
+        raise KeyError(spec)
+
+    def anchor(ref):
+        if ref in ANCHOR and ANCHOR[ref].split(".")[0] in placed:
+            return pad_uv(ANCHOR[ref])
+        pts = []
+        for p in fps[ref].Pads():
+            n = pin_net.get((ref, p.GetNumber()))
+            if not n or n.lstrip("/") in {"GND", "3V3"}:
+                continue
+            for r, num in nets[n]:
+                if r in placed and r != ref:
+                    pts.append(pad_uv(f"{r}.{num}"))
+        if not pts:
+            return None
+        return (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+
+    # the rest: decoupling first (closest to their pins), then anything with a placed neighbour, until all are down
+    todo = [r for r in fps if r not in placed]
+    first = ["R40", "FB2", "C40", "C41", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "R11",
+             "U6", "R12", "R13", "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"]
+    order = sorted(todo, key=lambda r: (first.index(r) if r in first else len(first), r))
+    boxes = {r: box_uv(f, 0.15) for r, f in placed.items()}
+    sides = {r: "F" for r in placed}
+    hard_bottom = ["U3", "J1", "J4"]             # (through-board things a bottom pad must keep off: the QFN's
+                                                 # thermal vias, the card socket's pegs, the tongue's top contacts)
+    guard = 0
+    while order:
+        guard += 1
+        if guard > 2000:
+            sys.exit("placement: stuck on " + ", ".join(order))
+        ref = next((r for r in order if anchor(r) is not None), order[0])
+        order.remove(ref)
+        a = anchor(ref) or (85.0, 45.0)
+        bottom = ref.startswith(BOTTOM)
+        fp = fps[ref]
+        if bottom:
+            board.Add(fp)
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        spot = None
+        best = None
+        for rad in [x * 0.3 for x in range(0, 230)]:      # (out to 69 mm: the whole board from anywhere)
+            n = max(1, int(2 * math.pi * rad / 0.3))
+            for k in range(n):
+                u = a[0] + rad * math.cos(2 * math.pi * k / n)
+                v = a[1] + rad * math.sin(2 * math.pi * k / n)
+                for rot in (0, 90):
+                    x, y = T(u, v)
+                    fp.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+                    fp.SetOrientationDegrees(rot)
+                    b = box_uv(fp, 0.15)
+                    others = [boxes[r] for r in boxes if (sides[r] == ("B" if bottom else "F")) or
+                              (bottom and r in hard_bottom)]
+                    if in_board(b) and not any(overlap(b, o) for o in others):
+                        spot = (u, v, rot)
+                        break
+                if spot:
+                    break
+            if spot:
+                break
+        if not spot:
+            sys.exit(f"placement: no room for {ref} near {a}")
+        u, v, rot = spot
+        put(fp, u, v, rot, bottom)
+        placed[ref] = fp
+        boxes[ref] = box_uv(fp, 0.15)
+        sides[ref] = "B" if bottom else "F"
+
+    # no vias or pours on the tongue, only the contact pads and their tracks (it goes into a socket, and gets touched)
+    k = pcbnew.ZONE(board)
+    k.SetIsRuleArea(True)
+    k.SetDoNotAllowZoneFills(True)
+    k.SetDoNotAllowTracks(False)
+    k.SetDoNotAllowVias(True)
+    k.SetDoNotAllowPads(False)
+    k.SetDoNotAllowFootprints(False)
+    k.SetLayerSet(pcbnew.LSET.AllCuMask())
+    o = k.Outline()
+    o.NewOutline()
+    for u, v in [(U1_, TV0), (TIP, TV0), (TIP, TV1), (U1_, TV1)]:
+        x, y = T(u, v)
+        o.Append(MM(x), MM(y))
+    board.Add(k)
+    # the mic's port: the footprint's own NPTH (0.5 mm) is the hole through the board (ICS-43434 datasheet)
+    silk(board)
+    fill(board)
+    pcbnew.SaveBoard(PCB, board)
+    write_rules()
+    board = pcbnew.LoadBoard(PCB)
+    pcbnew.ExportSpecctraDSN(board, os.path.join(HERE, NAME + ".dsn"))
+    print(f"placed {len(placed)} parts -> {PCB}, {NAME}.dsn")
+
+
+def write_rules():
+    pro = os.path.join(HERE, NAME + ".kicad_pro")
+    p = json.load(open(pro))
+    p["board"]["design_settings"]["rules"].update(RULES)
+    ns = p["net_settings"]
+    base = dict(ns["classes"][0])
+    base.update(name="Default", track_width=TRACK, clearance=CLEAR, via_diameter=VIA_D, via_drill=VIA_DRILL)
+    power = dict(base, name="Power", track_width=0.3, priority=0)
+    ns["classes"] = [base, power]
+    ns["netclass_patterns"] = [{"netclass": "Power", "pattern": pat} for n in POWER_NETS for pat in (n, "/" + n)]
+    json.dump(p, open(pro, "w"), indent=2)
+
+
+def copy_corner(board, corner, ux, uy, netinfo):
+    def net(n):
+        return netinfo.get(n) or netinfo.get("/" + n)
+    for t in corner["tracks"]:
+        tr = pcbnew.PCB_TRACK(board)
+        tr.SetStart(pcbnew.VECTOR2I(MM(ux + t["x1"]), MM(uy + t["y1"])))
+        tr.SetEnd(pcbnew.VECTOR2I(MM(ux + t["x2"]), MM(uy + t["y2"])))
+        tr.SetWidth(MM(t["w"]))
+        tr.SetLayer(board.GetLayerID(t["layer"]))
+        tr.SetNet(net(t["net"]))
+        tr.SetLocked(True)
+        board.Add(tr)
+    for v in corner["vias"]:
+        vi = pcbnew.PCB_VIA(board)
+        vi.SetPosition(pcbnew.VECTOR2I(MM(ux + v["x"]), MM(uy + v["y"])))
+        vi.SetWidth(MM(v["d"]))
+        vi.SetDrill(MM(v["drill"]))
+        vi.SetNet(net(v["net"]))
+        vi.SetLocked(True)
+        board.Add(vi)
+    for z in corner["zones"]:
+        zo = pcbnew.ZONE(board)
+        zo.SetLayer(board.GetLayerID(z["layer"]))
+        zo.SetNet(net(z["net"]))
+        zo.SetAssignedPriority(z["priority"] + 10)
+        zo.SetLocalClearance(MM(z["clearance"]))
+        zo.SetMinThickness(MM(z["min_width"]))
+        zo.SetThermalReliefGap(MM(z["thermal_gap"]))
+        zo.SetThermalReliefSpokeWidth(MM(z["spoke"]))
+        zo.SetPadConnection(z["pad_conn"])
+        zo.SetLocked(True)
+        o = zo.Outline()
+        for ol in z["outlines"]:
+            o.NewOutline()
+            for x, y in ol:
+                o.Append(MM(ux + x), MM(uy + y))
+        board.Add(zo)
+
+
+def silk(board):
+    def text(s, u, v, layer=pcbnew.F_SilkS, size=0.8, rot=0):
+        t = pcbnew.PCB_TEXT(board)
+        t.SetText(s)
+        x, y = T(u, v)
+        t.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        t.SetLayer(layer)
+        t.SetTextSize(pcbnew.VECTOR2I(MM(size), MM(size)))
+        t.SetTextThickness(MM(size * 0.15))
+        t.SetTextAngleDegrees(rot)
+        if layer == pcbnew.B_SilkS:
+            t.SetMirrored(True)
+        board.Add(t)
+    text("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 4.6)
+    text("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 4.6)
+    text("FMX addon r0", 89.0, 44.5, pcbnew.B_SilkS, 0.8, 90)
+    for fp in board.GetFootprints():
+        if fp.GetReference().startswith(BOTTOM):
+            v = fp.Value()
+            v.SetVisible(True)
+            v.SetLayer(pcbnew.B_SilkS)
+            v.SetTextSize(pcbnew.VECTOR2I(MM(0.6), MM(0.6)))
+            v.SetTextThickness(MM(0.1))
+            v.SetPosition(fp.GetPosition() + pcbnew.VECTOR2I(0, MM(1.3)))
+
+
+def fill(board):
+    board.BuildConnectivity()
+    pcbnew.ZONE_FILLER(board).Fill(board.Zones())
+
+
+# ---- finish: routes in, ground pours on both layers, stitching vias -----------------------------------------------
+def finish():
+    board = pcbnew.LoadBoard(PCB)
+    ses = os.path.join(HERE, NAME + ".ses")
+    if not pcbnew.ImportSpecctraSES(board, ses):
+        sys.exit("finish: SES import failed")
+    gnd = board.FindNet("GND") or board.FindNet("/GND")
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        z = pcbnew.ZONE(board)
+        z.SetLayer(layer)
+        z.SetNet(gnd)
+        z.SetAssignedPriority(0)
+        z.SetLocalClearance(MM(0.2))
+        z.SetMinThickness(MM(0.2))
+        z.SetThermalReliefGap(MM(0.25))
+        z.SetThermalReliefSpokeWidth(MM(0.3))
+        o = z.Outline()
+        o.NewOutline()
+        for u, v in OUTLINE_UV:
+            x, y = T(u, v)
+            o.Append(MM(x), MM(y))
+        board.Add(z)
+    fill(board)
+    stitch(board, gnd)
+    fill(board)
+    pcbnew.SaveBoard(PCB, board)
+    print(f"finished -> {PCB}")
+
+
+def stitch(board, gnd, pitch=2.5):
+    """GND vias on a grid wherever both layers' GND fill covers a via's whole pad with room to spare"""
+    zones = [z for z in board.Zones() if z.GetNetCode() == gnd.GetNetCode() and not z.GetIsRuleArea()]
+    n = 0
+    for i in range(int((U1_ - U0) / pitch) + 1):
+        for j in range(int((HEAD_TOP - V0) / pitch) + 1):
+            u, v = U0 + 1.0 + i * pitch, V0 + 1.0 + j * pitch
+            if u > U1_ - 0.6:
+                continue
+            x, y = T(u, v)
+            pos = pcbnew.VECTOR2I(MM(x), MM(y))
+            ok = True
+            r = VIA_D / 2 + 0.25
+            ring = [pos] + [pcbnew.VECTOR2I(MM(x + r * math.cos(a * math.pi / 4)), MM(y + r * math.sin(a * math.pi / 4)))
+                            for a in range(8)]
+            for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+                polys = [z.GetFilledPolysList(layer) for z in zones if z.GetLayer() == layer]
+                if not all(any(p.Contains(q) for p in polys) for q in ring):
+                    ok = False
+            if ok:
+                vi = pcbnew.PCB_VIA(board)
+                vi.SetPosition(pos)
+                vi.SetWidth(MM(VIA_D))
+                vi.SetDrill(MM(VIA_DRILL))
+                vi.SetNet(gnd)
+                board.Add(vi)
+                n += 1
+    print(f"stitching vias: {n}")
+
+
+if __name__ == "__main__":
+    {"place": place, "finish": finish}[sys.argv[1] if len(sys.argv) > 1 else "place"]()

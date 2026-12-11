@@ -11,6 +11,24 @@
 set -e
 cd "$(dirname "$0")"
 TC=$(pwd)
+
+# `sh .toolchain/fetch.sh pcb`: only the PCB tools (hardware/tools/pcb.sh): Freerouting and a Java runtime for it
+if [ "${1:-}" = pcb ]; then
+    FR=${FREEROUTING_URL:-https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar}
+    case "$(uname -s)-$(uname -m)" in
+    Darwin-x86_64) JRE_OS=mac; JRE_ARCH=x64 ;;
+    Darwin-arm64) JRE_OS=mac; JRE_ARCH=aarch64 ;;
+    Linux-x86_64) JRE_OS=linux; JRE_ARCH=x64 ;;
+    *) echo "fetch.sh pcb: no setup for this host" >&2; exit 1 ;;
+    esac
+    mkdir -p freerouting
+    echo "== freerouting"; [ -f freerouting/freerouting.jar ] || curl -sfL "$FR" -o freerouting/freerouting.jar
+    echo "== java 25 (for freerouting)"
+    ls -d freerouting/jre* >/dev/null 2>&1 || { curl -sfL "https://api.adoptium.net/v3/binary/latest/25/ga/$JRE_OS/$JRE_ARCH/jre/hotspot/normal/eclipse" -o jre.tgz \
+        && tar xzf jre.tgz -C freerouting && rm jre.tgz && for d in freerouting/jdk-*; do mv "$d" "freerouting/jre-$(basename "$d")"; done; }
+    echo "DONE: hardware/tools/pcb.sh hardware/sd-mic-board"
+    exit 0
+fi
 HOST="$(uname -s)-$(uname -m)"
 
 case "$HOST" in

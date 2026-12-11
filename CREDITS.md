@@ -1,0 +1,30 @@
+# Credits
+
+Work by others that this repository uses or copies. The `refs/` README lists the community repositories that are
+only read for reference.
+
+## Raspberry Pi: RP2350A minimal design (RPI-RP2350A-MINIMAL_R4-S1)
+
+The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4-S1** KiCad design
+(https://datasheets.raspberrypi.com/rp2350/Minimal-KiCAD.zip, from "Hardware design with RP2350"). Copyright (c) Raspberry Pi Ltd, MIT licence
+(`hardware/sd-mic-board/lib/rpi.pretty/LICENSE.txt`). What we took:
+
+- the footprints in `hardware/sd-mic-board/lib/rpi.pretty/`: the QFN-60 with its thermal vias, the AOTA-B201610S
+  inductor, and the 0402 capacitor and resistor footprints;
+- the core regulator's placement and copper (L1, the VREG_VIN, 1V1 and VREG_AVDD capacitors, the 33 ohm filter
+  resistor, their tracks, vias and zones, and the zones under the chip), extracted into
+  `hardware/sd-mic-board/lib/rpi_corner.json` and placed by `hardware/sd-mic-board/layout_pcb.py`.
+
+Changes: our reference designators (U1 → U3, C6 → C10, C7 → C11, C9 → C12, R3 → R15), and the copied vias'
+drill widened from 0.25 to 0.3 mm.
+
+## Optimist (w0ts)
+
+https://github.com/w0ts/optimist, GPL-3.0. The board's outline, the card socket's and the J2 / J3 sockets' positions,
+the tray's keep-outs, and the footprints in `hardware/sd-mic-board/lib/sdboard.pretty/` (the TF-01A card socket and
+the two XUNPU 10-pin FPC sockets; their pads renamed, see that folder's README). The J12 pin map and the FM-1's case
+measurements come from Optimist's hardware notes as well.
+
+## m-card (jvitkauskas)
+
+https://github.com/jvitkauskas/m-card, CC0-1.0: the original SD add-on and its J12 tap circuit.

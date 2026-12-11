@@ -52,15 +52,15 @@ def build(L):
 
     # --- core regulator: LX -> L1 -> 1V1 (the three DVDD pins), FB senses 1V1 ----------------------------------------
     ly = round(top - 12.0, 2)
-    L.put("L1", "1", (P("48")[0], ly), "left")
-    L.wire("U3.48", "L1.1")
+    L.put("L1", "2", (P("48")[0], ly), "left")      # (pin 1 on 1V1, as Raspberry Pi's board: netlist.py)
+    L.wire("U3.48", "L1.2")
     fb_y = round(top - 4.5, 2)
     for k in ("50", "6", "23", "39"):
         L.wire(f"U3.{k}", (P(k)[0], fb_y))
     L.wire((P("50")[0], fb_y), (P("39")[0], fb_y))
     feed1 = P("23")[0]
-    L.wire("U3.23", "L1.2")
-    L.wire("L1.2", (feed1, bank_y))
+    L.wire("U3.23", "L1.1")
+    L.wire("L1.1", (feed1, bank_y))
     L.rail("1V1", (feed1, bank_y), "up")
     bank(["C11", "C21", "C22", "C23"], feed1 + 8.89 * 4, bank_y, 8.89, feed1, "1V1")
     flag("#FLG06", (feed1, round(ly - 6, 2)), "right")
@@ -190,8 +190,9 @@ def build(L):
     for k in range(1, 11):
         L.wire(f"J2.{k}", f"J3.{k}")
     mid = (x2 + x3) / 2
-    for k, net in ((2, "FM_MISO_DC"), (3, "LCD_CS"), (4, "FM_CLK"), (5, "FM_MOSI"), (6, "J12_6"), (7, "3V3_FM1"),
-                   (8, "J12_8"), (9, "J12_9")):
+    # (the sockets' pin k is J12's pin 11 - k: they sit turned on the board, wired by place, netlist.py)
+    for k, net in ((9, "FM_MISO_DC"), (8, "LCD_CS"), (7, "FM_CLK"), (6, "FM_MOSI"), (5, "J12_6"), (4, "3V3_FM1"),
+                   (3, "J12_8"), (2, "J12_9")):
         L.label(net, (mid - 6, y1 + 2.54 * (k - 1)), "right")
     L.rail("GND", (mid, y1), "up")
     L.rail("GND", (mid, y1 + 22.86), "down")

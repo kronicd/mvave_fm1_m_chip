@@ -1,0 +1,229 @@
+** Drc report for sd-mic-board.kicad_pcb **
+** Created on 2026-12-11T16:34:42 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 44 DRC violations **
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2618 mm)
+    Rule: board setup constraints edge; error
+    @(196.7600 mm, 201.5000 mm): Segment on Edge.Cuts
+    @(196.4232 mm, 186.5788 mm): Track [/SDIO_D3] on B.Cu, length 12.7721 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2618 mm)
+    Rule: board setup constraints edge; error
+    @(196.7600 mm, 201.5000 mm): Segment on Edge.Cuts
+    @(193.1050 mm, 189.8970 mm): Track [/SDIO_D3] on B.Cu, length 4.6926 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2751 mm)
+    Rule: board setup constraints edge; error
+    @(182.4000 mm, 148.5000 mm): Segment on Edge.Cuts
+    @(191.8501 mm, 160.2651 mm): Track [/MCU_MOSI] on F.Cu, length 13.2658 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2871 mm)
+    Rule: board setup constraints edge; error
+    @(182.4000 mm, 148.5000 mm): Segment on Edge.Cuts
+    @(191.8368 mm, 148.3247 mm): Track [/LCD_CS] on B.Cu, length 0.2284 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2618 mm)
+    Rule: board setup constraints edge; error
+    @(182.4000 mm, 148.5000 mm): Segment on Edge.Cuts
+    @(191.8368 mm, 160.1969 mm): Track [/LCD_CS] on B.Cu, length 11.8722 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2618 mm)
+    Rule: board setup constraints edge; error
+    @(182.4000 mm, 148.5000 mm): Segment on Edge.Cuts
+    @(191.6753 mm, 148.1632 mm): Track [/LCD_CS] on B.Cu, length 5.3196 mm
+[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.3000 mm; actual 0.2618 mm)
+    Rule: board setup constraints edge; error
+    @(182.4000 mm, 148.5000 mm): Segment on Edge.Cuts
+    @(186.3557 mm, 148.1632 mm): Track [/LCD_CS] on B.Cu, length 3.6350 mm
+[track_width]: Track width (board setup constraints min width 0.1270 mm; actual 0.1124 mm)
+    Rule: netclass 'Default'; error
+    @(187.8736 mm, 174.5900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
+[track_width]: Track width (board setup constraints min width 0.1270 mm; actual 0.1124 mm)
+    Rule: netclass 'Default'; error
+    @(187.8736 mm, 174.9900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
+[track_width]: Track width (board setup constraints min width 0.1270 mm; actual 0.1124 mm)
+    Rule: netclass 'Default'; error
+    @(188.0836 mm, 175.2000 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.2970 mm
+[track_width]: Track width (board setup constraints min width 0.1270 mm; actual 0.1124 mm)
+    Rule: netclass 'Default'; error
+    @(189.7232 mm, 129.6031 mm): Track [/J12_9] on F.Cu, length 0.2121 mm
+[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
+    Local override; error
+    @(171.4000 mm, 201.5000 mm): Zone [GND] on F.Cu, priority 0
+    @(187.5150 mm, 170.4500 mm): Pad 2 [GND] of C11 on F.Cu
+[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
+    Local override; error
+    @(171.4000 mm, 201.5000 mm): Zone [GND] on F.Cu, priority 0
+    @(194.5052 mm, 166.0511 mm): Pad 2 [GND] of U6 on F.Cu
+[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
+    Local override; error
+    @(171.4000 mm, 201.5000 mm): Zone [GND] on F.Cu, priority 0
+    @(187.5150 mm, 171.3900 mm): Pad 2 [GND] of C10 on F.Cu
+[track_dangling]: Track has unconnected end
+    Local override; warning
+    @(188.6375 mm, 179.4375 mm): Track [3V3] on F.Cu, length 0.8375 mm
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(182.8505 mm, 175.2000 mm): Via [1V1] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(187.1495 mm, 175.6000 mm): Via [1V1] on F.Cu - B.Cu
+[isolated_copper]: Isolated copper fill
+    Local override; warning
+    @(186.9000 mm, 172.8500 mm): Zone [<no net>] on F.Cu, priority 15
+[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
+    Rule: board setup constraints; warning
+    @(187.8736 mm, 174.6100 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.0200 mm
+    @(187.8736 mm, 174.9900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
+[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
+    Rule: board setup constraints; warning
+    @(187.8736 mm, 174.6100 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.0200 mm
+    @(187.8736 mm, 174.9900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
+[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
+    Rule: board setup constraints; warning
+    @(188.4500 mm, 175.2000 mm): Pad 40 [Net-(U3-GPIO26/ADC0)] of U3 on F.Cu
+    @(188.4500 mm, 175.2000 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3664 mm
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(175.3960 mm, 164.9341 mm): Segment on Edge.Cuts
+    @(176.7000 mm, 165.4000 mm): PCB text 'BOOT' on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(171.4000 mm, 201.5000 mm): Segment on Edge.Cuts
+    @(178.2100 mm, 199.4000 mm): Segment of J1 on F.Silkscreen
+[silk_edge_clearance]: Silkscreen clipped by board edge
+    Rule: board setup constraints silk; warning
+    @(171.4000 mm, 201.5000 mm): Segment on Edge.Cuts
+    @(192.9500 mm, 202.4600 mm): Segment of J1 on F.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(176.5400 mm, 182.6900 mm): Segment of Y1 on F.Silkscreen
+    @(176.7000 mm, 182.6000 mm): PCB text 'RESET' on F.Silkscreen
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(176.7000 mm, 182.6000 mm): PCB text 'RESET' on F.Silkscreen
+    @(177.5000 mm, 183.5500 mm): Pad 4 [GND] of Y1 on F.Cu
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(192.9500 mm, 197.0500 mm): Segment of J1 on F.Silkscreen
+    @(193.3400 mm, 198.1600 mm): Pad SH [GND] of J1 on F.Cu
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(188.9980 mm, 140.3292 mm): Value field of TP3 (J12-9)
+    @(188.9980 mm, 139.0292 mm): Circle of TP3 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(190.2500 mm, 144.0900 mm): Value field of TP5 (GND)
+    @(190.2500 mm, 142.7900 mm): Circle of TP5 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(179.5002 mm, 173.1434 mm): Circle of TP16 on B.Silkscreen
+    @(179.5002 mm, 174.4434 mm): Value field of TP16 (TX)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(178.7879 mm, 170.6807 mm): Value field of TP10 (BOOT (to GND))
+    @(178.7879 mm, 169.3807 mm): Circle of TP10 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(179.4831 mm, 177.4744 mm): Value field of TP17 (RX)
+    @(179.4831 mm, 176.1744 mm): Circle of TP17 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(184.7220 mm, 181.4375 mm): Circle of TP13 on B.Silkscreen
+    @(184.7220 mm, 182.7375 mm): Value field of TP13 (SWCLK)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(184.2742 mm, 185.6479 mm): Value field of TP15 (RUN)
+    @(184.2742 mm, 184.3479 mm): Circle of TP15 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(187.6363 mm, 183.1223 mm): Value field of TP14 (SWDIO)
+    @(187.6363 mm, 181.8223 mm): Circle of TP14 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(192.2500 mm, 137.4250 mm): Value field of TP2 (J12-8)
+    @(188.7500 mm, 137.4250 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(192.2500 mm, 137.4250 mm): Value field of TP2 (J12-8)
+    @(192.2500 mm, 136.1250 mm): Circle of TP2 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(189.4500 mm, 136.4250 mm): Arc of JP1 on B.Silkscreen
+    @(188.7500 mm, 137.4250 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(188.0500 mm, 137.1250 mm): Segment of JP1 on B.Silkscreen
+    @(188.7500 mm, 137.4250 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(185.4849 mm, 136.6765 mm): Value field of TP4 (3V3 ext in)
+    @(187.3500 mm, 135.8250 mm): Segment of JP1 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(188.0500 mm, 136.4250 mm): Arc of JP1 on B.Silkscreen
+    @(185.4849 mm, 136.6765 mm): Value field of TP4 (3V3 ext in)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(188.0500 mm, 136.4250 mm): Arc of JP1 on B.Silkscreen
+    @(188.7500 mm, 137.4250 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(189.0020 mm, 133.2208 mm): Circle of TP1 on B.Silkscreen
+    @(189.0020 mm, 134.5208 mm): Value field of TP1 (J12-6)
+[silk_over_copper]: Silkscreen clipped by solder mask
+    Local override; warning
+    @(185.4849 mm, 136.6765 mm): Value field of TP4 (3V3 ext in)
+    @(188.1000 mm, 136.1250 mm): Pad 1 [3V3_FM1] of JP1 on B.Cu
+
+** Found 10 unconnected pads **
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(181.5500 mm, 177.2000 mm): Pad 11 [3V3] of U3 on F.Cu
+    @(187.8000 mm, 178.8000 mm): Zone [3V3] on F.Cu, priority 11
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(189.9500 mm, 176.7750 mm): Track [3V3] on F.Cu, length 1.1474 mm
+    @(188.4500 mm, 176.0000 mm): Pad 38 [3V3] of U3 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(188.0059 mm, 178.2376 mm): Track [1V1] on B.Cu, length 0.7963 mm
+    @(187.1500 mm, 175.6000 mm): Track [1V1] on F.Cu, length 1.3000 mm
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(186.2000 mm, 179.4500 mm): Pad 26 [Net-(U3-RUN)] of U3 on F.Cu
+    @(184.2742 mm, 184.3479 mm): Track [Net-(U3-RUN)] on B.Cu, length 2.9182 mm
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(181.0300 mm, 179.3200 mm): Track [/CARD_DET] on F.Cu, length 0.7354 mm
+    @(188.8826 mm, 147.2131 mm): Pad 1 [/CARD_DET] of R26 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(176.2000 mm, 196.8580 mm): Pad 4 [/MIC_SCK] of U5 on F.Cu
+    @(181.5500 mm, 178.0000 mm): Pad 13 [/MIC_SCK] of U3 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(181.5500 mm, 174.8000 mm): Pad 5 [/MCU_CLK] of U3 on F.Cu
+    @(189.6174 mm, 145.2537 mm): Pad 2 [/MCU_CLK] of R4 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(181.5500 mm, 176.0000 mm): Pad 8 [/MCU_MISO] of U3 on F.Cu
+    @(184.4615 mm, 166.8322 mm): Track [/MCU_MISO] on F.Cu, length 0.4209 mm
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(184.2000 mm, 179.4500 mm): Pad 21 [Net-(U3-XIN)] of U3 on F.Cu
+    @(181.8534 mm, 185.3657 mm): Track [Net-(U3-XIN)] on F.Cu, length 0.2359 mm
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(184.7220 mm, 181.4375 mm): Pad 1 [Net-(U3-SWCLK)] of TP13 on B.Cu
+    @(185.4000 mm, 179.4500 mm): Pad 24 [Net-(U3-SWCLK)] of U3 on F.Cu
+
+** Found 1 Footprint errors **
+[net_conflict]: No pad found for pin SH in schematic
+    Local override; warning
+    @(208.7600 mm, 168.0000 mm): Footprint J4
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **
