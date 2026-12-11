@@ -13,7 +13,7 @@ The firmware has nothing outstanding until there's hardware. In order:
 1. **Bring-up on a Pico 2 wired to an FM-1** (`firmware/addon/build.sh pico2`; wiring in `firmware/addon/README.md`): the cheapest real test, before any PCB order. It settles the biggest unknowns: the DMA path on real silicon, the boot race, the SPI clock each driver settles on, the console's bus counters. Section 6.
 2. **Datasheet checks before ordering** (LCSC's download returned a web page, not the PDF): the XC6206's pinout and caps (a wrong pinout is a dead board), the AO3401A's on-resistance at 3.3 V gate drive, the 2N7002's threshold. Section 6a.
 3. **Board layout** (section 6a): there's no `.kicad_pcb` yet.
-4. **Push** the local commits.
+4. **Push** the local commits (done 2026-12-11).
 
 ## 1. Core 1 timing
 
@@ -99,7 +99,7 @@ netlist. The items below that mention footprints, thickness or the tray are for 
   ideal diode onto 3V3 (AO3401A + 2N7002, Basic), and SRV05-4 ESD on the pads. All Basic or Preferred Extended. ERC clean but for J4's
   footprint library. Details in `hardware/sd-mic-board/DESIGN.md`, "USB for programming".
 - [x] **Lay out the board, first pass** (2026-12-11, `hardware/tools/pcb.sh`; DESIGN.md, "Board layout"): Optimist v7's outline plus the USB-A tongue; the RP2354 corner copied from Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 (CREDITS.md); J2 and J3 aligned under each other; autorouted.
-- [ ] **Finish routing by hand in KiCad.** DRC (`hardware/sd-mic-board/drc.rpt`, 2026-12-11) has 10 unconnected items, most at the RP2354's pins (RUN, XIN, MCU_CLK, MCU_MISO, SWCLK, MIC_SCK, CARD_DET, two 3V3 and one 1V1), and 44 violations: 7 tracks 0.26–0.29 mm from the edge (the rule is 0.3), 4 tracks narrowed to 0.11 mm at QFN pads, 3 starved thermals and 3 thin connections on GND, plus silk overlaps. The one schematic-parity warning (J4's unused SH pin) is expected. Rerunning `pcb.sh` overwrites hand edits, so do the hand routing as the last step.
+- [ ] **Finish routing by hand in KiCad.** DRC (`hardware/sd-mic-board/drc.rpt`, 2026-12-11) has 10 unconnected items, most at the RP2354's pins (RUN, XIN, MCU_CLK, MCU_MISO, SWCLK, MIC_SCK, CARD_DET, two 3V3 and one 1V1), and 44 violations: 7 tracks 0.26–0.29 mm from the edge (the rule is 0.3), 4 tracks narrowed to 0.11 mm at QFN pads, 3 starved thermals and 3 thin connections on GND, plus silk overlaps. The one schematic-parity warning (J4's unused SH pin) is expected. Rerunning `pcb.sh` overwrites hand edits, so do the hand routing as the last step. (Tried 2026-12-11: 0.9 mm more room round the QFN and 0.25 mm round every part left 17 unrouted, not 10, so the tighter placement stays.)
 - [ ] Review the layout: placement is automatic, not tidy. Check the tongue against the case and tray, the mic's sound channel (DESIGN.md, "The mic"), and the tray's keep-outs.
 - [x] **Licence:** GPL-3.0 for the hardware is fine (2026-12-11), so Optimist's footprints are copied in (`lib/sdboard.pretty`).
 - [x] L1's footprint: Raspberry Pi's, from the minimal board (`lib/rpi.pretty`).

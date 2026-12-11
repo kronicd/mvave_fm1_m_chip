@@ -1,8 +1,8 @@
 # FM-1 SD + mic addon
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
-microphone input. Status: draft schematic and a first, autorouted PCB layout (`hardware/sd-mic-board/`), ERC'd and
-DRC'd, not reviewed, not ordered. RP2354
+microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
+with 10 connections still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md).
@@ -43,6 +43,35 @@ Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 design (MIT); see [`CREDITS.md`](CREDIT
 
 No official FM-1 schematic is public. Everything about the FM-1 board here is community reverse engineering,
 from photos, probing and firmware.
+
+## Board
+
+The board lives in `hardware/sd-mic-board/` and is generated from scripts. Don't hand-edit the generated files, or
+do hand edits last, because a rerun overwrites them:
+
+- `netlist.py` (the parts and nets) → `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` writes the
+  schematic, `nets.txt` and `bom.csv`; `hardware/tools/erc.sh hardware/sd-mic-board` runs KiCad's ERC.
+- `layout_pcb.py` → `hardware/tools/pcb.sh hardware/sd-mic-board` places the parts, autoroutes with Freerouting, adds
+  the ground pours and stitching vias, and runs KiCad's DRC with the schematic-parity check (`drc.rpt`). It needs
+  KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
+
+The layout (DESIGN.md, "Board layout"):
+
+- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Two layers, 2.0 mm
+  thick so the tongue fits a USB-A socket, all parts on the top.
+- J2 (the cable from J12, bottom contact, XUNPU FPC-05F-10PH20) directly below J3 (the LCD's cable, top contact,
+  XUNPU FPC-0.5AS-10PWBH20), so the J12 cable runs straight over J3.
+- The RP2354's corner (the chip's footprint and its core regulator's parts and copper) copied from Raspberry Pi's
+  RPI-RP2350A-MINIMAL_R4-S1 design.
+
+Known gaps before ordering (todo.md, section 6a):
+
+- 10 connections at the RP2354's pins are unrouted, and DRC has 44 violations, mostly tracks a little close to the
+  board edge and thin connections at the QFN. Spreading the parts further apart made routing worse (17 unrouted),
+  so these need routing by hand in KiCad.
+- The placement is automatic: it works, but it isn't tidy.
+- Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
+  and the mic's sound channel.
 
 ## Firmware
 
