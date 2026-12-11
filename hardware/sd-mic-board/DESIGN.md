@@ -345,7 +345,7 @@ autoroute with Freerouting, ground pours and stitching vias, then KiCad's DRC wi
 
 - **Outline:** Optimist v7's (78.2 x 25.4 mm body, the head under the jacks, the seat round the cover's pole), with
   the USB-A tongue (12 x 12 mm) out of the right edge. **Unchecked:** whether the tongue fits in the case and tray.
-- **Two layers, 1.6 mm thick** (Economic assembly), all parts on the top. Only copper test pads and JP1 are on the bottom.
+- **Four layers, 1.6 mm thick** (2026-12-11; Economic assembly takes 4 layers, JLCPCB's standard stackup). Signals on the top and bottom only, a GND plane on In1 and a 3V3 plane on In2. On two layers Freerouting left 7 to 17 connections unrouted; on four, 5, all parts on the top. Only copper test pads and JP1 are on the bottom.
 - **J1** (card) at Optimist v7's place, its opening on the bottom wall. **J2** (from J12, bottom contact) and **J3**
   (the LCD's cable, top contact) are both turned with their openings to the top edge. They sit one above the other
   at the same x (u = 88.0, as v7), so the J12 cable runs straight over J3 (a flat cable can't bend sideways) and

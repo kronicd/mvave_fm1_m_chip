@@ -104,9 +104,14 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
-TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: JLCPCB's 2-layer minimum, so tracks
+# Four layers (2026-12-11, JLCPCB's Economic assembly takes 4): signals on the top and bottom, a GND plane on In1 and
+# a 3V3 plane on In2, JLCPCB's standard stackup. Freerouting sees the inner layers as power layers, so it only drops
+# vias into them and never routes a track there.
+LAYERS = 4
+PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))
+TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside JLCPCB's minimum, so tracks
                                                           # fit between the RP2354's 0.4 mm-pitch pins)
-# Board rules, inside JLCPCB's standard 2-layer process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
+# Board rules, inside JLCPCB's standard process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
 # least: Raspberry Pi's thermal vias under the QFN are 0.25). Written into the .kicad_pro, which is where KiCad's DRC
 # reads them, and into the .dsn for Freerouting through the board's net classes.
 RULES = {"min_clearance": 0.127, "min_track_width": 0.127, "min_copper_edge_clearance": 0.3,
@@ -199,7 +204,7 @@ def overlap(a, b):
 def place():
     comps, nets = schematic()
     board = pcbnew.BOARD()
-    board.SetCopperLayerCount(2)
+    board.SetCopperLayerCount(LAYERS)
     ds = board.GetDesignSettings()
     ds.SetBoardThickness(MM(1.6))                # (JLCPCB's Economic assembly takes 0.8-1.6 mm; the USB-A tongue gets
                                                  # a 0.5 mm shim on its back for the socket, DESIGN.md)
@@ -377,13 +382,23 @@ def place():
         x, y = T(u, v)
         o.Append(MM(x), MM(y))
     board.Add(k)
+    # the inner planes, before the .dsn is written: Freerouting connects their nets' pins to them with vias
+    for layer, n in PLANES:
+        add_pour(board, board.GetLayerID(layer), netinfo.get(n) or netinfo.get("/" + n))
     # the mic's port: the footprint's own NPTH (0.5 mm) is the hole through the board (ICS-43432 datasheet: 0.5 mm at least)
     silk(board)
     fill(board)
     pcbnew.SaveBoard(PCB, board)
     write_rules()
     board = pcbnew.LoadBoard(PCB)
-    pcbnew.ExportSpecctraDSN(board, os.path.join(HERE, NAME + ".dsn"))
+    dsn = os.path.join(HERE, NAME + ".dsn")
+    pcbnew.ExportSpecctraDSN(board, dsn)
+    t = open(dsn).read()
+    for layer, _ in PLANES:                      # (power layers: Freerouting won't route tracks on them)
+        t, k = re.subn(r"(\(layer %s\s*\(type )signal\)" % re.escape(layer), r"\1power)", t)
+        if k != 1:
+            sys.exit(f"place: {layer} not found in the .dsn")
+    open(dsn, "w").write(t)
     print(f"placed {len(placed)} parts -> {PCB}, {NAME}.dsn")
 
 
@@ -465,6 +480,24 @@ def silk(board):
             v.SetPosition(fp.GetPosition() + pcbnew.VECTOR2I(0, MM(1.3)))
 
 
+def add_pour(board, layer, net):
+    """a pour of net over the whole outline on one layer, below every other zone (priority 0)"""
+    z = pcbnew.ZONE(board)
+    z.SetLayer(layer)
+    z.SetNet(net)
+    z.SetAssignedPriority(0)
+    z.SetLocalClearance(MM(0.2))
+    z.SetMinThickness(MM(0.2))
+    z.SetThermalReliefGap(MM(0.25))
+    z.SetThermalReliefSpokeWidth(MM(0.3))
+    o = z.Outline()
+    o.NewOutline()
+    for u, v in OUTLINE_UV:
+        x, y = T(u, v)
+        o.Append(MM(x), MM(y))
+    board.Add(z)
+
+
 def fill(board):
     board.BuildConnectivity()
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
@@ -478,20 +511,7 @@ def finish():
         sys.exit("finish: SES import failed")
     gnd = board.FindNet("GND") or board.FindNet("/GND")
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
-        z = pcbnew.ZONE(board)
-        z.SetLayer(layer)
-        z.SetNet(gnd)
-        z.SetAssignedPriority(0)
-        z.SetLocalClearance(MM(0.2))
-        z.SetMinThickness(MM(0.2))
-        z.SetThermalReliefGap(MM(0.25))
-        z.SetThermalReliefSpokeWidth(MM(0.3))
-        o = z.Outline()
-        o.NewOutline()
-        for u, v in OUTLINE_UV:
-            x, y = T(u, v)
-            o.Append(MM(x), MM(y))
-        board.Add(z)
+        add_pour(board, layer, gnd)
     fill(board)
     stitch(board, gnd)
     fill(board)

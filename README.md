@@ -2,7 +2,7 @@
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
 microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
-with 11 connections still to route by hand; not reviewed, not ordered. RP2354
+with 5 connections still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md).
@@ -61,7 +61,8 @@ do hand edits last, because a rerun overwrites them:
 
 The layout (DESIGN.md, "Board layout"):
 
-- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Two layers, 1.6 mm
+- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Four layers (signals
+  outside, a GND plane on In1 and a 3V3 plane on In2), 1.6 mm
   thick for JLCPCB's Economic assembly (0.8–1.6 mm only), all parts on the top. A USB-A socket expects 2.0–2.4 mm,
   so the tongue needs a 0.5 mm shim (plastic or Kapton) on its back.
 - J2 (the cable from J12, bottom contact, XUNPU FPC-05F-10PH20) directly below J3 (the LCD's cable, top contact,
@@ -71,9 +72,9 @@ The layout (DESIGN.md, "Board layout"):
 
 Known gaps before ordering (todo.md, section 6a):
 
-- 11 connections are unrouted, mostly short runs at the RP2354's pins, and the mic's GND ring isn't joined to the
-  pour. DRC also has 34 violations, mostly tracks a little close to the board edge and silk overlaps. These need
-  fixing by hand in KiCad (todo.md, section 6a).
+- 5 connections are unrouted: XIN (the crystal to the RP2354), the mic's GND ring to the pour, and three pieces of
+  the 1V1 copper under the RP2354. DRC also has 44 violations, mostly silk overlaps, tracks a little close to the
+  board edge and thin connections at the QFN. These need fixing by hand in KiCad (todo.md, section 6a).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.
