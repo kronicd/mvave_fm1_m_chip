@@ -7,3 +7,4 @@ erc.rpt
 *.ses
 ~*.lck
 .history/
+fab/

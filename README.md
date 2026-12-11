@@ -54,6 +54,9 @@ do hand edits last, because a rerun overwrites them:
 - `layout_pcb.py` → `hardware/tools/pcb.sh hardware/sd-mic-board` places the parts, autoroutes with Freerouting, adds
   the ground pours and stitching vias, and runs KiCad's DRC with the schematic-parity check (`drc.rpt`). It needs
   KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
+- `hardware/tools/fab.sh hardware/sd-mic-board` writes the JLCPCB files into `hardware/sd-mic-board/fab/`: the
+  Gerber and drill zip for the board order, and `bom.csv` + `cpl.csv` for assembly. It runs DRC first and stops on
+  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 2.0 mm, ENIG.
 
 The layout (DESIGN.md, "Board layout"):
 
