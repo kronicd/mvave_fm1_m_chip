@@ -199,7 +199,8 @@ def place():
     board = pcbnew.BOARD()
     board.SetCopperLayerCount(2)
     ds = board.GetDesignSettings()
-    ds.SetBoardThickness(MM(2.0))                # (the USB-A tongue: a 1.6 mm board is loose in the socket)
+    ds.SetBoardThickness(MM(1.6))                # (JLCPCB's Economic assembly takes 0.8-1.6 mm; the USB-A tongue gets
+                                                 # a 0.5 mm shim on its back for the socket, DESIGN.md)
     ds.m_TrackMinWidth = MM(0.127)
     ds.m_MinClearance = MM(0.127)
     ds.m_ViasMinSize = MM(0.5)

@@ -56,12 +56,14 @@ do hand edits last, because a rerun overwrites them:
   KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
 - `hardware/tools/fab.sh hardware/sd-mic-board` writes the JLCPCB files into `hardware/sd-mic-board/fab/`: the
   Gerber and drill zip for the board order, and `bom.csv` + `cpl.csv` for assembly. It runs DRC first and stops on
-  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 2.0 mm, ENIG.
+  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 1.6 mm with ENIG, which JLCPCB's
+  Economic assembly accepts.
 
 The layout (DESIGN.md, "Board layout"):
 
-- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Two layers, 2.0 mm
-  thick so the tongue fits a USB-A socket, all parts on the top.
+- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Two layers, 1.6 mm
+  thick for JLCPCB's Economic assembly (0.8–1.6 mm only), all parts on the top. A USB-A socket expects 2.0–2.4 mm,
+  so the tongue needs a 0.5 mm shim (plastic or Kapton) on its back.
 - J2 (the cable from J12, bottom contact, XUNPU FPC-05F-10PH20) directly below J3 (the LCD's cable, top contact,
   XUNPU FPC-0.5AS-10PWBH20), so the J12 cable runs straight over J3.
 - The RP2354's corner (the chip's footprint and its core regulator's parts and copper) copied from Raspberry Pi's

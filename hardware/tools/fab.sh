@@ -5,7 +5,8 @@
 # Writes <board>/fab/: <board>-gerbers.zip (upload this), bom.csv, cpl.csv, gerbers/ (the unzipped files).
 # Runs KiCad's DRC first and stops on any error or unrouted connection; FORCE=1 writes the files anyway (for a look
 # in JLCPCB's viewer, never to order).
-# Order settings: 2.0 mm thick (the USB-A tongue), ENIG. Check every part's rotation in JLCPCB's assembly preview.
+# Order settings: 1.6 mm thick (Economic assembly takes 0.8-1.6 mm), ENIG. The USB-A tongue needs a 0.5 mm shim on
+# its back to fit a socket snugly. Check every part's rotation in JLCPCB's assembly preview.
 # KICAD: the KiCad.app's folder (default /Applications/KiCad/KiCad.app); on Linux, kicad-cli from the PATH.
 set -e
 DIR=$(cd "$1" && pwd)
@@ -78,4 +79,5 @@ EOF
 rm -f "$OUT/pos-kicad.csv"
 
 echo "fab: $OUT/$NAME-gerbers.zip (board), bom.csv + cpl.csv (assembly)"
-echo "fab: order at 2.0 mm, ENIG; check each part's rotation in JLCPCB's assembly preview"
+echo "fab: order at 1.6 mm, ENIG (Economic assembly); check each part's rotation in JLCPCB's assembly preview"
+echo "fab: the USB-A tongue needs a 0.5 mm shim on its back for a snug fit in a socket"

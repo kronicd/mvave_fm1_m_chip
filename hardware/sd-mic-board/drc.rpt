@@ -1,5 +1,5 @@
 ** Drc report for sd-mic-board.kicad_pcb **
-** Created on 2026-12-11T16:34:42 **
+** Created on 2026-12-11T17:12:13 **
 ** Report includes: Errors, Warnings, Exclusions **
 
 ** Found 44 DRC violations **
@@ -69,16 +69,16 @@
     @(186.9000 mm, 172.8500 mm): Zone [<no net>] on F.Cu, priority 15
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
     Rule: board setup constraints; warning
-    @(187.8736 mm, 174.6100 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.0200 mm
-    @(187.8736 mm, 174.9900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
+    @(187.6376 mm, 174.2515 mm): Via [Net-(U3-GPIO26/ADC0)] on F.Cu - B.Cu
+    @(187.8736 mm, 174.5900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
     Rule: board setup constraints; warning
-    @(187.8736 mm, 174.6100 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.0200 mm
+    @(187.8736 mm, 174.5900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
     @(187.8736 mm, 174.9900 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3800 mm
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1270 mm; actual 0.1124 mm) (F.Cu)
     Rule: board setup constraints; warning
     @(188.4500 mm, 175.2000 mm): Pad 40 [Net-(U3-GPIO26/ADC0)] of U3 on F.Cu
-    @(188.4500 mm, 175.2000 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.3664 mm
+    @(188.0836 mm, 175.2000 mm): Track [Net-(U3-GPIO26/ADC0)] on F.Cu, length 0.2970 mm
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
     @(175.3960 mm, 164.9341 mm): Segment on Edge.Cuts
@@ -179,12 +179,12 @@
     @(187.8000 mm, 178.8000 mm): Zone [3V3] on F.Cu, priority 11
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(189.9500 mm, 176.7750 mm): Track [3V3] on F.Cu, length 1.1474 mm
+    @(189.9500 mm, 176.7750 mm): Track [3V3] on F.Cu, length 1.8941 mm
     @(188.4500 mm, 176.0000 mm): Pad 38 [3V3] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(188.0059 mm, 178.2376 mm): Track [1V1] on B.Cu, length 0.7963 mm
-    @(187.1500 mm, 175.6000 mm): Track [1V1] on F.Cu, length 1.3000 mm
+    @(188.4500 mm, 175.6000 mm): Pad 39 [1V1] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(186.2000 mm, 179.4500 mm): Pad 26 [Net-(U3-RUN)] of U3 on F.Cu
