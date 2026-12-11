@@ -2,7 +2,7 @@
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
 microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
-with 10 connections still to route by hand; not reviewed, not ordered. RP2354
+with 7 connections still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md).
@@ -56,8 +56,8 @@ do hand edits last, because a rerun overwrites them:
   KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
 - `hardware/tools/fab.sh hardware/sd-mic-board` writes the JLCPCB files into `hardware/sd-mic-board/fab/`: the
   Gerber and drill zip for the board order, and `bom.csv` + `cpl.csv` for assembly. It runs DRC first and stops on
-  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 1.6 mm with ENIG, which JLCPCB's
-  Economic assembly accepts.
+  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 1.6 mm with LeadFree HASL and
+  Economic assembly (OSP, the quote page's default finish, forces Standard assembly).
 
 The layout (DESIGN.md, "Board layout"):
 
@@ -71,9 +71,11 @@ The layout (DESIGN.md, "Board layout"):
 
 Known gaps before ordering (todo.md, section 6a):
 
-- 10 connections at the RP2354's pins are unrouted, and DRC has 44 violations, mostly tracks a little close to the
-  board edge and thin connections at the QFN. Spreading the parts further apart made routing worse (17 unrouted),
-  so these need routing by hand in KiCad.
+- 7 connections are unrouted: XIN and the LED's GPIO18, and five islands of the copper rings under the RP2354.
+  DRC also has 47 violations, mostly tracks a little close to the board edge, thin GND connections and silk
+  overlaps. These need fixing by hand in KiCad.
+- JLCPCB's Economic assembly won't place the ICS-43434 mic (Standard only). Either order Standard assembly or switch
+  to the ICS-43432 (todo.md).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.

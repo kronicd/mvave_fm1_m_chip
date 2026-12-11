@@ -103,7 +103,8 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
-TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.15, 0.6, 0.3
+TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: JLCPCB's 2-layer minimum, so tracks
+                                                          # fit between the RP2354's 0.4 mm-pitch pins)
 # Board rules, inside JLCPCB's standard 2-layer process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
 # least: Raspberry Pi's thermal vias under the QFN are 0.25). Written into the .kicad_pro, which is where KiCad's DRC
 # reads them, and into the .dsn for Freerouting through the board's net classes.

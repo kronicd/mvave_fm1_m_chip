@@ -129,7 +129,8 @@ BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` ont
 - **Thickness.** A USB-A socket expects about 2.0–2.4 mm at the contacts; a standard 1.6 mm board is loose and
   makes poor contact. The board is 1.6 mm anyway, because JLCPCB's Economic assembly only takes 0.8–1.6 mm (2.0 mm
   would need Standard assembly, with its 70 x 70 mm minimum and a panel). So the tongue gets a 0.5 mm shim
-  (plastic or Kapton) on its back. Hard-gold (ENIG at least) on the pads if it'll be plugged in often: HASL wears and is uneven.
+  (plastic or Kapton) on its back. Finish: LeadFree HASL (2026-12-11: cheaper, and Economic assembly allows it; OSP forces Standard). HASL wears
+  and is uneven, which is fine for occasional programming; ENIG if the contacts wear (SWD pads TP13/TP14 as a fallback).
 - The tongue is part of the board, so it still has to fit inside the tray when the board is installed (the outline
   starts from Optimist's v7, 78.2 × 25.4 mm): put it where there's room.
 
@@ -297,7 +298,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
    `refs/w0ts_optimist/hardware/research/archive-v6-tested/lib/sdboard.pretty`; GPL-3.0, see licence note).
 2. The 3.3 V budget (above).
 2a. USB for programming (above): in the schematic. Still to do: draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`,
-   from a proven PCB-plug design), order the board at 1.6 mm with ENIG and shim the tongue, and leave room for the tongue in the tray.
+   from a proven PCB-plug design), order the board at 1.6 mm with LeadFree HASL and shim the tongue, and leave room for the tongue in the tray.
    U7, Q1 and Q2 are checked against their datasheets (`docs/parts/`): U7's pinout and caps match; Q1 (AO3401A, AOS)
    has Vgs(th) -0.5 to -1.3 V and Rds(on) under 85 mohm at Vgs -2.5 V, so about -3.3 V of gate drive is ample; Q2
    (2N7002, JSCJ) has Vth 1.0 to 1.6 V, inside the 1.0-2.5 V the ngspice run covers, and Rds(on) at most 7 ohm at 5 V
