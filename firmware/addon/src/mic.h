@@ -1,4 +1,4 @@
-/* The ICS-43434 on I2S (PIO + DMA into a ring). Core 0 only. */
+/* The ICS-43432 on I2S (PIO + DMA into a ring). Core 0 only. */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -25,7 +25,7 @@ socket and hears through the case's bottom wall.
                 │ MISO/DC ◄─ 150R ◄─ GPIO5 (driven only while LCD_CS is high; 47k pull-up)
                 │ 3V3 (pin 7) ─► JP1 ─► FB1 ─► 3V3
                                    RP2354 ── 4-bit SD ── microSD (J1)
-                                           ── I2S ─────── ICS-43434 mic (U5)
+                                           ── I2S ─────── ICS-43432 mic (U5)
 ```
 
 ## The FM-1 side
@@ -215,14 +215,14 @@ slot is cut in, so there's no cable and no second board.
 
 | Part | LCSC | Job |
 |---|---|---|
-| U5 TDK ICS-43434 | C5656610 | I2S MEMS mic, 24-bit, 65 dBA SNR, bottom port. LR tied low: left slot |
+| U5 TDK ICS-43432 | C574021 | I2S MEMS mic, 24-bit, 65 dBA SNR, bottom port, 3 x 4 mm. LR and CONFIG tied low: left slot. Was the ICS-43434 (C5656610), which JLCPCB only places with Standard assembly (LGA, X-ray); the ICS-43432 is Economic too, at $8.50 against $4.25, and Economic saves about $100 on 5 boards (2026-12-11). The same I2S format, so the firmware doesn't change |
 | FB2 + C40 1 µF + C41 100 nF | C14709, C15849, C14663 | Its own filtered supply, 3V3_MIC |
 | R40 100 kΩ | C25803 | MIC_SD pull-down, as the datasheet shows (the SD line tri-states between slots) |
 
 GPIO8–10 drive it directly (data, BCLK, WS); the traces are short, so no series resistors. GPIO7 is now free.
 
-**Getting sound to it.** The ICS-43434's port is on its underside. So:
-1. A port hole through this board under the mic (size from the datasheet's footprint notes, `docs/parts/ICS-43434_datasheet_v1.2.pdf`).
+**Getting sound to it.** The ICS-43432's port is on its underside. So:
+1. A port hole through this board under the mic (0.5 mm, the datasheet's minimum: `docs/parts/ICS-43432_datasheet.pdf`, figure 15).
 2. A sound channel in the printed tray, from under that hole to the bottom wall.
 3. A hole in the case's bottom wall at the channel's end, beside the card slot.
 4. A gasket (foam or silicone) at each joint, so the channel is sealed. Otherwise the mic hears the inside of the
@@ -324,7 +324,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 - **Basic parts** for every passive, the bead, the LED, the USB LDO (U7), its ideal diode (Q1, Q2) and the buttons
   (SW1, SW2).
   The 27 Ω USB resistors and the USB ESD array (U6) are Preferred Extended, which has no fee.
-- **6 Extended part types**: RP2354A, the crystal, L1, the card socket, the 10-pin FPC socket, and the ICS-43434.
+- **6 Extended part types**: RP2354A, the crystal, L1, the card socket, the 10-pin FPC sockets, and the ICS-43432.
   None has a Basic or Preferred Extended equivalent: JLCPCB's Basic list (351 parts) and Preferred Extended list
   (1,235) were checked in full on 2026-11-30. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $18, whatever the
   quantity.

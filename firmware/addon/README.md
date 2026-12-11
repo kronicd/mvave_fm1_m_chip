@@ -1,7 +1,7 @@
 # Addon firmware (RP2354)
 
 Firmware for the SD + mic board's RP2354A (`hardware/sd-mic-board/`). To the FM-1, the board **is** an SD card in
-SPI mode. Behind it the RP2354 owns the real microSD card (4-bit SD) and the ICS-43434 mic. Firmware that knows about
+SPI mode. Behind it the RP2354 owns the real microSD card (4-bit SD) and the ICS-43432 mic. Firmware that knows about
 the addon reads the mic, and more, over CMD56. Everything else just sees a card.
 
 **Status:** it builds, and the protocol engine passes its host tests. It has **not run on hardware**. The first
@@ -17,7 +17,7 @@ step is a Pico 2 wired to an FM-1 (below).
 | `src/spi_target.pio` | The SPI target (mode 0), self-aligning on CS, and a guard state machine that floats MISO whenever the LCD has the bus |
 | `src/backend.c` | Core 0: serves the engine's read / write / CMD56 requests from a block device |
 | `src/card.c` | The real card: carlk3's SDIO driver on PIO1, card detect, start-up, removal |
-| `src/mic.c`, `i2s_rx.pio` | The ICS-43434: PIO2 is the I2S master, at exactly the FM-1's 44117.647 Hz; DMA into a 64 KiB ring, endless (RP2350's DMA mode 0xF) |
+| `src/mic.c`, `i2s_rx.pio` | The ICS-43432: PIO2 is the I2S master, at exactly the FM-1's 44117.647 Hz; DMA into a 64 KiB ring, endless (RP2350's DMA mode 0xF) |
 | `src/vendor.c` | The CMD56 pages: info, audio, commands |
 | `src/cardinfo.c` | The CID (it names the addon), CSD 2.0 (the real card's size), SCR |
 | `src/main.c` | Core 0's loop, the LED, a debug console on UART0 |
@@ -27,7 +27,7 @@ step is a Pico 2 wired to an FM-1 (below).
 | `tests/compat/` | The addon against other firmwares' real SD drivers, through both bus paths (below) |
 | `tests/timing/` | Core 1's cost on an emulated Cortex-M33 (unicorn), both bus paths, judged against the drivers' deadlines |
 | `tests/pio/` | The assembled `spi_target.pio` run cycle by cycle in [epio](https://github.com/piersfinlayson/epio): against an FM-1 model (`pio_spi.c`), and with epio's DMA ring and the real `dmabus.c` behind it, a whole card session (`pio_dma.c`) |
-| `tests/mic/` | `i2s_rx.pio` as assembled against an ICS-43434 model, then `mic.c`'s conversion |
+| `tests/mic/` | `i2s_rx.pio` as assembled against an ICS-43432 model, then `mic.c`'s conversion |
 | `../common/fmx_proto.h` | The CMD56 protocol, shared with FM-1 firmware |
 | `../common/fmx_client.c/.h` | The FM-1 side of it, on four hooks into the FM-1 firmware's own SD driver |
 | `../common/examples/mic_example.c` | **Sample code:** find the addon and start the mic, a live feed into a ring for the audio code, a WAV recording to the card, and fm1-base's hooks. Run by `tests/compat/test_fm1base.c` |
@@ -166,7 +166,7 @@ into the firmware's own SD driver. `tests/` runs it against the emulator. For ho
 
 1. Wire a Pico 2 like `src/pins.h`: GPIO2–5 to the FM-1's J12 lines 3, 4, 5, 2 (CS, CLK, MOSI, MISO) through the
    board's resistors (R4/R5 330 Ω in CLK/MOSI, R3 150 Ω in MISO, R1 47 kΩ CS to GND, R2 47 kΩ MISO to 3V3). A
-   microSD breakout goes on GPIO12–17 (CLK, CMD, D0–D3, with 10 kΩ pull-ups), its detect on GPIO11. An ICS-43434
+   microSD breakout goes on GPIO12–17 (CLK, CMD, D0–D3, with 10 kΩ pull-ups), its detect on GPIO11. An ICS-43432
    breakout goes on GPIO8–10. Common ground with the FM-1; power the Pico from USB.
 2. `build.sh pico2`, flash, open UART0 at 115200 (GPIO0/1).
 3. On the FM-1, m-bootloader's SD item, Optimist's SD mode or fm1-base's `sd = true` should find a card. `s` on the

@@ -2,7 +2,7 @@
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
 microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
-with 7 connections still to route by hand; not reviewed, not ordered. RP2354
+with 11 connections still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md).
@@ -28,14 +28,14 @@ hard part, and the options for it.
 | `docs/soc-ac791n/_text/` | Text extracted from the PDFs, for grepping. Lossy: check the PDF |
 | `docs/fm1-board/photos/` | FM-1 PCB photos: `ip2k_*` from ip2k/lunar-modulator, `aroum_*` from aroum/fm1-custom-fw |
 | `docs/fm1-board/j12/` | J12 (LCD connector) annotated photos and case measurements, from w0ts/optimist |
-| `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43434 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM; `layout_pcb.py` and the generated `.kicad_pcb`; `lib/` its footprints |
+| `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43432 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM; `layout_pcb.py` and the generated `.kicad_pcb`; `lib/` its footprints |
 | `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), PCB place / autoroute / DRC (`pcb.sh`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
 | `CREDITS.md` | Designs and footprints copied from others: Raspberry Pi's RP2350A minimal board (RPI-RP2350A-MINIMAL_R4-S1), Optimist, m-card |
 | `firmware/addon/` | The RP2354 firmware: SD card emulation, real card, mic, CMD56. See its README |
 | `firmware/common/` | The CMD56 protocol (`fmx_proto.h`) and the FM-1 side's client (`fmx_client.c`). See its README |
 | `firmware/common/examples/` | Sample code for FM-1 firmware: `mic_example.c` (mic live feed, WAV recording) |
 | `.toolchain/` | `fetch.sh` sets up the build and test tools here, for macOS x86_64 and Linux x86_64: Arm GCC, Pico SDK, picotool, pioasm, epio, a Python venv (the rest is ignored by git) |
-| `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43434 mic, PCM182x ADC, SJ3-3506x jack |
+| `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43432 mic (and the ICS-43434 it replaced), PCM182x ADC, SJ3-3506x jack |
 | `refs/` | Shallow copies of the community repos (no `.git`). See `refs/README.md` |
 
 The RP2354's corner of the board (the chip's footprint, its core regulator's parts and copper) is copied from
@@ -71,11 +71,9 @@ The layout (DESIGN.md, "Board layout"):
 
 Known gaps before ordering (todo.md, section 6a):
 
-- 7 connections are unrouted: XIN and the LED's GPIO18, and five islands of the copper rings under the RP2354.
-  DRC also has 47 violations, mostly tracks a little close to the board edge, thin GND connections and silk
-  overlaps. These need fixing by hand in KiCad.
-- JLCPCB's Economic assembly won't place the ICS-43434 mic (Standard only). Either order Standard assembly or switch
-  to the ICS-43432 (todo.md).
+- 11 connections are unrouted, mostly short runs at the RP2354's pins, and the mic's GND ring isn't joined to the
+  pour. DRC also has 34 violations, mostly tracks a little close to the board edge and silk overlaps. These need
+  fixing by hand in KiCad (todo.md, section 6a).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.

@@ -12,7 +12,7 @@
 
 #define PIN_EXT_SEL 6      /* pad: a spare 74HC595 output, if ever wired. Unused */
 
-/* The ICS-43434 (I2S). BCLK and WS consecutive: the PIO side-sets both */
+/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both */
 #define PIN_MIC_SD 8
 #define PIN_MIC_BCLK 9
 #define PIN_MIC_WS 10

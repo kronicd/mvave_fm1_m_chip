@@ -1,4 +1,4 @@
-/* The ICS-43434: PIO2 makes the I2S clocks and shifts the samples in; one DMA channel copies them, endlessly, into a
+/* The ICS-43432: PIO2 makes the I2S clocks and shifts the samples in; one DMA channel copies them, endlessly, into a
  * 64 KiB ring (8192 stereo frames, ~186 ms). mic_poll() turns the DMA's write pointer into a running count. */
 #include "mic.h"
 

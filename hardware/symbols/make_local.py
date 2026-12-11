@@ -79,4 +79,15 @@ open(os.path.join(OUT, "AudioJack3_IsolatedSwitch.kicad_sym"), "w").write(symbol
     "AudioJack3_IsolatedSwitch", "J", "SJ3-35063AG",
     "3.5 mm TRS jack with an isolated switch (ISO to ISO_SW; N-O per the datasheet)",
     "https://www.sameskydevices.com/product/resource/sj3-3506x.pdf", 5.08, 7.62, jack))
+# TDK InvenSense ICS-43432: I2S MEMS mic, 24-bit, 3 x 4 mm, 7 pads (pad 4, GND, is the ring round the sound hole).
+# docs/parts/ICS-43432_datasheet.pdf, table 6. The same body and pin places as KiCad's ICS-43434, plus CONFIG.
+mic = [
+    ("input", "L", 0, "LR", "1", False), ("input", "L", 1, "CONFIG", "2", False),
+    ("input", "R", 0, "WS", "5", False), ("input", "R", 1, "SCK", "6", False), ("output", "R", 2, "SD", "7", False),
+    ("power_in", "T", 2, "VDD", "3", False), ("power_in", "B", 2, "GND", "4", False),
+]
+open(os.path.join(OUT, "ICS-43432.kicad_sym"), "w").write(symbol(
+    "ICS-43432", "MK", "ICS-43432", "TDK InvenSense MEMS microphone, 24-bit I2S, 65 dBA SNR, 3 x 4 mm (CONFIG to GND)",
+    "https://invensense.tdk.com/download-pdf/ics-43432-data-sheet/", 7.62, 5.08, mic,
+    "fmx:SENSOR-SMD_ICS-43432"))
 print("ok", os.listdir(OUT))

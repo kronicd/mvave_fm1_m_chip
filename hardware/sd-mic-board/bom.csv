@@ -25,7 +25,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "BOOTSEL","SW1","Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A","C318884",1
 "RESET","SW2","Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A","C318884",1
 "RP2354A","U3","rpi:rpi_rp2350a_vias","C41378174",1
-"ICS-43434","U5","Sensor_Audio:InvenSense_ICS-43434-6_3.5x2.65mm","C5656610",1
+"ICS-43432","U5","fmx:SENSOR-SMD_ICS-43432","C574021",1
 "SRV05-4","U6","Package_TO_SOT_SMD:SOT-23-6","C7420376",1
 "XC6206P332MR-G","U7","Package_TO_SOT_SMD:SOT-23-3","C5446",1
 "12MHz ABM8-272-T3","Y1","Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm","C20625731",1

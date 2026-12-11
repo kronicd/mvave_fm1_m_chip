@@ -196,12 +196,16 @@ PARTS = [
     C("C30", "10uF", "3V3", "GND", "card", C0805), C("C31", "100nF", "3V3", "GND", "card"),
 
     # --- The mic: on this board, by the card socket; it hears through the case's bottom wall (DESIGN.md, "The mic")
-    ("U5", "Sensor_Audio:ICS-43434", "ICS-43434", "Sensor_Audio:InvenSense_ICS-43434-6_3.5x2.65mm", "C5656610", "mic",
-     {"1": "MIC_WS", "2": "GND", "3": "GND", "4": "MIC_SCK", "5": "3V3_MIC", "6": "MIC_SD"}),   # (LR low: left slot)
+    # ICS-43432 (C574021), not the ICS-43434: JLCPCB places the ICS-43434 with Standard assembly only (LGA, X-ray), the
+    # ICS-43432 with Economic too (2026-12-11). The same 24-bit I2S, 64 SCK a frame, SCK 0.46-3.379 MHz (we run 2.8).
+    # Its footprint is JLCPCB / EasyEDA's (lib/fmx.pretty), the sound hole made unplated.
+    ("U5", "local:ICS-43432", "ICS-43432", "fmx:SENSOR-SMD_ICS-43432", "C574021", "mic",
+     {"1": "GND", "2": "GND", "3": "3V3_MIC", "4": "GND", "5": "MIC_WS", "6": "MIC_SCK", "7": "MIC_SD"}),
+    # (LR low: left slot; CONFIG to GND, as the datasheet asks)
     ("FB2", "Device:FerriteBead_Small", "120R@100MHz 2A", "Inductor_SMD:L_0603_1608Metric", "", "mic",
      {"1": "3V3", "2": "3V3_MIC"}),
     C("C40", "1uF", "3V3_MIC", "GND", "mic"), C("C41", "100nF", "3V3_MIC", "GND", "mic"),
-    R("R40", "100k", "MIC_SD", "GND", "mic"),    # (the SD line's pull-down, as the ICS-43434 datasheet shows)
+    R("R40", "100k", "MIC_SD", "GND", "mic"),    # (the SD line's pull-down, as the datasheet asks)
     ("#FLG05", "power:PWR_FLAG", "PWR_FLAG", "", "", "mic", {"1": "3V3_MIC"}),
 ]
 

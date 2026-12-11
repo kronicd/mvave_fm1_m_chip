@@ -1,6 +1,6 @@
-; I2S receiver, clock master: makes BCLK and WS for the ICS-43434 and samples its SD line.
+; I2S receiver, clock master: makes BCLK and WS for the ICS-43432 and samples its SD line.
 ;
-; 32-bit slots, 64 BCLK per frame, as the ICS-43434 needs. Side-set: bit 0 = BCLK, bit 1 = WS (consecutive pins,
+; 32-bit slots, 64 BCLK per frame, as the ICS-43432 needs. Side-set: bit 0 = BCLK, bit 1 = WS (consecutive pins,
 ; BCLK first). in_base = SD. ISR shifts left, autopush at 32: one word per slot, left then right.
 ; Two instructions per BCLK (BCLK low, then high): BCLK = clk / 2, frame rate = clk / 128.
 ; WS changes with BCLK falling; the mic puts the MSB out one BCLK later (I2S), so each word is

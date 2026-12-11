@@ -1,10 +1,11 @@
 /* The mic's I2S receiver, i2s_rx.pio as assembled (pioasm's words, mic/i2s_rx.pio.h), run cycle by cycle against a
- * model of the ICS-43434, and mic.c's conversion applied to what it captures. epio can't do this one: it doesn't
+ * model of the ICS-43432, and mic.c's conversion applied to what it captures. epio can't do this one: it doesn't
  * emulate side-set, and this program makes BCLK and WS by side-set. So a small interpreter here runs exactly the
  * instructions the program uses (SET, IN PINS, JMP X--, each with side-set), decoded from the real words: a change
  * to i2s_rx.pio is tested as written, and an instruction the interpreter doesn't know fails the test.
  *
- * The ICS-43434, from its datasheet (I2S, 24-bit, 64 BCLK per frame):
+ * The ICS-43432, from its datasheet (I2S, 24-bit, 64 BCLK per frame; the ICS-43434, the board's first choice, is the
+ * same on all of these):
  *   - the host makes BCLK and WS; the mic changes SD on BCLK's falling edge, the host samples on the rising edge;
  *   - a slot begins when WS changes (on a falling BCLK edge); the MSB comes one BCLK later (the I2S delay);
  *   - 24 bits, MSB first, then the line is tri-state for the rest of the 32-bit slot (the board's pull-down: 0);
@@ -108,7 +109,7 @@ static int pio_cycle(uint8_t sd)
     return sampled;
 }
 
-/* --- the ICS-43434 ------------------------------------------------------------------------------------------------ */
+/* --- the ICS-43432 ------------------------------------------------------------------------------------------------ */
 
 static struct {
     uint8_t bclk_prev, ws_prev;
@@ -295,6 +296,6 @@ int main(void)
         CHECK(badg == 0, "%s: gain shift 0..8 scales by 2^g and clamps (%u wrong)", name, badg);
     }
 
-    printf("i2s_rx.pio + mic.c against an ICS-43434 model: %d checks, %d failed\n", checks, fails);
+    printf("i2s_rx.pio + mic.c against an ICS-43432 model: %d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

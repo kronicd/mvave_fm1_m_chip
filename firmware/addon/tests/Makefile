@@ -75,7 +75,7 @@ pio:
 	    pio/pio_dma.c ../src/dmabus.c $(PSRC) $(EPIO_LIB) && ./pio/pio_dma; \
 	else echo "pio: skipped (needs epio and pioasm: sh .toolchain/fetch.sh, or EPIO= EPIO_LIB= PIOASM=)"; fi
 
-# the mic's I2S receiver: i2s_rx.pio as assembled, run against an ICS-43434 model, then mic.c's conversion (a small
+# the mic's I2S receiver: i2s_rx.pio as assembled, run against an ICS-43432 model, then mic.c's conversion (a small
 # interpreter of its own: epio doesn't emulate side-set, which makes the clocks). Needs pioasm.
 mic:
 	@if command -v $(PIOASM) >/dev/null; then \

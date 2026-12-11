@@ -88,7 +88,8 @@ FIXED = {
     "J3": (88.0, 71.7, 180),                     # (top contact, turned, v7's height)
     "U3": (85.0, 24.0, 0),
     "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
-    "U5": (75.3, 2.6, 0),                        # (the mic left of the card, by the bottom wall; its port hole through)
+    "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
+                                                 # The ICS-43432 is 4 x 3 mm: turned, so its 3 mm side faces J1)
     "Y1": (78.6, 15.6, 0),
     "SW2": (76.7, 22.0, 90),
     "SW1": (76.7, 30.0, 90),
@@ -376,7 +377,7 @@ def place():
         x, y = T(u, v)
         o.Append(MM(x), MM(y))
     board.Add(k)
-    # the mic's port: the footprint's own NPTH (0.5 mm) is the hole through the board (ICS-43434 datasheet)
+    # the mic's port: the footprint's own NPTH (0.5 mm) is the hole through the board (ICS-43432 datasheet: 0.5 mm at least)
     silk(board)
     fill(board)
     pcbnew.SaveBoard(PCB, board)
