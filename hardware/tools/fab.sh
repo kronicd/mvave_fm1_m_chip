@@ -48,8 +48,12 @@ rm -rf "$OUT"
 mkdir -p "$OUT/gerbers"
 
 # --- the board: Gerbers (Protel extensions, as JLCPCB expects) and Excellon drill files in mm ----------------------
+# (and the inner copper layers, as many as the board has: In1.Cu, In2.Cu, ... from the board's layer table)
+INNER=$(sed -n '/^\t(layers/,/^\t)/p' "$PCB" | grep -o '"In[0-9]*\.Cu"' | tr -d '"' | sed 's/^/,/' | tr -d '\n')
 "$CLI" pcb export gerbers -o "$OUT/gerbers" \
-    -l F.Cu,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts "$PCB" 2>&1 | quiet > /dev/null
+    -l "F.Cu$INNER,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" "$PCB" 2>&1 \
+    | quiet > /dev/null
+echo "fab: copper layers: F.Cu${INNER},B.Cu"
 "$CLI" pcb export drill -o "$OUT/gerbers/" --excellon-units mm --excellon-separate-th "$PCB" 2>&1 | quiet > /dev/null
 (cd "$OUT/gerbers" && zip -q "../$NAME-gerbers.zip" ./*)
 
