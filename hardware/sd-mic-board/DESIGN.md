@@ -138,7 +138,7 @@ BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` ont
 |---|---|---|---|---|
 | J4 | the USB-A plug, PCB edge pads | (none: copper) | | VBUS, D-, D+, GND. Footprint `usbplug:USB_A_Plug_PCB_Edge`, still to draw |
 | U6 | SRV05-4, SOT-23-6 | C7420376 | Preferred Extended | ESD: IO1 = D+, IO2 = D-, VP = VBUS (IO3, IO4 unused) |
-| U7 | XC6206P332MR-G, SOT-23-3 | C5446 | Basic | 5 V to 3.3 V (pin 1 GND, 2 VOUT, 3 VIN: check Torex's datasheet) |
+| U7 | XC6206P332MR-G, SOT-23-3 | C5446 | Basic | 5 V to 3.3 V (pin 1 GND, 2 VOUT, 3 VIN: checked against Torex's datasheet, `docs/parts/XC6206_Torex_datasheet.pdf`; 1 µF ceramic in and out is the datasheet's circuit, VIN up to 6.0 V) |
 | C50, C51 | 1 µF 0603 | C15849 | Basic | U7's input and output |
 | Q1 | AO3401A, SOT-23 | C15127 | Basic | U7's output onto 3V3: an ideal diode (about 1 mV lost), so USB never back-feeds the FM-1 |
 | Q2, R17, R18, R19 | 2N7002, SOT-23; 100 kΩ, 10 kΩ, 100 kΩ | C8545, C25803, C25804 | Basic | Q1's gate, switched by VBUS |
@@ -296,8 +296,11 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
    `refs/w0ts_optimist/hardware/research/archive-v6-tested/lib/sdboard.pretty`; GPL-3.0, see licence note).
 2. The 3.3 V budget (above).
 2a. USB for programming (above): in the schematic. Still to do: draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`,
-   from a proven PCB-plug design), order the board at 2.0 mm with ENIG, leave room for the tongue in the tray, and
-   check U7's pinout against Torex's datasheet.
+   from a proven PCB-plug design), order the board at 2.0 mm with ENIG, and leave room for the tongue in the tray.
+   U7, Q1 and Q2 are checked against their datasheets (`docs/parts/`): U7's pinout and caps match; Q1 (AO3401A, AOS)
+   has Vgs(th) -0.5 to -1.3 V and Rds(on) under 85 mohm at Vgs -2.5 V, so about -3.3 V of gate drive is ample; Q2
+   (2N7002, JSCJ) has Vth 1.0 to 1.6 V, inside the 1.0-2.5 V the ngspice run covers, and Rds(on) at most 7 ohm at 5 V
+   and 50 mA, against a load of about 33 uA (R17).
 3. J12 pins 6, 8, 9: still unprobed. They only pass through here, so the answer doesn't change this schematic.
 4. Parts: every line has a JLCPCB / LCSC number (`bom.csv`, see "Parts and cost" below). Watch the 10-pin FPC
    socket's stock (C3446068: 154 left on 2026-11-30, 119 on 2026-12-02, and the board uses 2).

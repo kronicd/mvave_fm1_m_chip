@@ -105,11 +105,11 @@ netlist. The items below that mention footprints, thickness or the tray are for 
 - [ ] **Watch the 10-pin FPC socket's stock** (C3446068: 119 at JLCPCB on 2026-12-02, down from 154 two days earlier; the board takes two).
 - [ ] Order the board at 2.0 mm (a 1.6 mm tongue is loose in a USB-A socket), ENIG on the pads; room for the tongue in
   the tray.
-- [ ] Check U7's pinout (1 GND, 2 VOUT, 3 VIN) and capacitors against Torex's XC6206 datasheet.
+- [x] Check U7's pinout (1 GND, 2 VOUT, 3 VIN) and capacitors against Torex's XC6206 datasheet (2026-12-11: C5446 is Torex's own part; SOT-23 pin 1 VSS, 2 VOUT, 3 VIN; 1 uF ceramic in and out; VIN 1.8-6.0 V, so USB's 5.25 V is inside it). Copy in `docs/parts/`. Note that other makers' XC6206 clones (e.g. TWGMC's) print a different SOT-23 pin order: don't swap in an alternative without checking.
 - [x] USB power onto 3V3 through an ideal diode of two Basic parts (Q1 AO3401A, Q2 2N7002), not a Schottky, whose
   0.3–0.45 V drop left the USB PHY below the RP2350's 3.135 V minimum. `hardware/sd-mic-board/sim/usb_power.sh`
   checks it in ngspice (rail on USB, back-feed with the FM-1 on).
-- [ ] Check Q1 and Q2 against their datasheets on the board: Q1's on-resistance at 3.3 V gate drive, Q2's threshold.
+- [x] Check Q1 and Q2 against their datasheets (2026-12-11, `docs/parts/`): Q1 AO3401A (AOS) Vgs(th) -0.5 to -1.3 V, Rds(on) < 85 mohm at Vgs -2.5 V; Q2 2N7002 (JSCJ) Vth 1.0-1.6 V, Rds(on) <= 7 ohm at 5 V. Both fit the design and the ngspice range. On a board, still measure the drop across Q1 at load.
 
 ## 7. Before each commit
 
