@@ -19,10 +19,10 @@ socket and hears through the case's bottom wall.
 
 ```
  FM-1 J12 ──J2──┬──────────────────────────────J3── LCD cable
-                │ LCD_CS ───────────► RP2354 GPIO2 (PIO: "card selected" while HIGH; 47k pull-down)
-                │ CLK  ─► 330R ─► GPIO3
-                │ MOSI ─► 330R ─► GPIO4
-                │ MISO/DC ◄─ 150R ◄─ GPIO5 (driven only while LCD_CS is high; 47k pull-up)
+                │ LCD_CS ───────────► RP2354 GPIO19 (PIO: "card selected" while HIGH; 47k pull-down)
+                │ CLK  ─► 330R ─► GPIO20
+                │ MOSI ─► 330R ─► GPIO21
+                │ MISO/DC ◄─ 150R ◄─ GPIO22 (driven only while LCD_CS is high; 47k pull-up)
                 │ 3V3 (pin 7) ─► JP1 ─► FB1 ─► 3V3
                                    RP2354 ── 4-bit SD ── microSD (J1)
                                            ── I2S ─────── ICS-43432 mic (U5)
@@ -35,9 +35,9 @@ Copied from m-card (CC0) and the Optimist v6/v7 board, with the card replaced by
 | Part | Job |
 |---|---|
 | J2, J3 | 10-pin 0.5 mm FPC sockets: J2 from J12, J3 the LCD's own cable. All 10 lines pass straight through. The physical pin mirroring between the two sockets is the layout's job (see Optimist's `J3_AT`) |
-| R1 47k pull-down on LCD_CS | LCD_CS goes straight to GPIO2. High means the FM-1 is talking to "the card". The pull-down holds it low (MCU idle) while the FM-1 resets |
+| R1 47k pull-down on LCD_CS | LCD_CS goes straight to GPIO19. High means the FM-1 is talking to "the card". The pull-down holds it low (MCU idle) while the FM-1 resets |
 | R2 47k pull-up | The MCU's reply idles high (0xFF), as an absent card does, while it boots |
-| R3 150 Ω | GPIO5 into J12-2 (the LCD's D/C, shared as MISO). m-card v1.1's value, which reads at 12 MHz on an FM-1. It also limits the current to about 22 mA if the MCU and the FM-1 ever drive the line at once |
+| R3 150 Ω | GPIO22 into J12-2 (the LCD's D/C, shared as MISO). m-card v1.1's value, which reads at 12 MHz on an FM-1. It also limits the current to about 22 mA if the MCU and the FM-1 ever drive the line at once |
 | R4, R5 330 Ω | Series resistors into the MCU's CLK and MOSI inputs (Optimist v7's values). They isolate the MCU's pin capacitance from the LCD's bus |
 | TP1–TP3 | J12 pins 6, 8, 9 (unprobed), for probing and for later use |
 
@@ -45,14 +45,14 @@ Truth table:
 
 | LCD_CS (J12-3) | LCD | MCU ("card") | J12-2 driven by |
 |---|---|---|---|
-| low | selected | idle, GPIO5 floating | FM-1 (D/C) |
-| high | deselected | selected | MCU (GPIO5 via R3) |
+| low | selected | idle, GPIO22 floating | FM-1 (D/C) |
+| high | deselected | selected | MCU (GPIO22 via R3) |
 
 **No gates (since 2026-11-30).** An earlier draft had a 74LVC1G04 inverter and a 74LVC1G125 buffer, which kept
 the MCU off J12-2 in hardware. They were taken out to save two Extended part types (about $6 per JLCPCB order).
-The guard is now firmware: a PIO state machine floats GPIO5 (pindirs) whenever GPIO2 is low, within a few PIO
+The guard is now firmware: a PIO state machine floats GPIO22 (pindirs) whenever GPIO19 is low, within a few PIO
 cycles. At power-up and in reset the RP2354's pins float, so the risk is only a firmware bug. That would garble the
-screen, not damage anything, because R3 limits the current. Use the input synchronizer bypass on GPIO2 for the
+screen, not damage anything, because R3 limits the current. Use the input synchronizer bypass on GPIO19 for the
 fastest reaction. The FM-1's firmware switches between the LCD and the card in software, which takes far longer
 than that.
 
@@ -80,13 +80,12 @@ regulator. That covers the input cap's ground return to VREG_PGND, the output ca
 inductor's orientation: the AOTA part has a polarity dot and comes on reels all the same way round. Copy the
 Pico 2 / minimal-board layout for this corner.
 
+The FM-1's SPI is on GPIO19–22, on the RP2354's right side, which faces the column up to J2 and J3. It was on
+GPIO2–5 until 2026-12-12, on the left: those tracks crossed the whole chip, and the router left two of them unrouted.
+
 | GPIO | Net | PIO use |
 |---|---|---|
 | 0, 1 | UART_TX, UART_RX | debug console |
-| 2 | LCD_CS | SPI target: chip select (active HIGH: the card is selected when the LCD isn't) |
-| 3 | MCU_CLK | SPI target: clock |
-| 4 | MCU_MOSI | SPI target: data in |
-| 5 | MCU_MISO | SPI target: data out via R3, floated whenever GPIO2 is low |
 | 6 | EXT_SEL | pad for a wire to a spare 74HC595 output (U3 Q4–Q7 reported unused). Not needed by the plan; kept in case |
 | 8 | MIC_SD | I2S data in from the mic |
 | 9, 10 | MIC_SCK, MIC_WS | I2S clocks (side-set, consecutive) |
@@ -95,6 +94,10 @@ Pico 2 / minimal-board layout for this corner.
 | 13 | SDIO_CMD | SD command |
 | 14–17 | SDIO_D0–D3 | SD data (10 kΩ pull-ups). The layout matches carlk3's no-OS-FatFS-SD-SDIO-SPI-RPi-Pico (CLK = D0 − 2) |
 | 18 | LED | status LED |
+| 19 | LCD_CS | SPI target: chip select (active HIGH: the card is selected when the LCD isn't) |
+| 20 | MCU_CLK | SPI target: clock |
+| 21 | MCU_MOSI | SPI target: data in |
+| 22 | MCU_MISO | SPI target: data out via R3, floated whenever GPIO19 is low |
 | 26 | SPARE_ADC0 | pad: future line-in level, knob etc. |
 
 The RP2354's 3 PIO blocks have 12 state machines. The SPI target takes one or two, the SD bus two or three, and
@@ -243,7 +246,7 @@ This board has no jack. This is what was found for one, so the next revision sta
 **Rev 0 idea (dropped):** an SJ3-35063AG jack (isolated switch) and a PCM1821 ADC on the mic's clocks, with plug
 detect by moving the mic to the right I2S slot. The PCM1821 / PCM1820 had **no stock** at JLCPCB (2026-11-30), and
 the SJ3-35063AG only 86, through hole. No other in-stock ADC found runs with neither MCLK nor I2C, which a 6-line cable needed. With everything on this
-board that limit is gone: the RP2354 can give any ADC or codec an MCLK and I2C (GPIO7 and GPIO19–25 are free). The symbols
+board that limit is gone: the RP2354 can give any ADC or codec an MCLK and I2C (GPIO2–5, GPIO7 and GPIO23–25 are free). The symbols
 stay in `../symbols/local/` (PCM1821, AudioJack3_IsolatedSwitch), with the datasheets in `docs/parts/`.
 
 **The likely next revision:** an Everest ES8311 codec (C962342, about $0.43, 57k in stock) with an analog MEMS mic
@@ -268,7 +271,7 @@ drivers, is 8 bytes late (they fail at 9), not the 7 µs guessed below.
 1. **SPI target, SD-card protocol**, in PIO + a dedicated core. Answer each command's R1 within 8 bytes. Optimist
    gives up after 10 polls, about 7 µs at 12 MHz. Hold the data line low (busy) while a write commits.
    Wait up to 100 ms before sending a read's data token.
-   **Hard requirement:** float GPIO5 whenever GPIO2 (LCD_CS) is low, in PIO, so the reply line never fights the
+   **Hard requirement:** float GPIO22 (MISO) whenever GPIO19 (LCD_CS) is low, in PIO, so the reply line never fights the
    LCD's D/C. There's no hardware guard any more (see "No gates").
 2. **Card driver**: 4-bit SD on PIO (carlk3's library is a starting point), read-ahead into RAM for streaming.
 3. **Identity**: synthesize a CID that marks the addon (proposal: OEM ID `FX`, product name `FMX01`, revision =

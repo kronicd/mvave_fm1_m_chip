@@ -16,10 +16,10 @@
 typedef unsigned int uint;
 #include SPI_TARGET_HEADER   /* the pioasm output */
 
-#define CS 2
-#define SCK 3
-#define MOSI 4
-#define MISO 5
+#define CS 19                /* (pins.h: GPIO19..22) */
+#define SCK 20
+#define MOSI 21
+#define MISO 22
 #define SM_RX 0
 #define SM_GUARD 1
 #define TARGET_LEN ((unsigned)(sizeof sd_spi_target_program_instructions / sizeof(uint16_t)))

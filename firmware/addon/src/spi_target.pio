@@ -14,8 +14,8 @@
 ; The FM-1 lowers its clock on CRC errors (Optimist sd_clock_probe), and 30 MHz needs CMD6's high speed,
 ; which sdemu refuses.
 
-.define PUBLIC CS_GPIO 2
-.define PUBLIC SCK_GPIO 3
+.define PUBLIC CS_GPIO 19
+.define PUBLIC SCK_GPIO 20
 
 .program sd_spi_target
 ; Every bit runs the same instructions: the byte boundary is found by the shift counters (PUSH IFFULL / PULL IFEMPTY

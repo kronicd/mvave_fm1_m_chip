@@ -624,6 +624,22 @@ def finish():
     ses = os.path.join(HERE, NAME + ".ses")
     if not pcbnew.ImportSpecctraSES(board, ses):
         sys.exit("finish: SES import failed")
+    # Freerouting doesn't see Raspberry Pi's copied zones as copper: it ran a 3V3 track straight through the
+    # regulator's LX zone and split it. Its tracks of other nets inside those zones go (KiCad's DRC then shows if a
+    # connection needed one). (Leaving the corner's pads out of Freerouting's list instead cost USB D+ / D-.)
+    corner = [z for z in board.Zones() if z.IsLocked() and z.GetLayer() == pcbnew.F_Cu]
+    gone = 0
+    for t in list(board.GetTracks()):
+        if t.IsLocked() or t.GetClass() != "PCB_TRACK":
+            continue
+        mid = pcbnew.VECTOR2I((t.GetStart().x + t.GetEnd().x) // 2, (t.GetStart().y + t.GetEnd().y) // 2)
+        for z in corner:
+            if (z.GetNetCode() != t.GetNetCode() and t.GetLayer() == pcbnew.F_Cu and
+                    any(z.Outline().Contains(p) for p in (t.GetStart(), t.GetEnd(), mid))):
+                board.Remove(t)
+                gone += 1
+                break
+    print(f"tracks removed from the copied zones: {gone}")
     gnd = board.FindNet("GND") or board.FindNet("/GND")
     for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
         add_pour(board, layer, gnd)

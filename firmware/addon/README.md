@@ -164,7 +164,7 @@ into the firmware's own SD driver. `tests/` runs it against the emulator. For ho
 
 ## Bring-up on a Pico 2
 
-1. Wire a Pico 2 like `src/pins.h`: GPIO2–5 to the FM-1's J12 lines 3, 4, 5, 2 (CS, CLK, MOSI, MISO) through the
+1. Wire a Pico 2 like `src/pins.h`: GPIO19–22 to the FM-1's J12 lines 3, 4, 5, 2 (CS, CLK, MOSI, MISO) through the
    board's resistors (R4/R5 330 Ω in CLK/MOSI, R3 150 Ω in MISO, R1 47 kΩ CS to GND, R2 47 kΩ MISO to 3V3). A
    microSD breakout goes on GPIO12–17 (CLK, CMD, D0–D3, with 10 kΩ pull-ups), its detect on GPIO11. An ICS-43432
    breakout goes on GPIO8–10. Common ground with the FM-1; power the Pico from USB.

@@ -10,7 +10,7 @@ Everything that can be checked without hardware has been. Host tests, the four d
 
 In order:
 
-1. **Finish the board by hand in KiCad:** 5 short gaps at the RP2354 and one clearance by the mic (section 6a).
+1. **Finish the board by hand in KiCad:** one short gap (RUN), two thin segments and three small clearances (section 6a).
 2. **Before ordering** (section 6a): check J4's pads against a real USB-A socket (a 1:1 print) and the tongue's fit in the case and tray; the mic's sound channel.
 3. **Order from JLCPCB:** 4 layers, 1.6 mm, LeadFree HASL, Economic assembly (`hardware/tools/fab.sh`).
 4. **Bring-up on a Pico 2 wired to an FM-1** (`firmware/addon/build.sh pico2`; wiring in `firmware/addon/README.md`) can run in parallel: the DMA path on real silicon, the boot race, the SPI clock each driver settles on, the console's bus counters. Section 6.
@@ -54,7 +54,7 @@ Tested:
 - [x] `spi_target.pio` realigns itself on CS: a CS check (`jmp pin`) at the start of every bit, in SCK's low phase; on CS low a marker word (above 0xFF) into the RX FIFO, then wait for CS high, drop stale TX bytes and the partial byte, restart at `entry`. Core 1 only reacts to the marker. It failed with the old `rx_restart` design (a restart of 100+ cycles landed after the reselect).
 - [x] It holds 20 MHz: the byte boundary comes from the shift counters (`PULL IFEMPTY` / `PUSH IFFULL` at 8 bits), so every bit runs 3 instructions per SCK phase. (The first self-aligning version only held 18.75 MHz; m-apps starts at 20.) Byte k+1's reply is pulled in byte k's last low phase, before byte k is pushed, so the lockstep holds however fast core 1 is. Core 1 may react within a byte less 5 PIO cycles.
 - [x] epio checks (`tests/pio/pio_spi.c`): framing at 9.4–20 MHz (20 MHz as 4+3 and 3+4 cycle phases), core 1's reaction budget at each, deselect / 1–2 LCD bytes / reselect with gaps of 0–40 cycles. 25 MHz fails, as it should.
-- [x] The MISO guard floats GPIO5 2 PIO cycles (13 ns) after CS falls, and drives it 2 cycles after CS rises (epio). The pad's own output-disable time isn't modelled: section 6.
+- [x] The MISO guard floats MISO (GPIO22; GPIO5 before 2026-12-12) 2 PIO cycles (13 ns) after CS falls, and drives it 2 cycles after CS rises (epio). The pad's own output-disable time isn't modelled: section 6.
 - [ ] Not covered: a CS change while SCK is high (the FM-1 shouldn't do that).
 
 ## 4. The mic
@@ -100,15 +100,15 @@ netlist. The items below that mention footprints, thickness or the tray are for 
   footprint library. Details in `hardware/sd-mic-board/DESIGN.md`, "USB for programming".
 - [x] **Lay out the board, first pass** (2026-12-11, `hardware/tools/pcb.sh`; DESIGN.md, "Board layout"): Optimist v7's outline plus the USB-A tongue; the RP2354 corner copied from Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 (CREDITS.md); J2 and J3 aligned under each other; autorouted.
 - [x] **Four layers** (2026-12-11): signals outside, GND on In1, 3V3 on In2, JLCPCB's standard stackup (Economic assembly takes 4). Freerouting: 5 unconnected, where 2 layers gave 7 to 17.
-- [ ] **Finish the board by hand in KiCad** (`hardware/sd-mic-board/sd-mic-board.kicad_pcb`; DRC in `drc.rpt`, 2026-12-12). Do these last: rerunning `pcb.sh` rebuilds the board and loses hand edits (and Freerouting's result moves from run to run, 1 to 11 unconnected).
-  - [ ] MCU_CLK: U3 pin 5 to R4
-  - [ ] LCD_CS: U3 pin 4 to R1
-  - [ ] SDIO_D2: U3 pin 27 to R24
-  - [ ] SDIO_D3: U3 pin 28 to R25
-  - [ ] SWDIO: U3 pin 25 to TP14 (TP14 is on the bottom: a via)
-  - [ ] The mic's VDD track: 0.10 mm from U5's GND ring, rule 0.127. Nudge it away from the ring
-  - [ ] Optional, warnings only: 16 silk overlaps, silk by the edge and over copper, 3 thin copper connections. J4's unused SH pin (schematic parity) is expected
+- [ ] **Finish the board by hand in KiCad** (`hardware/sd-mic-board/sd-mic-board.kicad_pcb`; DRC in `drc.rpt`, 2026-12-12, the FM-1's SPI on GPIO19–22). Do these last: rerunning `pcb.sh` rebuilds the board and loses hand edits (and Freerouting's result moves from run to run).
+  - [ ] RUN: the track stops 0.6 mm short of U3 pin 26. Join it
+  - [ ] SDIO_D3: two segments necked to 0.075 mm at U3 (rule 0.1, JLCPCB's limit 0.09). Widen them
+  - [ ] The mic's VDD track: 0.10 mm from U5's GND ring, rule 0.127. Nudge it away
+  - [ ] MIC_SCK: 0.119 mm from U5's GND ring. Nudge it away
+  - [ ] J12_6: 0.124 mm from JP1's pad 2, on the bottom. Nudge it away
+  - [ ] Optional, warnings only: 16 silk overlaps, silk by the edge and over copper, 5 thin copper connections, 2 dangling stubs and a dangling via. J4's unused SH pin (schematic parity) is expected
   - [ ] Then: KiCad's DRC clean, and `hardware/tools/fab.sh hardware/sd-mic-board` for the JLCPCB files
+- [x] **The FM-1's SPI moved to GPIO19–22** (2026-12-12): the RP2354's right side, facing the column up to J2 / J3. On GPIO2–5 (the left side) Freerouting left MCU_CLK and LCD_CS unrouted. Firmware (`pins.h`, `spi_target.pio`), the PIO tests, the netlist, the schematic and the docs all changed; every build and host test passes.
 - [x] **Router guidance** (2026-12-12, all in the `.dsn` only): a 0.3 mm keep-out band along every edge; keep-outs over Raspberry Pi's copied zones and under the RP2354 on the top; a fixed 1V1 ring on the bottom through Raspberry Pi's four 1V1 vias under the chip; a keep-out round the mic's GND ring. Solid pours on C10–C12, U6 and U5's GND pads. Rules: 0.1 mm minimum track (JLCPCB multilayer: 0.09), one thermal spoke enough.
 - [x] **Copied corner fixed** (2026-12-12): its nets now come from U3's pads (the regulator's VREG_LX copper had no net on every board before, because the schematic calls it `Net-(U3-VREG_LX)`); placement keeps parts off the copied copper (a part on a 1V1 via had shorted it to GND) and stops if any of it changes net; tracks are kept out from under the RP2354 on the top; a 1V1 pour under it on the bottom joins its DVDD vias.
 - [ ] Review the layout: placement is automatic, not tidy. Check the tongue against the case and tray, the mic's sound channel (DESIGN.md, "The mic"), and the tray's keep-outs.

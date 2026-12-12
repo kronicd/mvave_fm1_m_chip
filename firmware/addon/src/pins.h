@@ -4,11 +4,13 @@
 #define PIN_UART_TX 0      /* debug console, 115200 */
 #define PIN_UART_RX 1
 
-/* The FM-1's J12 (SPI mode 0). GPIO2..5 are consecutive for the PIO programs (spi_target.pio has them as numbers). */
-#define PIN_LCD_CS 2       /* LCD's chip select: HIGH = the FM-1 is talking to "the card" */
-#define PIN_SCK 3
-#define PIN_MOSI 4
-#define PIN_MISO 5         /* driven only while PIN_LCD_CS is high (spi_target.pio's guard) */
+/* The FM-1's J12 (SPI mode 0). GPIO19..22 are consecutive for the PIO programs (spi_target.pio has CS and SCK as
+ * numbers). On the RP2354's right side, the side facing J2 / J3 on the board; all four on a Pico 2's header too
+ * (GPIO23..25 aren't: the Pico 2 uses them). Were GPIO2..5 until 2026-12-12. */
+#define PIN_LCD_CS 19      /* LCD's chip select: HIGH = the FM-1 is talking to "the card" */
+#define PIN_SCK 20
+#define PIN_MOSI 21
+#define PIN_MISO 22        /* driven only while PIN_LCD_CS is high (spi_target.pio's guard) */
 
 #define PIN_EXT_SEL 6      /* pad: a spare 74HC595 output, if ever wired. Unused */
 

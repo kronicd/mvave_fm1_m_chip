@@ -14,12 +14,12 @@ GND            #FLG01.1 C10.2 C11.2 C12.2 C13.2 C14.2 C15.2 C16.2 C17.2 C18.2 C1
 J12_6          J2.5 J3.5 TP1.1
 J12_8          J2.3 J3.3 TP2.1
 J12_9          J2.2 J3.2 TP3.1
-LCD_CS         J2.8 J3.8 R1.1 U3.4
+LCD_CS         J2.8 J3.8 R1.1 U3.31
 LED            R14.1 U3.29
 LED_A          D1.2 R14.2
-MCU_CLK        R4.2 U3.5
-MCU_MISO       R2.1 R3.1 U3.8
-MCU_MOSI       R5.2 U3.7
+MCU_CLK        R4.2 U3.32
+MCU_MISO       R2.1 R3.1 U3.34
+MCU_MOSI       R5.2 U3.33
 MIC_SCK        U3.13 U5.6
 MIC_SD         R40.1 U3.12 U5.7
 MIC_WS         U3.14 U5.5

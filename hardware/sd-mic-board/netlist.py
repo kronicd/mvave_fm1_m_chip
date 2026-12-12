@@ -110,9 +110,11 @@ PARTS = [
         # The flash is inside (RP2354): its QSPI lines stay open. QSPI_SS keeps the BOOTSEL pad.
         "QSPI_SD0": NC, "QSPI_SD1": NC, "QSPI_SD2": NC, "QSPI_SD3": NC, "QSPI_SCLK": NC, "~{QSPI_SS}": "QSPI_SS",
         "GPIO0": "UART_TX", "GPIO1": "UART_RX",
-        # FM-1 side, all on PIO: SPI target (SD card emulation). GPIO2..5 consecutive for one PIO program.
-        # GPIO2 is LCD_CS straight from J12: the card is selected while it is HIGH.
-        "GPIO2": "LCD_CS", "GPIO3": "MCU_CLK", "GPIO4": "MCU_MOSI", "GPIO5": "MCU_MISO",
+        # FM-1 side, all on PIO: SPI target (SD card emulation), GPIO19..22 consecutive for one PIO program: the
+        # QFN's right side (pins 31-34), the side facing the column up to J2 / J3. (Was GPIO2..5, on the left: the
+        # tracks had to cross the whole chip, and Freerouting left MCU_CLK and LCD_CS unrouted. 2026-12-12)
+        # LCD_CS comes straight from J12: the card is selected while it is HIGH.
+        "GPIO2": NC, "GPIO3": NC, "GPIO4": NC, "GPIO5": NC,
         "GPIO6": "EXT_SEL", "GPIO7": NC,
         # The mic, I2S on PIO: data in, then BCLK and WS consecutive (side-set)
         "GPIO8": "MIC_SD", "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS",
@@ -120,7 +122,8 @@ PARTS = [
         # The card, 4-bit SD on PIO (carlk3's no-OS-FatFS layout: CLK = D0 - 2, D0..D3 consecutive)
         "GPIO12": "SDIO_CLK_MCU", "GPIO13": "SDIO_CMD",
         "GPIO14": "SDIO_D0", "GPIO15": "SDIO_D1", "GPIO16": "SDIO_D2", "GPIO17": "SDIO_D3",
-        "GPIO18": "LED", "GPIO19": NC, "GPIO20": NC, "GPIO21": NC, "GPIO22": NC, "GPIO23": NC, "GPIO24": NC,
+        "GPIO18": "LED",
+        "GPIO19": "LCD_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC, "GPIO24": NC,
         "GPIO25": NC, "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": NC, "GPIO28/ADC2": NC, "GPIO29/ADC3": NC,
     }),
     # Core regulator, as the guide's figure 3 / 4 (layout and inductor orientation matter: see DESIGN.md)
