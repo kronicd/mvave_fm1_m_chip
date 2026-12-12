@@ -90,9 +90,12 @@ FIXED = {
     "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
     "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
                                                  # The ICS-43432 is 4 x 3 mm: turned, so its 3 mm side faces J1)
-    "Y1": (78.6, 15.6, 0),
-    "SW2": (76.7, 22.0, 90),
-    "SW1": (76.7, 30.0, 90),
+    # the crystal straight below XIN / XOUT (U3 pins 21, 22 at u 84.2, 84.6), so XIN is a short, direct track
+    "Y1": (84.4, 15.0, 0),
+    # the buttons (TS-1088, 3.0 mm wide turned) as far left as the tray's lip allows (u0 >= U0 + KEEP_OUT, with the
+    # placement's 0.15 mm), to leave room by the RP2354
+    "SW2": (75.4, 22.0, 90),
+    "SW1": (75.4, 30.0, 90),
 }
 # The parts that only connect to GND and 3V3 (or 1V1): which pad to sit by
 ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": "U3.38", "C18": "U3.44",
@@ -109,6 +112,8 @@ BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, 
 # vias into them and never routes a track there.
 LAYERS = 4
 PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))
+QFN_KEEPOUT = 2.9                                # (half the keep-out's side: inside the QFN's pads, which start
+                                                 # 3.0 mm from its centre)
 TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside JLCPCB's minimum, so tracks
                                                           # fit between the RP2354's 0.4 mm-pitch pins)
 # Board rules, inside JLCPCB's standard process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
@@ -268,6 +273,10 @@ def place():
             n = pin_net.get((ref, p.GetNumber()))
             if n:
                 p.SetNet(netinfo[n])
+        if ref == "U5":                                  # (the mic's GND ring round the sound hole: a custom pad
+            for p in fp.Pads():                          # shape, whose thermal relief can't reach it; joined solid)
+                if p.GetNumber() == "4":
+                    p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
         fps[ref] = fp
 
     def put(fp, u, v, rot, bottom=False):
@@ -292,7 +301,7 @@ def place():
         u, v = U(ux + p["dx"], uy + p["dy"])
         put(fps[ref], u, v, p["rot"])
         placed[ref] = fps[ref]
-    copy_corner(board, corner, ux, uy, netinfo)
+    copy_corner(board, corner, ux, uy, fps["U3"])
 
     def pad_uv(spec):
         ref, num = spec.split(".")
@@ -321,8 +330,29 @@ def place():
     first = ["R40", "FB2", "C40", "C41", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "R11",
              "U6", "R12", "R13", "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"]
     order = sorted(todo, key=lambda r: (first.index(r) if r in first else len(first), r))
-    boxes = {r: box_uv(f, 0.15) for r, f in placed.items()}
+    # 0.6 mm more round the RP2354 only (its footprint has no courtyard, so its box is just the pads): room for its
+    # 0.4 mm-pitch pins to escape. (0.9 round it and 0.25 round every part, 2026-12-11, spread everything and routed
+    # worse; this is the RP2354 alone.)
+    QFN_GAP = 0.6
+    boxes = {r: box_uv(f, 0.15 + (QFN_GAP if r == "U3" else 0)) for r, f in placed.items()}
     sides = {r: "F" for r in placed}
+    # Raspberry Pi's copper (locked tracks and vias, copy_corner) is in the way too: a part dropped on a 1V1 via
+    # shorted it to the part's GND pad, and KiCad's connectivity then renamed the via's net to GND. Tracks block
+    # their own layer, vias both.
+    for i, t in enumerate(board.GetTracks()):
+        if not t.IsLocked():
+            continue
+        is_via = t.GetClass() == "PCB_VIA"
+        g = 0.15 + pcbnew.ToMM(t.GetWidth(pcbnew.F_Cu) if is_via else t.GetWidth()) / 2
+        if is_via:
+            u, v = U(pcbnew.ToMM(t.GetPosition().x), pcbnew.ToMM(t.GetPosition().y))
+            for side in ("F", "B"):
+                boxes[f"_cu{i}{side}"] = (u - g, v - g, u + g, v + g)
+                sides[f"_cu{i}{side}"] = side
+        else:
+            (u1, v1), (u2, v2) = (U(pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)) for p in (t.GetStart(), t.GetEnd()))
+            boxes[f"_cu{i}"] = (min(u1, u2) - g, min(v1, v2) - g, max(u1, u2) + g, max(v1, v2) + g)
+            sides[f"_cu{i}"] = "B" if t.GetLayer() == pcbnew.B_Cu else "F"
     hard_bottom = ["U3", "J1", "J4"]             # (through-board things a bottom pad must keep off: the QFN's
                                                  # thermal vias, the card socket's pegs, the tongue's top contacts)
     guard = 0
@@ -382,12 +412,26 @@ def place():
         x, y = T(u, v)
         o.Append(MM(x), MM(y))
     board.Add(k)
+    # 1V1 on the bottom under the RP2354: Raspberry Pi's board joins the 1V1 vias under the chip (DVDD, pins 6, 23,
+    # 39, 50) with bottom-layer copper running to its own decoupling caps, which aren't where ours are. A 1V1 pour
+    # there, above the bottom GND pour, joins them, and Freerouting can drop the caps' vias into it.
+    cx, cy = T(*FIXED["U3"][:2])
+    z = add_pour(board, pcbnew.B_Cu, fps["U3"].FindPadByNumber("50").GetNet(),
+                 [(cx - QFN_KEEPOUT, cy - QFN_KEEPOUT), (cx + QFN_KEEPOUT, cy - QFN_KEEPOUT),
+                  (cx + QFN_KEEPOUT, cy + QFN_KEEPOUT), (cx - QFN_KEEPOUT, cy + QFN_KEEPOUT)])
+    z.SetAssignedPriority(12)
     # the inner planes, before the .dsn is written: Freerouting connects their nets' pins to them with vias
     for layer, n in PLANES:
         add_pour(board, board.GetLayerID(layer), netinfo.get(n) or netinfo.get("/" + n))
     # the mic's port: the footprint's own NPTH (0.5 mm) is the hole through the board (ICS-43432 datasheet: 0.5 mm at least)
     silk(board)
     fill(board)
+    # KiCad's connectivity renames a track's or via's net if it touches another net's pad: catch a short in the
+    # copied corner here rather than in DRC (where it shows only as a mild "unconnected" or "clearance")
+    bad = [(want, item.GetNetname()) for item, want in CORNER_NETS
+           if item.GetNetCode() != CORNER_NET_CODES[want]]
+    if bad:
+        sys.exit(f"place: the corner's copper changed net (a part on it?): {bad[:5]}")
     pcbnew.SaveBoard(PCB, board)
     write_rules()
     board = pcbnew.LoadBoard(PCB)
@@ -398,6 +442,13 @@ def place():
         t, k = re.subn(r"(\(layer %s\s*\(type )signal\)" % re.escape(layer), r"\1power)", t)
         if k != 1:
             sys.exit(f"place: {layer} not found in the .dsn")
+    cx, cy = T(*FIXED["U3"][:2])
+    h = QFN_KEEPOUT
+    box = [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
+    poly = " ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in box)
+    t, k = re.subn(r"(\n    \(boundary)", "\n    (keepout \"\" (polygon F.Cu 0  %s))\\1" % poly, t, count=1)
+    if k != 1:
+        sys.exit("place: no boundary in the .dsn")
     open(dsn, "w").write(t)
     print(f"placed {len(placed)} parts -> {PCB}, {NAME}.dsn")
 
@@ -415,9 +466,25 @@ def write_rules():
     json.dump(p, open(pro, "w"), indent=2)
 
 
-def copy_corner(board, corner, ux, uy, netinfo):
+# The corner's nets (Raspberry Pi's names, lib/rpi_corner.json) by one of U3's pads on each, so they follow the
+# schematic whatever it calls them
+CORNER_PAD = {"VREG_LX": "48", "1V1": "50", "3V3": "49", "GND": "47", "VREG_AVDD": "46"}
+
+
+CORNER_NETS = []                                 # (item, Raspberry Pi's net name) for every copied track and via
+CORNER_NET_CODES = {}
+
+
+def copy_corner(board, corner, ux, uy, u3):
+    pads = {p.GetNumber(): p for p in u3.Pads()}
+    for name, num in CORNER_PAD.items():
+        CORNER_NET_CODES[name] = pads[num].GetNetCode()
+
     def net(n):
-        return netinfo.get(n) or netinfo.get("/" + n)
+        got = pads[CORNER_PAD[n]].GetNet()
+        if got is None or got.GetNetCode() == 0:
+            sys.exit(f"place: the corner's {n} has no net on U3 pad {CORNER_PAD[n]}")
+        return got
     for t in corner["tracks"]:
         tr = pcbnew.PCB_TRACK(board)
         tr.SetStart(pcbnew.VECTOR2I(MM(ux + t["x1"]), MM(uy + t["y1"])))
@@ -425,6 +492,7 @@ def copy_corner(board, corner, ux, uy, netinfo):
         tr.SetWidth(MM(t["w"]))
         tr.SetLayer(board.GetLayerID(t["layer"]))
         tr.SetNet(net(t["net"]))
+        CORNER_NETS.append((tr, t["net"]))
         tr.SetLocked(True)
         board.Add(tr)
     for v in corner["vias"]:
@@ -433,6 +501,7 @@ def copy_corner(board, corner, ux, uy, netinfo):
         vi.SetWidth(MM(v["d"]))
         vi.SetDrill(MM(v["drill"]))
         vi.SetNet(net(v["net"]))
+        CORNER_NETS.append((vi, v["net"]))
         vi.SetLocked(True)
         board.Add(vi)
     for z in corner["zones"]:
@@ -480,8 +549,8 @@ def silk(board):
             v.SetPosition(fp.GetPosition() + pcbnew.VECTOR2I(0, MM(1.3)))
 
 
-def add_pour(board, layer, net):
-    """a pour of net over the whole outline on one layer, below every other zone (priority 0)"""
+def add_pour(board, layer, net, outline=None):
+    """a pour of net over the whole outline (or the given points, in KiCad mm) on one layer, priority 0"""
     z = pcbnew.ZONE(board)
     z.SetLayer(layer)
     z.SetNet(net)
@@ -492,10 +561,10 @@ def add_pour(board, layer, net):
     z.SetThermalReliefSpokeWidth(MM(0.3))
     o = z.Outline()
     o.NewOutline()
-    for u, v in OUTLINE_UV:
-        x, y = T(u, v)
+    for x, y in outline or [T(u, v) for u, v in OUTLINE_UV]:
         o.Append(MM(x), MM(y))
     board.Add(z)
+    return z
 
 
 def fill(board):

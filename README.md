@@ -2,7 +2,7 @@
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
 microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
-with 5 connections still to route by hand; not reviewed, not ordered. RP2354
+with 2 connections still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md).
@@ -72,9 +72,9 @@ The layout (DESIGN.md, "Board layout"):
 
 Known gaps before ordering (todo.md, section 6a):
 
-- 5 connections are unrouted: XIN (the crystal to the RP2354), USB D+, a test pad's GPIO6, the mic's GND ring to
-  the pour, and a 1V1 stub under the RP2354. DRC also has 38 violations, mostly silk overlaps and thin connections
-  at the QFN. These need fixing by hand in KiCad (todo.md, section 6a).
+- 2 connections are unrouted, both on the 1V1 copper under the RP2354. DRC also has 43 violations, mostly silk
+  overlaps, tracks a little close to the board edge and thin connections at the QFN. These need fixing by hand in
+  KiCad (todo.md, section 6a).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.

@@ -141,11 +141,11 @@ BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` ont
 | J4 | the USB-A plug, PCB edge pads | (none: copper) | | VBUS, D-, D+, GND. Footprint `usbplug:USB_A_Plug_PCB_Edge`, still to draw |
 | U6 | SRV05-4, SOT-23-6 | C7420376 | Preferred Extended | ESD: IO1 = D+, IO2 = D-, VP = VBUS (IO3, IO4 unused) |
 | U7 | XC6206P332MR-G, SOT-23-3 | C5446 | Basic | 5 V to 3.3 V (pin 1 GND, 2 VOUT, 3 VIN: checked against Torex's datasheet, `docs/parts/XC6206_Torex_datasheet.pdf`; 1 µF ceramic in and out is the datasheet's circuit, VIN up to 6.0 V) |
-| C50, C51 | 1 µF 0603 | C15849 | Basic | U7's input and output |
+| C50, C51 | 1 µF 0402 | C52923 | Basic | U7's input and output |
 | Q1 | AO3401A, SOT-23 | C15127 | Basic | U7's output onto 3V3: an ideal diode (about 1 mV lost), so USB never back-feeds the FM-1 |
 | Q2, R17, R18, R19 | 2N7002, SOT-23; 100 kΩ, 10 kΩ, 100 kΩ | C8545, C25803, C25804 | Basic | Q1's gate, switched by VBUS |
 | SW1, SW2 | XUNPU TS-1088-AR02016, 3.9 × 3.0 mm, 2 mm tall | C720477 | Basic | BOOTSEL, RESET (to GND). Was the 5.1 × 5.1 mm TS-1187A (C318884); the TS-1088 is the smallest Basic or Preferred switch at JLCPCB (2026-12-12) |
-| R16, C26 | 10 kΩ, 100 nF 0603 | C25804, C14663 | Basic | RUN's pull-up and cap |
+| R16, C26 | 10 kΩ, 100 nF 0402 | C25744, C1525 | Basic | RUN's pull-up and cap |
 
 J4 is in `BOARD_ONLY`: on the schematic, not in the BOM. SW1 and SW2 are one part with different values (their
 labels on the silkscreen), so the BOM lists them on two lines with the same LCSC number. The ERC is clean apart from
@@ -336,6 +336,14 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
   whole board's current, up to about 150 mA, so the 200 mA part was too close to its rating.
 - The regulator's 4.7 µF capacitors and the 33 Ω filter resistor are 0402, as in Raspberry Pi's layout.
 - Not counted: PCB, assembly and shipping fees, JLCPCB's attrition extras, the cables.
+
+## Passives in 0402 (2026-12-12)
+
+Every resistor and capacitor is 0402 (the smallest size JLCPCB's Economic assembly places), all Basic but 150 ohm
+(Preferred Extended): 100 nF C1525, 15 pF C1548, 1 uF C52923, 10 uF C15525, 47k C25792, 1k C11702, 10k C25744, 100k
+C25741, 22 C25092, 150 C25082, 330 C25104. Still 0603, because JLCPCB has no Basic or Preferred 0402 part: R12 and R13
+(27 ohm, USB), D1 (the LED), and FB1 / FB2 (the beads). The 10 uF bulk caps (C3, C30) are 6.3 V X5R in 0402, which keep
+roughly a third of their capacitance at 3.3 V; go back to 0805 (C15850) if the card's start-up current dips the rail.
 
 ## Board layout (first pass, 2026-12-11)
 

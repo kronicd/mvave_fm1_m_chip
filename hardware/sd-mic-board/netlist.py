@@ -46,10 +46,10 @@ J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "M
 
 
 def R(ref, value, a, b, group, lcsc="", fp=None):
-    return (ref, "Device:R", value, fp or R0603, lcsc, group, {"1": a, "2": b})
+    return (ref, "Device:R", value, fp or R0402, lcsc, group, {"1": a, "2": b})
 
 
-def C(ref, value, a, b, group, fp=C0603, lcsc=""):
+def C(ref, value, a, b, group, fp=C0402, lcsc=""):
     return (ref, "Device:C", value, fp, lcsc, group, {"1": a, "2": b})
 
 
@@ -78,10 +78,10 @@ PARTS = [
     T("TP3", "J12_9", "J12-9", "fm1"),
     # No gates (2026-11-30, to save two Extended part types): the RP2354 reads LCD_CS itself. LCD_CS high = LCD not
     # selected = the FM-1 is talking to "the card". R1 pulls it low (LCD selected, MCU idle) while the FM-1 resets.
-    R("R1", "47k", "LCD_CS", "GND", "fm1", "C25819"),
+    R("R1", "47k", "LCD_CS", "GND", "fm1"),
     # The MCU drives MCU_MISO only while LCD_CS is high (firmware: PIO pindirs). R3 limits the current if it ever
     # drives while the FM-1 drives D/C. R2 holds the reply high (0xFF, an absent card) while the MCU boots.
-    R("R2", "47k", "MCU_MISO", "3V3", "fm1", "C25819"),
+    R("R2", "47k", "MCU_MISO", "3V3", "fm1"),
     R("R3", "150", "MCU_MISO", "FM_MISO_DC", "fm1"),        # (m-card v1.1's R1: 12 MHz on an FM-1)
     R("R4", "330", "FM_CLK", "MCU_CLK", "fm1"),             # (Optimist v7's R5 / R6 values)
     R("R5", "330", "FM_MOSI", "MCU_MOSI", "fm1"),
@@ -92,7 +92,7 @@ PARTS = [
     T("TP4", "3V3_IN", "3V3 ext in", "power"),
     ("FB1", "Device:FerriteBead_Small", "120R@100MHz 2A", "Inductor_SMD:L_0603_1608Metric", "", "power",
      {"1": "3V3_IN", "2": "3V3"}),
-    C("C3", "10uF", "3V3", "GND", "power", C0805),
+    C("C3", "10uF", "3V3", "GND", "power"),
     T("TP5", "GND", "GND", "power"),
     ("#FLG01", "power:PWR_FLAG", "PWR_FLAG", "", "", "power", {"1": "GND"}),
     ("#FLG02", "power:PWR_FLAG", "PWR_FLAG", "", "", "power", {"1": "3V3_FM1"}),
@@ -152,7 +152,8 @@ PARTS = [
      {"1": "XIN", "2": "GND", "3": "XTAL_OUT", "4": "GND"}),
     R("R11", "1k", "XOUT", "XTAL_OUT", "mcu"),
     C("C24", "15pF", "XIN", "GND", "mcu"), C("C25", "15pF", "XTAL_OUT", "GND", "mcu"),
-    R("R12", "27", "USB_DP", "USB_DP_PAD", "mcu"), R("R13", "27", "USB_DM", "USB_DM_PAD", "mcu"),
+    # (0603: JLCPCB has no Basic or Preferred 27 ohm 0402, 2026-12-12)
+    R("R12", "27", "USB_DP", "USB_DP_PAD", "mcu", fp=R0603), R("R13", "27", "USB_DM", "USB_DM_PAD", "mcu", fp=R0603),
     T("TP11", "USB_DP_PAD", "USB D+", "mcu"), T("TP12", "USB_DM_PAD", "USB D-", "mcu"),
     T("TP13", "SWCLK", "SWCLK", "mcu"), T("TP14", "SWDIO", "SWDIO", "mcu"), T("TP15", "RUN", "RUN", "mcu"),
     T("TP16", "UART_TX", "TX", "mcu"), T("TP17", "UART_RX", "RX", "mcu"),
@@ -193,8 +194,8 @@ PARTS = [
     R("R20", "22", "SDIO_CLK_MCU", "SDIO_CLK", "card"),
     R("R21", "10k", "SDIO_CMD", "3V3", "card"), R("R22", "10k", "SDIO_D0", "3V3", "card"),
     R("R23", "10k", "SDIO_D1", "3V3", "card"), R("R24", "10k", "SDIO_D2", "3V3", "card"),
-    R("R25", "10k", "SDIO_D3", "3V3", "card"), R("R26", "47k", "CARD_DET", "3V3", "card", "C25819"),
-    C("C30", "10uF", "3V3", "GND", "card", C0805), C("C31", "100nF", "3V3", "GND", "card"),
+    R("R25", "10k", "SDIO_D3", "3V3", "card"), R("R26", "47k", "CARD_DET", "3V3", "card"),
+    C("C30", "10uF", "3V3", "GND", "card"), C("C31", "100nF", "3V3", "GND", "card"),
 
     # --- The mic: on this board, by the card socket; it hears through the case's bottom wall (DESIGN.md, "The mic")
     # ICS-43432 (C574021), not the ICS-43434: JLCPCB places the ICS-43434 with Standard assembly only (LGA, X-ray), the
@@ -213,6 +214,11 @@ PARTS = [
 # JLCPCB / LCSC numbers for the passives, by (value, footprint); Basic parts wherever there is one
 # (hardware/tools/jlc_lookup.py, 2026-11-30). Applied to any part left without a number above.
 JLC = {
+    # 0402, every value JLCPCB has as Basic (150 ohm: Preferred Extended), 2026-12-12. 10 uF 6.3 V X5R in 0402 keeps
+    # roughly a third of its capacitance at 3.3 V bias.
+    ("100nF", C0402): "C1525", ("15pF", C0402): "C1548", ("1uF", C0402): "C52923", ("10uF", C0402): "C15525",
+    ("47k", R0402): "C25792", ("1k", R0402): "C11702", ("10k", R0402): "C25744", ("100k", R0402): "C25741",
+    ("22", R0402): "C25092", ("150", R0402): "C25082", ("330", R0402): "C25104",
     ("100nF", C0603): "C14663", ("1uF", C0603): "C15849", ("15pF", C0603): "C1644", ("10uF", C0805): "C15850",
     ("4.7uF", C0402): "C23733", ("10k", R0603): "C25804", ("47k", R0603): "C25819", ("100k", R0603): "C25803",
     ("1k", R0603): "C21190", ("330", R0603): "C23138", ("150", R0603): "C22808", ("33", R0603): "C23140",
