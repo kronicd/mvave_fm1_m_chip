@@ -2,9 +2,11 @@
 
 Work list for getting the addon working on real hardware. The approach for each risk is to write a host test that exposes it, watch it fail, fix it, and keep all existing tests passing (`make -B -s -C firmware/addon/tests`).
 
-## State (2026-12-02)
+## State (2026-12-12)
 
-Everything that can be checked without hardware has been. Host tests, the four drivers through both bus paths, the mic test, the PIO tests (583 checks, and a whole card session through the PIO, an epio DMA ring and the real `dmabus.c`: 84) and the DMA path's M33 timing all pass. `make timing` exits non-zero only because the byte path (`bus.c`) is over budget, which is expected. What's left needs a board, an FM-1, a layout or a decision (sections 5, 6 and 6a). There is no PCB layout yet.
+The firmware: everything that can be checked without hardware has been. Host tests, the four drivers through both bus paths, the mic test, the PIO tests (583 checks, and a whole card session through the PIO, an epio DMA ring and the real `dmabus.c`: 84) and the DMA path's M33 timing all pass. `make timing` exits non-zero only because the byte path (`bus.c`) is over budget, which is expected.
+
+The board: schematic ERC clean; a 4-layer layout, generated and autorouted (`hardware/tools/pcb.sh`), with a short list of DRC errors to fix by hand (section 6a). Two parts are nearly out of stock at JLCPCB (section 6a). Not ordered; nothing has run on hardware.
 
 ## Up next (2026-12-12)
 
@@ -91,8 +93,8 @@ On a Pico 2 wired as `firmware/addon/README.md`'s bring-up section, then the boa
 
 ## 6a. Board changes (planned)
 
-There is no PCB layout yet (no `.kicad_pcb`): the board is a schematic generated from `netlist.py`, with its BOM and
-netlist. The items below that mention footprints, thickness or the tray are for when it's laid out.
+The board is generated: `netlist.py` makes the schematic (`hardware/tools/make_schematic.py`), and `layout_pcb.py` the
+layout (`hardware/tools/pcb.sh`). `fab.sh` writes the JLCPCB files and `easyeda_pack.py` an EasyEDA Pro package.
 
 - [x] **USB for programming** in the schematic (2026-12-02): the board's edge as a USB-A plug (J4, copper pads, not a
   part), BOOTSEL and RESET buttons, RUN's pull-up and cap, an XC6206P332MR-G LDO (C5446, Basic) from VBUS, an
@@ -117,7 +119,7 @@ netlist. The items below that mention footprints, thickness or the tray are for 
 - [x] Draw J4's footprint (`lib/usbplug.pretty`), from SparkFun's USB-A pad positions.
 - [x] **The mic and Economic assembly** (2026-12-11): JLCPCB places the ICS-43434 with Standard assembly only, so U5 is now the ICS-43432 (C574021, Economic too; $8.50 against $4.25, but Economic saves about $100 on 5 boards). The same I2S format; CONFIG tied to GND; JLCPCB / EasyEDA's footprint (`lib/fmx.pretty`).
 - [ ] Check J4 against a real USB-A socket (print the copper layer 1:1) before ordering.
-- [ ] **Watch the FPC sockets' stock:** J3 C3446068 (top contact) had 82 at JLCPCB on 2026-12-11 (119 on 2026-12-02); J2 is now C2856798 (bottom contact, 819).
+- [ ] **Stock, 2026-12-12: J2 can't be ordered for 5 boards.** J2's bottom-contact FPC socket (C2856798) is down to 2 at JLCPCB (819 the day before); L1, the core regulator's inductor (C42411119), to 9; J3's top-contact socket (C3446068) to 45. Recheck with `python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5` before ordering. Alternatives for J2, all 10-pin 0.5 mm bottom contact, Extended, none with a footprint here yet (2026-12-11 search): HanElectricity 05B20L10P (C5362168, slide lock, 2 mm high, 1,658 in stock) or 05A15L10P (C22459558, flip-top, 1.5 mm, 1,625). A different socket needs its footprint, and J2 lined up under J3 again (DESIGN.md, "Board layout").
 - [ ] Order the board at 1.6 mm (2026-12-11: JLCPCB's Economic assembly only takes 0.8–1.6 mm, so not 2.0), LeadFree HASL (cheaper than ENIG and allowed with Economic assembly; OSP isn't), ENIG if the USB contacts wear; a 0.5 mm shim on the tongue's back for the USB-A socket; room for the tongue in the tray.
 - [x] Check U7's pinout (1 GND, 2 VOUT, 3 VIN) and capacitors against Torex's XC6206 datasheet (2026-12-11: C5446 is Torex's own part; SOT-23 pin 1 VSS, 2 VOUT, 3 VIN; 1 uF ceramic in and out; VIN 1.8-6.0 V, so USB's 5.25 V is inside it). Copy in `docs/parts/`. Note that other makers' XC6206 clones (e.g. TWGMC's) print a different SOT-23 pin order: don't swap in an alternative without checking.
 - [x] USB power onto 3V3 through an ideal diode of two Basic parts (Q1 AO3401A, Q2 2N7002), not a Schottky, whose

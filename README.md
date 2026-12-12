@@ -80,6 +80,8 @@ Known gaps before ordering (todo.md, section 6a):
 - DRC has 6 errors left: RUN stops 0.6 mm short of its pin, two SDIO_D3 segments are too thin, and three tracks
   are a few hundredths of a millimetre too close to the mic's GND ring or JP1. The other 27 items are warnings,
   mostly silk overlaps. These need fixing by hand in KiCad (todo.md, section 6a).
+- Stock at JLCPCB (2026-12-12): J2's bottom-contact FPC socket (C2856798) is down to 2, so 5 boards can't be
+  ordered until it's restocked or J2 changes; L1 (C42411119) is down to 9 (todo.md, section 6a).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.

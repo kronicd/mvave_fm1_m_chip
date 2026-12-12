@@ -15,8 +15,9 @@ The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4
   resistor, their tracks, vias and zones, and the zones under the chip), extracted into
   `hardware/sd-mic-board/lib/rpi_corner.json` and placed by `hardware/sd-mic-board/layout_pcb.py`.
 
-Changes: our reference designators (U1 → U3, C6 → C10, C7 → C11, C9 → C12, R3 → R15), and the copied vias'
-drill widened from 0.25 to 0.3 mm.
+Changes: our reference designators (U1 → U3, C6 → C10, C7 → C11, C9 → C12, R3 → R15). The copied vias keep
+Raspberry Pi's 0.25 mm drill. Ours, not theirs: the 1V1 ring on the bottom under the chip that joins its four 1V1
+vias (their board does that with copper running to their own decoupling caps, which aren't where ours are).
 
 ## Optimist (w0ts)
 

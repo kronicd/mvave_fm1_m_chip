@@ -1,4 +1,4 @@
-# SD + mic board: design (draft 0, schematic only)
+# SD + mic board: design (draft: schematic and a generated layout, not reviewed)
 
 **Status (2026-12-02):** schematic generated from `netlist.py`, net-checked by `make_schematic.py`, and ERC'd by
 KiCad 10 (`hardware/tools/erc.sh`): clean apart from J4's footprint library, which doesn't exist until J4's footprint
@@ -122,7 +122,7 @@ sticks). Two buttons, BOOTSEL and RESET, put it into the bootloader: hold BOOTSE
 BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` onto it. USB D+ / D- go through the
 27 Ω series resistors (R12, R13) the design guide asks for, and stay on pads TP11 / TP12 too.
 
-**The plug** (for the layout: there's no PCB yet).
+**The plug** (laid out: `lib/usbplug.pretty`, "Board layout" below).
 
 - Four pads on one side of a tongue at the board's edge, in USB-A order: VBUS, D-, D+, GND, at the standard
   pitch and length. Copy a proven PCB-plug footprint (several open designs and KiCad footprints exist) rather than
@@ -141,7 +141,7 @@ BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` ont
 
 | Ref | Part | LCSC | Library | Job |
 |---|---|---|---|---|
-| J4 | the USB-A plug, PCB edge pads | (none: copper) | | VBUS, D-, D+, GND. Footprint `usbplug:USB_A_Plug_PCB_Edge`, still to draw |
+| J4 | the USB-A plug, PCB edge pads | (none: copper) | | VBUS, D-, D+, GND. Footprint `usbplug:USB_A_Plug_PCB_Edge` (`lib/usbplug.pretty`, drawn from SparkFun's pad positions; not yet checked against a real socket) |
 | U6 | SRV05-4, SOT-23-6 | C7420376 | Preferred Extended | ESD: IO1 = D+, IO2 = D-, VP = VBUS (IO3, IO4 unused) |
 | U7 | XC6206P332MR-G, SOT-23-3 | C5446 | Basic | 5 V to 3.3 V (pin 1 GND, 2 VOUT, 3 VIN: checked against Torex's datasheet, `docs/parts/XC6206_Torex_datasheet.pdf`; 1 µF ceramic in and out is the datasheet's circuit, VIN up to 6.0 V) |
 | C50, C51 | 1 µF 0402 | C52923 | Basic | U7's input and output |
@@ -294,43 +294,38 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 - Read: `"FMX1"`, status, sample count, sample format, then samples (16-bit mono at 44.1 kHz is 88 KB/s, about 175
   blocks/s).
 
-## To check before layout
+## Checked before layout (kept for the record)
 
-1. ~~Open in KiCad, run ERC~~: done (KiCad 10, 2026-12-02; `hardware/tools/erc.sh`). Still: assign footprints
-   properly (the Optimist `sdboard:` footprints need copying from
-   `refs/w0ts_optimist/hardware/research/archive-v6-tested/lib/sdboard.pretty`; GPL-3.0, see licence note).
-2. The 3.3 V budget (above).
-2a. USB for programming (above): in the schematic. Still to do: draw J4's footprint (`usbplug:USB_A_Plug_PCB_Edge`,
-   from a proven PCB-plug design), order the board at 1.6 mm with LeadFree HASL and shim the tongue, and leave room for the tongue in the tray.
-   U7, Q1 and Q2 are checked against their datasheets (`docs/parts/`): U7's pinout and caps match; Q1 (AO3401A, AOS)
-   has Vgs(th) -0.5 to -1.3 V and Rds(on) under 85 mohm at Vgs -2.5 V, so about -3.3 V of gate drive is ample; Q2
-   (2N7002, JSCJ) has Vth 1.0 to 1.6 V, inside the 1.0-2.5 V the ngspice run covers, and Rds(on) at most 7 ohm at 5 V
-   and 50 mA, against a load of about 33 uA (R17).
+1. ERC: clean (KiCad 10, `hardware/tools/erc.sh`). The Optimist `sdboard:` footprints are copied into
+   `lib/sdboard.pretty` (GPL-3.0, see the licence note).
+2. The 3.3 V budget (above): still not measured.
+2a. USB for programming (above): J4's footprint is drawn (`lib/usbplug.pretty`); order at 1.6 mm with LeadFree HASL
+   and shim the tongue; room for the tongue in the tray is still unchecked. U7, Q1 and Q2 are checked against their
+   datasheets (`docs/parts/`): U7's pinout and caps match; Q1 (AO3401A, AOS) has Vgs(th) -0.5 to -1.3 V and Rds(on)
+   under 85 mohm at Vgs -2.5 V, so about -3.3 V of gate drive is ample; Q2 (2N7002, JSCJ) has Vth 1.0 to 1.6 V,
+   inside the 1.0-2.5 V the ngspice run covers, and Rds(on) at most 7 ohm at 5 V and 50 mA, against a load of about
+   33 uA (R17).
 3. J12 pins 6, 8, 9: still unprobed. They only pass through here, so the answer doesn't change this schematic.
-4. Parts: every line has a JLCPCB / LCSC number (`bom.csv`, see "Parts and cost" below). Watch the 10-pin FPC
-   socket's stock (C3446068: 154 left on 2026-11-30, 119 on 2026-12-02, and the board uses 2).
-5. L1's footprint: KiCad has no 0806 (2016 metric) inductor. Draw it from Abracon's land pattern, or copy it from
-   Raspberry Pi's minimal-board KiCad files.
-6. Board outline and tray: start from Optimist's v7 outline (78.2 × 25.4 mm, right of the battery). The RP2354, its
-   regulator and crystal need about 12 × 12 mm more than the SD board's parts. The mic goes by the card socket at the
-   bottom edge, with its port hole through the board, and the tray needs a sealed sound channel to a hole in the
-   bottom wall (see "The mic").
-7. A prototype of the SD emulation on a Pico 2 (RP2350) wired to an m-card-style tap. That tests the hard part (reply time at
-   12 MHz) before any board is ordered.
+4. Parts: every line has a JLCPCB / LCSC number (`bom.csv`); stock in "Parts and cost" below.
+5. L1's footprint: Raspberry Pi's (`lib/rpi.pretty`).
+6. Board outline and tray: Optimist's v7 outline, laid out ("Board layout" below). The tray needs a sealed sound
+   channel from the mic's port to a hole in the bottom wall (see "The mic"): not designed yet.
+7. A prototype of the SD emulation on a Pico 2 wired to an m-card-style tap: not done yet (`../../todo.md`, section 6).
 
-## Parts and cost (JLCPCB catalog, 2026-12-02)
+## Parts and cost (JLCPCB catalog, 2026-12-12)
 
 `python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5 10` re-prices it from the live catalog.
 
-- **Parts: about $7.39 per board** at 5 boards ($36.96), $6.79 at 10 (2026-12-02, with the USB parts: about $0.36 more, no new Extended type). The ICS-43434 ($4.26) and the RP2354A ($1.25)
-  are most of it.
-- **Basic parts** for every passive, the bead, the LED, the USB LDO (U7), its ideal diode (Q1, Q2) and the buttons
-  (SW1, SW2).
-  The 27 Ω USB resistors and the USB ESD array (U6) are Preferred Extended, which has no fee.
-- **6 Extended part types**: RP2354A, the crystal, L1, the card socket, the 10-pin FPC sockets, and the ICS-43432.
-  None has a Basic or Preferred Extended equivalent: JLCPCB's Basic list (351 parts) and Preferred Extended list
-  (1,235) were checked in full on 2026-11-30. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $18, whatever the
-  quantity.
+- **Parts: about $11.50 per board** at 5 boards ($57.48), $10.34 at 10. The ICS-43432 ($8.49) and the RP2354A ($1.25)
+  are most of it. (The ICS-43434, $4.25, is Standard assembly only at JLCPCB: Economic assembly saves far more.)
+- **Basic parts** for every 0402 passive (150 ohm: Preferred Extended), the beads, the LED, the USB LDO (U7), its
+  ideal diode (Q1, Q2) and the buttons (SW1, SW2). The 27 ohm USB resistors and the USB ESD array (U6) are Preferred
+  Extended, which has no fee.
+- **7 Extended part types**: RP2354A, the crystal, L1, the card socket, the two FPC sockets (J2 and J3 are different
+  parts now), and the ICS-43432. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $21,
+  whatever the quantity.
+- **Stock (2026-12-12):** J2's socket (C2856798) 2, L1 (C42411119) 9, J3's socket (C3446068) 45: J2 rules out 5
+  boards until it's restocked or replaced (`../../todo.md`, section 6a).
 - Choices made against "Basic first":
   - the crystal: Raspberry Pi says to use the ABM8-272-T3 (C20625731). The only Basic 12 MHz part (C9002) has a
     20 pF load and 80 Ω ESR, outside their tuning;
@@ -348,26 +343,43 @@ C25741, 22 C25092, 150 C25082, 330 C25104. Still 0603, because JLCPCB has no Bas
 (27 ohm, USB), D1 (the LED), and FB1 / FB2 (the beads). The 10 uF bulk caps (C3, C30) are 6.3 V X5R in 0402, which keep
 roughly a third of their capacitance at 3.3 V; go back to 0805 (C15850) if the card's start-up current dips the rail.
 
-## Board layout (first pass, 2026-12-11)
+## Board layout (2026-12-12)
 
 `layout_pcb.py` writes `sd-mic-board.kicad_pcb` from the schematic, and `../tools/pcb.sh` runs the whole flow: place,
 autoroute with Freerouting, ground pours and stitching vias, then KiCad's DRC with the schematic-parity check
-(`drc.rpt`). Nothing about it has been reviewed or checked against a real FM-1.
+(`drc.rpt`). Nothing about it has been reviewed or checked against a real FM-1. What DRC still finds is in
+`../../todo.md`, section 6a.
 
 - **Outline:** Optimist v7's (78.2 x 25.4 mm body, the head under the jacks, the seat round the cover's pole), with
   the USB-A tongue (12 x 12 mm) out of the right edge. **Unchecked:** whether the tongue fits in the case and tray.
-- **Four layers, 1.6 mm thick** (2026-12-11; Economic assembly takes 4 layers, JLCPCB's standard stackup). Signals on the top and bottom only, a GND plane on In1 and a 3V3 plane on In2. On two layers Freerouting left 7 to 17 connections unrouted; on four, 5, all parts on the top. Only copper test pads and JP1 are on the bottom.
+- **Four layers, 1.6 mm thick,** JLCPCB's standard stackup (Economic assembly takes 4 layers and 0.8–1.6 mm). Signals
+  on the top and bottom, a GND plane on In1 and a 3V3 plane on In2. All parts on the top; only copper test pads and
+  JP1 are on the bottom. (On two layers Freerouting left 7 to 17 connections unrouted.)
 - **J1** (card) at Optimist v7's place, its opening on the bottom wall. **J2** (from J12, bottom contact) and **J3**
   (the LCD's cable, top contact) are both turned with their openings to the top edge. They sit one above the other
   at the same x (u = 88.0, as v7), so the J12 cable runs straight over J3 (a flat cable can't bend sideways) and
   J2's contact n is under J3's contact n. Both are wired by place: socket pin n is J12 pin 11 - n (`netlist.py`).
 - **The RP2354 corner** (the QFN with its thermal vias, L1, C10, C11, C12, R15 and their copper) is copied from
   Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 board (`lib/rpi_corner.json`, CREDITS.md), as the design guide asks.
-  L1's pin 1 (its dot) is on 1V1, as on that board.
-- **The mic** (U5) sits left of the card socket by the bottom wall. Its footprint's 0.5 mm hole is the port through
-  the board.
+  L1's pin 1 (its dot) is on 1V1, as on that board. The copy takes each net from one of U3's pads (the schematic
+  calls the regulator's switch node `Net-(U3-VREG_LX)`, so a name lookup once left it with no net). A fixed 1V1 ring
+  on the bottom joins Raspberry Pi's four 1V1 vias under the chip. Placement keeps parts off the copied copper (a
+  part on a 1V1 via shorted it to GND once) and stops if any of it changes net.
+- **The FM-1's SPI** is on GPIO19–22, the RP2354's right side, which faces the column up to J2 / J3.
+- **The crystal** sits straight below XIN / XOUT. **The buttons** (TS-1088) are against the tray's lip on the left.
+  **The mic** (U5) sits left of the card socket by the bottom wall; its footprint's 0.5 mm hole is the port.
+- **Passives are 0402** where JLCPCB has a Basic or Preferred part ("Passives in 0402" above).
 - **Placement** of everything else is a nearest-free-spot search around the pads each part connects to, so it is
-  functional, not tidy. Decoupling caps go first, by their pins.
+  functional, not tidy. Decoupling caps go first, by their pins; the RP2354 gets 0.6 mm more room for its pins.
+- **Guiding Freerouting** (`layout_pcb.py`; all in the `.dsn` only, so KiCad's own rules don't change): a 0.3 mm
+  keep-out band along every edge (Freerouting keeps none of its own); keep-outs under the RP2354 on the top and over
+  Raspberry Pi's copied zones (it doesn't treat another net's zone as copper); a keep-out round the mic's GND ring.
+  After routing, `finish` deletes any of its tracks of another net inside the copied zones (one split the LX copper).
+- **Rules:** 0.127 mm clearance, 0.1 mm minimum track (JLCPCB's multilayer limit is 0.09; Freerouting necks tracks
+  to about 0.11 at the 0.4 mm-pitch QFN pads), one thermal spoke enough. C10–C12, U6 and U5's GND pads join the pours
+  solid.
+- **Freerouting's result moves from run to run** (1 to 11 unconnected over the last few runs): finish by hand, and
+  don't rerun `pcb.sh` after hand edits.
 - **J4's footprint** (`lib/usbplug.pretty`) is drawn for this board from SparkFun's USB-A pad positions (contacts
   at ±1.0 and ±3.5 mm, VBUS and GND longer). It is not yet checked against a real socket.
 

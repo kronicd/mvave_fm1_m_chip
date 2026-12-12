@@ -28,7 +28,7 @@ TP = "TestPoint:TestPoint_Pad_D1.5mm"
 SOT233 = "Package_TO_SOT_SMD:SOT-23-3"
 SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
 # The USB-A plug is the board itself: four contact pads on a tongue at its edge, no part (DESIGN.md, "USB for
-# programming"). A footprint of our own, still to draw at layout from a proven PCB-plug design.
+# programming"). A footprint of our own (lib/usbplug.pretty), from SparkFun's USB-A pad positions.
 USB_PLUG = "usbplug:USB_A_Plug_PCB_Edge"   # (lib/usbplug.pretty, drawn for this board: unverified)
 # The two sockets as Optimist's v6 (tested): J2, the cable from J12, bottom contact (an 80 mm type A cable arrives gold
 # down); J3, the LCD's own cable, top contact. Single-sided contacts on purpose: a cable turned over doesn't connect,
