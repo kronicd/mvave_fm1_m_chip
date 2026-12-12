@@ -6,14 +6,14 @@ Work list for getting the addon working on real hardware. The approach for each 
 
 Everything that can be checked without hardware has been. Host tests, the four drivers through both bus paths, the mic test, the PIO tests (583 checks, and a whole card session through the PIO, an epio DMA ring and the real `dmabus.c`: 84) and the DMA path's M33 timing all pass. `make timing` exits non-zero only because the byte path (`bus.c`) is over budget, which is expected. What's left needs a board, an FM-1, a layout or a decision (sections 5, 6 and 6a). There is no PCB layout yet.
 
-## Up next (2026-12-02)
+## Up next (2026-12-12)
 
-The firmware has nothing outstanding until there's hardware. In order:
+In order:
 
-1. **Bring-up on a Pico 2 wired to an FM-1** (`firmware/addon/build.sh pico2`; wiring in `firmware/addon/README.md`): the cheapest real test, before any PCB order. It settles the biggest unknowns: the DMA path on real silicon, the boot race, the SPI clock each driver settles on, the console's bus counters. Section 6.
-2. **Datasheet checks before ordering** (LCSC's download returned a web page, not the PDF): the XC6206's pinout and caps (a wrong pinout is a dead board), the AO3401A's on-resistance at 3.3 V gate drive, the 2N7002's threshold. Section 6a.
-3. **Board layout** (section 6a): there's no `.kicad_pcb` yet.
-4. **Push** the local commits (done 2026-12-11).
+1. **Finish the board by hand in KiCad:** 5 short gaps at the RP2354 and one clearance by the mic (section 6a).
+2. **Before ordering** (section 6a): check J4's pads against a real USB-A socket (a 1:1 print) and the tongue's fit in the case and tray; the mic's sound channel.
+3. **Order from JLCPCB:** 4 layers, 1.6 mm, LeadFree HASL, Economic assembly (`hardware/tools/fab.sh`).
+4. **Bring-up on a Pico 2 wired to an FM-1** (`firmware/addon/build.sh pico2`; wiring in `firmware/addon/README.md`) can run in parallel: the DMA path on real silicon, the boot race, the SPI clock each driver settles on, the console's bus counters. Section 6.
 
 ## 1. Core 1 timing
 
@@ -100,7 +100,15 @@ netlist. The items below that mention footprints, thickness or the tray are for 
   footprint library. Details in `hardware/sd-mic-board/DESIGN.md`, "USB for programming".
 - [x] **Lay out the board, first pass** (2026-12-11, `hardware/tools/pcb.sh`; DESIGN.md, "Board layout"): Optimist v7's outline plus the USB-A tongue; the RP2354 corner copied from Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 (CREDITS.md); J2 and J3 aligned under each other; autorouted.
 - [x] **Four layers** (2026-12-11): signals outside, GND on In1, 3V3 on In2, JLCPCB's standard stackup (Economic assembly takes 4). Freerouting: 5 unconnected, where 2 layers gave 7 to 17.
-- [ ] **Finish routing by hand in KiCad.** DRC (`hardware/sd-mic-board/drc.rpt`, 2026-12-12) has 6 errors: 5 short gaps at the RP2354's pins (MCU_CLK pin 5 to R4, LCD_CS pin 4 to R1, SDIO_D2 pin 27 to R24, SDIO_D3 pin 28 to R25, SWDIO pin 25 to TP14), and the mic's VDD track 0.10 mm from its GND ring (rule 0.127: nudge it). The other 20 items are warnings: 16 silk overlaps, silk by the edge and over copper, 3 thin copper connections. The one schematic-parity warning (J4's unused SH pin) is expected. Rerunning `pcb.sh` overwrites hand edits, so do the hand routing as the last step; Freerouting's result also moves from run to run (2 to 11 unconnected).
+- [ ] **Finish the board by hand in KiCad** (`hardware/sd-mic-board/sd-mic-board.kicad_pcb`; DRC in `drc.rpt`, 2026-12-12). Do these last: rerunning `pcb.sh` rebuilds the board and loses hand edits (and Freerouting's result moves from run to run, 1 to 11 unconnected).
+  - [ ] MCU_CLK: U3 pin 5 to R4
+  - [ ] LCD_CS: U3 pin 4 to R1
+  - [ ] SDIO_D2: U3 pin 27 to R24
+  - [ ] SDIO_D3: U3 pin 28 to R25
+  - [ ] SWDIO: U3 pin 25 to TP14 (TP14 is on the bottom: a via)
+  - [ ] The mic's VDD track: 0.10 mm from U5's GND ring, rule 0.127. Nudge it away from the ring
+  - [ ] Optional, warnings only: 16 silk overlaps, silk by the edge and over copper, 3 thin copper connections. J4's unused SH pin (schematic parity) is expected
+  - [ ] Then: KiCad's DRC clean, and `hardware/tools/fab.sh hardware/sd-mic-board` for the JLCPCB files
 - [x] **Router guidance** (2026-12-12, all in the `.dsn` only): a 0.3 mm keep-out band along every edge; keep-outs over Raspberry Pi's copied zones and under the RP2354 on the top; a fixed 1V1 ring on the bottom through Raspberry Pi's four 1V1 vias under the chip; a keep-out round the mic's GND ring. Solid pours on C10–C12, U6 and U5's GND pads. Rules: 0.1 mm minimum track (JLCPCB multilayer: 0.09), one thermal spoke enough.
 - [x] **Copied corner fixed** (2026-12-12): its nets now come from U3's pads (the regulator's VREG_LX copper had no net on every board before, because the schematic calls it `Net-(U3-VREG_LX)`); placement keeps parts off the copied copper (a part on a 1V1 via had shorted it to GND) and stops if any of it changes net; tracks are kept out from under the RP2354 on the top; a 1V1 pour under it on the bottom joins its DVDD vias.
 - [ ] Review the layout: placement is automatic, not tidy. Check the tongue against the case and tray, the mic's sound channel (DESIGN.md, "The mic"), and the tray's keep-outs.
