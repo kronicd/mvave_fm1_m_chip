@@ -70,7 +70,7 @@ The layout (DESIGN.md, "Board layout"):
   outside, a GND plane on In1 and a 3V3 plane on In2), 1.6 mm
   thick for JLCPCB's Economic assembly (0.8–1.6 mm only), all parts on the top. A USB-A socket expects 2.0–2.4 mm,
   so the tongue needs a 0.5 mm shim (plastic or Kapton) on its back.
-- J2 (the cable from J12, bottom contact, XUNPU FPC-05F-10PH20) directly below J3 (the LCD's cable, top contact,
+- J2 (the cable from J12, bottom contact, XUNPU FPC-05F-10PH15) directly below J3 (the LCD's cable, top contact,
   XUNPU FPC-0.5AS-10PWBH20), so the J12 cable runs straight over J3.
 - The RP2354's corner (the chip's footprint and its core regulator's parts and copper) copied from Raspberry Pi's
   RPI-RP2350A-MINIMAL_R4-S1 design.
@@ -80,8 +80,9 @@ Known gaps before ordering (todo.md, section 6a):
 - DRC has 6 errors left: RUN stops 0.6 mm short of its pin, two SDIO_D3 segments are too thin, and three tracks
   are a few hundredths of a millimetre too close to the mic's GND ring or JP1. The other 27 items are warnings,
   mostly silk overlaps. These need fixing by hand in KiCad (todo.md, section 6a).
-- Stock at JLCPCB (2026-12-12): J2's bottom-contact FPC socket (C2856798) is down to 2, so 5 boards can't be
-  ordered until it's restocked or J2 changes; L1 (C42411119) is down to 9 (todo.md, section 6a).
+- Stock at JLCPCB (2026-12-12): L1, the regulator's inductor (C42411119), is down to 4, one short for 5 boards
+  (todo.md, section 6a: options). J2's
+  socket was down to 2, so J2 is now the same series' 1.5 mm-tall FPC-05F-10PH15 (C2856816).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,
   and the mic's sound channel.

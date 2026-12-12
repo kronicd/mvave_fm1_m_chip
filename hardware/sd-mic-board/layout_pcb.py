@@ -624,10 +624,18 @@ def finish():
     ses = os.path.join(HERE, NAME + ".ses")
     if not pcbnew.ImportSpecctraSES(board, ses):
         sys.exit("finish: SES import failed")
-    # Freerouting doesn't see Raspberry Pi's copied zones as copper: it ran a 3V3 track straight through the
+    gnd = board.FindNet("GND") or board.FindNet("/GND")
+    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
+        add_pour(board, layer, gnd)
+    fill(board)
+    stitch(board, gnd)
+    fill(board)
+    # Last, because KiCad's Python wrappers go bad after a Remove (the next ZONE() or FindNet came back as a bare
+    # SwigPyObject, even after a save and a reload); a refill still works. Freerouting doesn't see Raspberry Pi's copied zones as copper: it ran a 3V3 track straight through the
     # regulator's LX zone and split it. Its tracks of other nets inside those zones go (KiCad's DRC then shows if a
     # connection needed one). (Leaving the corner's pads out of Freerouting's list instead cost USB D+ / D-.)
-    corner = [z for z in board.Zones() if z.IsLocked() and z.GetLayer() == pcbnew.F_Cu]
+    # (the regulator's zones only, priority 14 and up: under the chip, 1V1 tracks inside the 3V3 zone are DVDD's)
+    corner = [z for z in board.Zones() if z.IsLocked() and z.GetLayer() == pcbnew.F_Cu and z.GetAssignedPriority() >= 14]
     gone = 0
     for t in list(board.GetTracks()):
         if t.IsLocked() or t.GetClass() != "PCB_TRACK":
@@ -636,15 +644,12 @@ def finish():
         for z in corner:
             if (z.GetNetCode() != t.GetNetCode() and t.GetLayer() == pcbnew.F_Cu and
                     any(z.Outline().Contains(p) for p in (t.GetStart(), t.GetEnd(), mid))):
+                print(f"  removed {t.GetNetname()} on F.Cu inside the corner's {z.GetNetname()} zone (priority "
+                      f"{z.GetAssignedPriority()})")
                 board.Remove(t)
                 gone += 1
                 break
     print(f"tracks removed from the copied zones: {gone}")
-    gnd = board.FindNet("GND") or board.FindNet("/GND")
-    for layer in (pcbnew.F_Cu, pcbnew.B_Cu):
-        add_pour(board, layer, gnd)
-    fill(board)
-    stitch(board, gnd)
     fill(board)
     pcbnew.SaveBoard(PCB, board)
     print(f"finished -> {PCB}")

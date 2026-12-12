@@ -1,5 +1,5 @@
 ** Drc report for sd-mic-board.kicad_pcb **
-** Created on 2026-12-12T13:31:12 **
+** Created on 2026-12-12T14:31:09 **
 ** Report includes: Errors, Warnings, Exclusions **
 
 ** Found 33 DRC violations **
@@ -34,6 +34,10 @@
     Rule: board setup constraints; warning
     @(185.5000 mm, 170.2000 mm): Via [1V1] on F.Cu - B.Cu
     @(185.5000 mm, 170.8000 mm): Via [1V1] on F.Cu - B.Cu
+[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0790 mm) (In2.Cu)
+    Rule: board setup constraints; warning
+    @(185.5000 mm, 170.2000 mm): Via [1V1] on F.Cu - B.Cu
+    @(185.5000 mm, 170.8000 mm): Via [1V1] on F.Cu - B.Cu
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0750 mm) (F.Cu)
     Rule: board setup constraints; warning
     @(187.0000 mm, 179.9504 mm): Track [/SDIO_D3] on F.Cu, length 0.3132 mm
@@ -46,10 +50,6 @@
     Rule: board setup constraints; warning
     @(188.1000 mm, 170.5000 mm): Via [GND] on F.Cu - B.Cu
     @(188.1000 mm, 171.1000 mm): Via [GND] on F.Cu - B.Cu
-[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0790 mm) (In2.Cu)
-    Rule: board setup constraints; warning
-    @(185.5000 mm, 170.2000 mm): Via [1V1] on F.Cu - B.Cu
-    @(185.5000 mm, 170.8000 mm): Via [1V1] on F.Cu - B.Cu
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
     @(171.4000 mm, 201.5000 mm): Segment on Edge.Cuts

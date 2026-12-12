@@ -34,7 +34,10 @@ USB_PLUG = "usbplug:USB_A_Plug_PCB_Edge"   # (lib/usbplug.pretty, drawn for this
 # down); J3, the LCD's own cable, top contact. Single-sided contacts on purpose: a cable turned over doesn't connect,
 # where a double-sided socket would take it mirrored (J12 pin 7, 3.3 V, onto pin 4, CLK). Optimist's footprints
 # (GPL-3.0), in lib/sdboard.pretty.
-FPC10_BOT = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH20"     # (C2856798)
+FPC10_BOT = "fmx:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15"         # (C2856816: the same XUNPU series as Optimist's
+                                                                 # FPC-05F-10PH20, 1.5 mm tall rather than 2, its
+                                                                 # contacts in the same places; the PH20, C2856798,
+                                                                 # was down to 2 at JLCPCB, 2026-12-12)
 FPC10_TOP = "sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20"  # (C3446068)
 
 # J12 as probed (refs/w0ts_optimist/hardware/research/archive-v6-tested/DESIGN.md): pins 6, 8, 9 unknown, passed through
@@ -70,7 +73,7 @@ BOARD_ONLY = {"J4"}
 PARTS = [
     # --- FM-1 side: the J12 tap (as m-card / Optimist), the select, and a gated MISO -------------------------------
     ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact (from FM-1 J12)", FPC10_BOT,
-     "C2856798", "fm1", dict(J12_BY_PLACE)),
+     "C2856816", "fm1", dict(J12_BY_PLACE)),
     ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm top contact (LCD cable)", FPC10_TOP,
      "C3446068", "fm1", dict(J12_BY_PLACE)),
     T("TP1", "J12_6", "J12-6", "fm1"),

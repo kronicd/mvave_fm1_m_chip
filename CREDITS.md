@@ -30,8 +30,9 @@ measurements come from Optimist's hardware notes as well.
 
 https://github.com/jvitkauskas/m-card, CC0-1.0: the original SD add-on and its J12 tap circuit.
 
-## JLCPCB / EasyEDA: the ICS-43432 footprint
+## JLCPCB / EasyEDA: the ICS-43432 and J2 footprints
 
 `hardware/sd-mic-board/lib/fmx.pretty/SENSOR-SMD_ICS-43432.kicad_mod` is EasyEDA's footprint for LCSC part C574021,
-converted with easyeda2kicad (https://github.com/uPesy/easyeda2kicad.py). Its sound hole was made unplated; see that
-folder's README.
+converted with easyeda2kicad (https://github.com/uPesy/easyeda2kicad.py). Its sound hole was made unplated. J2's,
+`FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15.kicad_mod` (LCSC C2856816), came the same way; its tabs are renamed `MP`.
+See that folder's README.

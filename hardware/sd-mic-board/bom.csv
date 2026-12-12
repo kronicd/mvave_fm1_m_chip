@@ -8,7 +8,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "LED","D1","LED_SMD:LED_0603_1608Metric","C2286",1
 "120R@100MHz 2A","FB1,FB2","Inductor_SMD:L_0603_1608Metric","C14709",2
 "TF-01A push-push","J1","sdboard:TF-SMD_TF-01A","C91145",1
-"FPC 10P 0.5mm bottom contact (from FM-1 J12)","J2","sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH20","C2856798",1
+"FPC 10P 0.5mm bottom contact (from FM-1 J12)","J2","fmx:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15","C2856816",1
 "FPC 10P 0.5mm top contact (LCD cable)","J3","sdboard:FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20","C3446068",1
 "3.3uH AOTA-B201610S3R3-101-T","L1","rpi:abracon_aota-b201610s3r3-101-t","C42411119",1
 "AO3401A","Q1","Package_TO_SOT_SMD:SOT-23","C15127",1

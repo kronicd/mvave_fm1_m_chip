@@ -324,8 +324,10 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 - **7 Extended part types**: RP2354A, the crystal, L1, the card socket, the two FPC sockets (J2 and J3 are different
   parts now), and the ICS-43432. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $21,
   whatever the quantity.
-- **Stock (2026-12-12):** J2's socket (C2856798) 2, L1 (C42411119) 9, J3's socket (C3446068) 45: J2 rules out 5
-  boards until it's restocked or replaced (`../../todo.md`, section 6a).
+- **Stock (2026-12-12):** L1 (C42411119) 4 (short for 5 boards: `../../todo.md`, section 6a), J3's socket
+  (C3446068) 45. J2's socket was the XUNPU FPC-05F-10PH20
+  (C2856798), down to 2; it's now the same series' FPC-05F-10PH15 (C2856816, 14,600), 1.5 mm tall rather than 2,
+  with its contacts in the same places.
 - Choices made against "Basic first":
   - the crystal: Raspberry Pi says to use the ABM8-272-T3 (C20625731). The only Basic 12 MHz part (C9002) has a
     20 pF load and 80 Ω ESR, outside their tuning;
@@ -378,6 +380,9 @@ autoroute with Freerouting, ground pours and stitching vias, then KiCad's DRC wi
 - **Rules:** 0.127 mm clearance, 0.1 mm minimum track (JLCPCB's multilayer limit is 0.09; Freerouting necks tracks
   to about 0.11 at the 0.4 mm-pitch QFN pads), one thermal spoke enough. C10–C12, U6 and U5's GND pads join the pours
   solid.
+- **J2** was swapped from the PH20 to the PH15 footprint on the routed board (2026-12-12): their contacts are within
+  0.06 mm of each other, so the tracks still land on them, and the reroute after the swap left 4 signals unrouted
+  where this board has 1. `layout_pcb.py` places the PH15 from now on.
 - **Freerouting's result moves from run to run** (1 to 11 unconnected over the last few runs): finish by hand, and
   don't rerun `pcb.sh` after hand edits.
 - **J4's footprint** (`lib/usbplug.pretty`) is drawn for this board from SparkFun's USB-A pad positions (contacts
