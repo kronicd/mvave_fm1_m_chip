@@ -29,7 +29,7 @@ hard part, and the options for it.
 | `docs/fm1-board/photos/` | FM-1 PCB photos: `ip2k_*` from ip2k/lunar-modulator, `aroum_*` from aroum/fm1-custom-fw |
 | `docs/fm1-board/j12/` | J12 (LCD connector) annotated photos and case measurements, from w0ts/optimist |
 | `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43432 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM; `layout_pcb.py` and the generated `.kicad_pcb`; `lib/` its footprints |
-| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), PCB place / autoroute / DRC (`pcb.sh`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
+| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), PCB place / autoroute / DRC (`pcb.sh`), JLCPCB files (`fab.sh`), EasyEDA Pro package (`easyeda_pack.py`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
 | `CREDITS.md` | Designs and footprints copied from others: Raspberry Pi's RP2350A minimal board (RPI-RP2350A-MINIMAL_R4-S1), Optimist, m-card |
 | `firmware/addon/` | The RP2354 firmware: SD card emulation, real card, mic, CMD56. See its README |
 | `firmware/common/` | The CMD56 protocol (`fmx_proto.h`) and the FM-1 side's client (`fmx_client.c`). See its README |
@@ -56,7 +56,12 @@ do hand edits last, because a rerun overwrites them:
   KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
 - `hardware/tools/fab.sh hardware/sd-mic-board` writes the JLCPCB files into `hardware/sd-mic-board/fab/`: the
   Gerber and drill zip for the board order, and `bom.csv` + `cpl.csv` for assembly. It runs DRC first and stops on
-  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order). Order at 1.6 mm with LeadFree HASL and
+  any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to order).
+- `python3 hardware/tools/easyeda_pack.py hardware/sd-mic-board` writes `fab/sd-mic-board-easyeda.zip` for ordering
+  from EasyEDA Pro (JLCPCB's discounts): the project as KiCad's "Archive Project" would, with the board and the
+  schematic rewritten in KiCad 9's format, because EasyEDA Pro only imports KiCad files from before 10.0. In EasyEDA
+  Pro: File > Import > KiCad. It rebuilds the copper pours on import, so check them and run its DRC. `--check`
+  loads the converted files back into KiCad and compares them with the originals. Order at 1.6 mm with LeadFree HASL and
   Economic assembly (OSP, the quote page's default finish, forces Standard assembly).
 
 The layout (DESIGN.md, "Board layout"):
