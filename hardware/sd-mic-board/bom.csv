@@ -22,8 +22,8 @@ Comment,Designator,Footprint,LCSC,Qty
 "22","R20","Resistor_SMD:R_0603_1608Metric","C23345",1
 "150","R3","Resistor_SMD:R_0603_1608Metric","C22808",1
 "330","R4,R5","Resistor_SMD:R_0603_1608Metric","C23138",2
-"BOOTSEL","SW1","Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A","C318884",1
-"RESET","SW2","Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A","C318884",1
+"BOOTSEL","SW1","Button_Switch_SMD:SW_SPST_TS-1088-xR020","C720477",1
+"RESET","SW2","Button_Switch_SMD:SW_SPST_TS-1088-xR020","C720477",1
 "RP2354A","U3","rpi:rpi_rp2350a_vias","C41378174",1
 "ICS-43432","U5","fmx:SENSOR-SMD_ICS-43432","C574021",1
 "SRV05-4","U6","Package_TO_SOT_SMD:SOT-23-6","C7420376",1

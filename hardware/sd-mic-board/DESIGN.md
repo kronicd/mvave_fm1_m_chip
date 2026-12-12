@@ -144,7 +144,7 @@ BOOTSEL held), and the RP2354's bootrom shows up as a drive; copy the `.uf2` ont
 | C50, C51 | 1 µF 0603 | C15849 | Basic | U7's input and output |
 | Q1 | AO3401A, SOT-23 | C15127 | Basic | U7's output onto 3V3: an ideal diode (about 1 mV lost), so USB never back-feeds the FM-1 |
 | Q2, R17, R18, R19 | 2N7002, SOT-23; 100 kΩ, 10 kΩ, 100 kΩ | C8545, C25803, C25804 | Basic | Q1's gate, switched by VBUS |
-| SW1, SW2 | TS-1187A-B-A-B, 5.1 × 5.1 mm | C318884 | Basic | BOOTSEL, RESET (to GND) |
+| SW1, SW2 | XUNPU TS-1088-AR02016, 3.9 × 3.0 mm, 2 mm tall | C720477 | Basic | BOOTSEL, RESET (to GND). Was the 5.1 × 5.1 mm TS-1187A (C318884); the TS-1088 is the smallest Basic or Preferred switch at JLCPCB (2026-12-12) |
 | R16, C26 | 10 kΩ, 100 nF 0603 | C25804, C14663 | Basic | RUN's pull-up and cap |
 
 J4 is in `BOARD_ONLY`: on the schematic, not in the BOM. SW1 and SW2 are one part with different values (their

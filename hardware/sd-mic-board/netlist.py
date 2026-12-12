@@ -57,8 +57,9 @@ def T(ref, net, label, group):
     return (ref, "Connector:TestPoint", label, TP, "", group, {"1": net})
 
 
-def SW(ref, a, b, label, group):    # a 5.1 x 5.1 mm tactile switch to GND (TS-1187A, Basic)
-    return (ref, "Switch:SW_Push", label, "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "C318884", group,
+def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNPU TS-1088-AR02016, Basic; 2026-12-12:
+    # was the 5.1 x 5.1 mm TS-1187A, C318884. The smallest Basic or Preferred switch in JLCPCB's catalog)
+    return (ref, "Switch:SW_Push", label, "Button_Switch_SMD:SW_SPST_TS-1088-xR020", "C720477", group,
             {"1": a, "2": b})
 
 

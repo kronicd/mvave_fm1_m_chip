@@ -467,8 +467,8 @@ def silk(board):
         if layer == pcbnew.B_SilkS:
             t.SetMirrored(True)
         board.Add(t)
-    text("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 4.6)
-    text("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 4.6)
+    text("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 3.6)
+    text("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 3.6)
     text("FMX addon r0", 89.0, 44.5, pcbnew.B_SilkS, 0.8, 90)
     for fp in board.GetFootprints():
         if fp.GetReference().startswith(BOTTOM):
