@@ -112,6 +112,14 @@ BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, 
 # vias into them and never routes a track there.
 LAYERS = 4
 PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))
+SOLID_PADS = {"U5": ("4",), "C10": ("2",), "C11": ("2",), "C12": ("2",), "U6": ("2",)}
+EDGE_BAND = 0.3                                  # (Freerouting keeps no edge clearance of its own: a 0.3 mm band
+                                                 # of keep-out along every edge, JLCPCB's and our DRC's minimum)
+MIC_RING = 0.825 + 0.4                           # (the mic's GND ring, 1.65 mm across, plus room: Freerouting gets
+                                                 # its custom pad shape slightly wrong and ran tracks 0.10 mm from it,
+                                                 # and holds a track's centre, not its edge, off a keep-out)
+V1V_RING = 2.1495                                # (the 1V1 ring under the RP2354: through Raspberry Pi's four
+                                                 # 1V1 vias, each 2.1495 mm from the chip's centre on one side)
 QFN_KEEPOUT = 2.9                                # (half the keep-out's side: inside the QFN's pads, which start
                                                  # 3.0 mm from its centre)
 TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside JLCPCB's minimum, so tracks
@@ -119,9 +127,12 @@ TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside
 # Board rules, inside JLCPCB's standard process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
 # least: Raspberry Pi's thermal vias under the QFN are 0.25). Written into the .kicad_pro, which is where KiCad's DRC
 # reads them, and into the .dsn for Freerouting through the board's net classes.
-RULES = {"min_clearance": 0.127, "min_track_width": 0.127, "min_copper_edge_clearance": 0.3,
+# min_track_width / min_connection 0.1: JLCPCB's multilayer boards take 0.09 mm tracks (0.1 recommended for yield),
+# and Freerouting necks its 0.15 mm tracks down to about 0.11 where they enter the 0.4 mm-pitch QFN and 0.5 mm FPC
+# pads. min_resolved_spokes 1: a single thermal spoke is enough for the small pads a track crowds.
+RULES = {"min_clearance": 0.127, "min_track_width": 0.1, "min_copper_edge_clearance": 0.3,
          "min_through_hole_diameter": 0.25, "min_hole_clearance": 0.2, "min_via_diameter": 0.5,
-         "min_via_annular_width": 0.1, "min_text_height": 0.6, "min_connection": 0.127}
+         "min_via_annular_width": 0.1, "min_text_height": 0.6, "min_connection": 0.1, "min_resolved_spokes": 1}
 POWER_NETS = ["GND", "3V3", "1V1", "VBUS", "3V3_USB", "3V3_FM1", "3V3_IN", "3V3_MIC", "VREG_AVDD", "VREG_LX"]
 
 
@@ -273,10 +284,10 @@ def place():
             n = pin_net.get((ref, p.GetNumber()))
             if n:
                 p.SetNet(netinfo[n])
-        if ref == "U5":                                  # (the mic's GND ring round the sound hole: a custom pad
-            for p in fp.Pads():                          # shape, whose thermal relief can't reach it; joined solid)
-                if p.GetNumber() == "4":
-                    p.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+        # pads joined to the pours solid, not by thermal spokes: the mic's GND ring (a custom pad shape, which a
+        # thermal relief can't reach), the regulator's caps' GND (solid on Raspberry Pi's board), the ESD array's GND
+        for num in SOLID_PADS.get(ref, ()):
+            fp.FindPadByNumber(num).SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
         fps[ref] = fp
 
     def put(fp, u, v, rot, bottom=False):
@@ -412,14 +423,24 @@ def place():
         x, y = T(u, v)
         o.Append(MM(x), MM(y))
     board.Add(k)
-    # 1V1 on the bottom under the RP2354: Raspberry Pi's board joins the 1V1 vias under the chip (DVDD, pins 6, 23,
-    # 39, 50) with bottom-layer copper running to its own decoupling caps, which aren't where ours are. A 1V1 pour
-    # there, above the bottom GND pour, joins them, and Freerouting can drop the caps' vias into it.
+    # 1V1 on the bottom under the RP2354: Raspberry Pi's board joins the 1V1 vias under the chip (one by each side,
+    # from DVDD pins 6, 23, 39 and 50's copper) with bottom-layer copper that runs out to its own decoupling caps,
+    # which aren't where ours are. A fixed 1V1 ring through the four vias joins them instead. (A 1V1 pour there was
+    # split by Freerouting's tracks; keeping Freerouting out from under the chip on the bottom left 11 pins unrouted.)
     cx, cy = T(*FIXED["U3"][:2])
-    z = add_pour(board, pcbnew.B_Cu, fps["U3"].FindPadByNumber("50").GetNet(),
-                 [(cx - QFN_KEEPOUT, cy - QFN_KEEPOUT), (cx + QFN_KEEPOUT, cy - QFN_KEEPOUT),
-                  (cx + QFN_KEEPOUT, cy + QFN_KEEPOUT), (cx - QFN_KEEPOUT, cy + QFN_KEEPOUT)])
-    z.SetAssignedPriority(12)
+    r = V1V_RING
+    ring = [(cx - r, cy - r), (cx + r, cy - r), (cx + r, cy + r), (cx - r, cy + r)]
+    v1v = fps["U3"].FindPadByNumber("50").GetNet()
+    for (ax, ay), (bx, by) in zip(ring, ring[1:] + ring[:1]):
+        tr = pcbnew.PCB_TRACK(board)
+        tr.SetStart(pcbnew.VECTOR2I(MM(ax), MM(ay)))
+        tr.SetEnd(pcbnew.VECTOR2I(MM(bx), MM(by)))
+        tr.SetWidth(MM(0.3))
+        tr.SetLayer(pcbnew.B_Cu)
+        tr.SetNet(v1v)
+        tr.SetLocked(True)
+        board.Add(tr)
+        CORNER_NETS.append((tr, "1V1"))
     # the inner planes, before the .dsn is written: Freerouting connects their nets' pins to them with vias
     for layer, n in PLANES:
         add_pour(board, board.GetLayerID(layer), netinfo.get(n) or netinfo.get("/" + n))
@@ -443,10 +464,35 @@ def place():
         if k != 1:
             sys.exit(f"place: {layer} not found in the .dsn")
     cx, cy = T(*FIXED["U3"][:2])
+    keep = []
+    # under the RP2354, inside its pads, on the top: Freerouting's tracks there cut Raspberry Pi's copper into islands
     h = QFN_KEEPOUT
     box = [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
-    poly = " ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in box)
-    t, k = re.subn(r"(\n    \(boundary)", "\n    (keepout \"\" (polygon F.Cu 0  %s))\\1" % poly, t, count=1)
+    keep.append(("keepout", "F.Cu", box))
+    # over Raspberry Pi's copied zones (the regulator's LX, 1V1 and 3V3 copper): Freerouting doesn't treat a zone of
+    # another net as an obstacle, and its tracks split the LX zone in two
+    corner = json.load(open(os.path.join(HERE, "lib", "rpi_corner.json")))
+    for zz in corner["zones"]:
+        if zz["layer"] == "F.Cu":
+            for ol in zz["outlines"]:
+                keep.append(("keepout", "F.Cu", [(cx + x, cy + y) for x, y in ol]))
+    # a band along every edge, both outer layers
+    pts = [T(u, v) for u, v in OUTLINE_UV]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+        ln = math.hypot(bx - ax, by - ay)
+        if ln < 1e-6:
+            continue
+        nx, ny = -(by - ay) / ln * EDGE_BAND, (bx - ax) / ln * EDGE_BAND
+        band = [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)]
+        keep += [("keepout", "F.Cu", band), ("keepout", "B.Cu", band)]
+    # round the mic's GND ring, on the top
+    hole = [p for p in board.FindFootprintByReference("U5").Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH][0].GetPosition()
+    mx, my = pcbnew.ToMM(hole.x), pcbnew.ToMM(hole.y)
+    keep.append(("keepout", "F.Cu", [(mx + MIC_RING * math.cos(a * math.pi / 8), my + MIC_RING * math.sin(a * math.pi / 8))
+                                     for a in range(16)]))
+    text = "".join(f'\n    ({kind} "" (polygon {layer} 0  ' + " ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in poly)
+                   + "))" for kind, layer, poly in keep)
+    t, k = re.subn(r"(\n    \(boundary)", lambda m: text + m.group(1), t, count=1)
     if k != 1:
         sys.exit("place: no boundary in the .dsn")
     open(dsn, "w").write(t)
