@@ -1,6 +1,6 @@
 # Before ordering the boards
 
-Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB / EasyEDA account. In order. The full list,
+Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. In order. The full list,
 with the background for each, is in [`todo.md`](todo.md) (section 6a); this is the short version.
 
 ## 1. Finish the board in KiCad
@@ -36,11 +36,8 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
 - [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119) had 4 at JLCPCB on 2026-12-12. If it's still short: choose
       Global Sourcing for L1 in the BOM step, or consign a strip from Digi-Key, or order 4 boards. Don't swap it for
       another inductor (Raspberry Pi's design guide).
-- [ ] Make the files:
-      - JLCPCB directly: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
-        `hardware/sd-mic-board/fab/`).
-      - Through EasyEDA Pro (the discount): `python3 hardware/tools/easyeda_pack.py hardware/sd-mic-board`, then in
-        EasyEDA Pro File > Import > KiCad. It rebuilds the copper pours: check them, and run its DRC.
+- [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
+      `hardware/sd-mic-board/fab/`).
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,
       **Economic** assembly, top side, 5 boards. If Economic is greyed out, change any setting and back.
 - [ ] In the assembly preview, check each part's rotation, especially U3 (the RP2354), J1 (the card socket), J2 and

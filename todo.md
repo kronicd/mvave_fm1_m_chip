@@ -96,7 +96,7 @@ On a Pico 2 wired as `firmware/addon/README.md`'s bring-up section, then the boa
 ## 6a. Board changes (planned)
 
 The board is generated: `netlist.py` makes the schematic (`hardware/tools/make_schematic.py`), and `layout_pcb.py` the
-layout (`hardware/tools/pcb.sh`). `fab.sh` writes the JLCPCB files and `easyeda_pack.py` an EasyEDA Pro package.
+layout (`hardware/tools/pcb.sh`). `fab.sh` writes the JLCPCB files.
 
 - [x] **USB for programming** in the schematic (2026-12-02): the board's edge as a USB-A plug (J4, copper pads, not a
   part), BOOTSEL and RESET buttons, RUN's pull-up and cap, an XC6206P332MR-G LDO (C5446, Basic) from VBUS, an
