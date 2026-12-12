@@ -10,6 +10,8 @@ The board: schematic ERC clean; a 4-layer layout, generated and autorouted (`har
 
 ## Up next (2026-12-12)
 
+The short list of what needs a person before ordering the boards is [`human_todo.md`](human_todo.md).
+
 In order:
 
 1. **Finish the board by hand in KiCad:** one short gap (RUN), two thin segments and three small clearances (section 6a).
@@ -134,7 +136,7 @@ Tools: `sh .toolchain/fetch.sh` sets up everything below, per host (macOS x86_64
 
 - [ ] `make -B -s -C firmware/addon/tests` after the builds (`core1` checks the built firmware; `make` stops at `timing`, which fails on the byte path: run `make pio` too)
 - [ ] `firmware/addon/build.sh` and `firmware/addon/build.sh pico2` (the DMA bus path; `bytes` after either for `bus.c`), then `make -C firmware/addon/tests core1`
-- [ ] `hardware/tools/erc.sh hardware/sd-mic-board` (Linux: KiCad from apt; one expected warning until J4's footprint exists)
+- [ ] `hardware/tools/erc.sh hardware/sd-mic-board` (Linux: KiCad from apt; one expected warning, a local and a global label with the same name)
 - [ ] `sh hardware/sd-mic-board/sim/usb_power.sh` (ngspice) if the USB power path changes
 - [ ] Update the README "Known gaps" section.
 - [ ] `git push` (`GIT_SSH_COMMAND='ssh -o BatchMode=yes' git push`)

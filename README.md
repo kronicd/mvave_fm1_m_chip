@@ -5,7 +5,7 @@ microphone input. Status: draft schematic (ERC clean) and a first, autorouted PC
 with one short connection still to route by hand; not reviewed, not ordered. RP2354
 firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
-[`todo.md`](todo.md).
+[`todo.md`](todo.md); what needs a person before ordering is in [`human_todo.md`](human_todo.md).
 
 Start with [`docs/FINDINGS.md`](docs/FINDINGS.md): what is known about the FM-1's hardware, why the mic is the
 hard part, and the options for it.
@@ -20,6 +20,7 @@ hard part, and the options for it.
 | Path | What |
 |---|---|
 | `todo.md` | What's done and what's left: bring-up, board changes, decisions |
+| `human_todo.md` | The short list of what needs a person before ordering the boards |
 | `docs/FINDINGS.md` | Hardware facts relevant to this addon, mic options, open questions |
 | `docs/soc-ac791n/` | JieLi AC791N / AC7911B (the FM-1's SoC) docs from JieLi's SDK |
 | `docs/soc-ac791n/datasheet/` | AC7911B QFN-48 datasheet V1.3 (the FM-1's package), AC791N selection table |
