@@ -24,7 +24,8 @@ RPI_C = "rpi:generic_capc1005x50"
 RPI_CW = "rpi:generic_capc1005x50_wide"
 RPI_R = "rpi:generic_resc1005x35"
 SOT235 = "Package_TO_SOT_SMD:SOT-23-5"
-TP = "TestPoint:TestPoint_Pad_D1.5mm"
+TP = "TestPoint:TestPoint_Pad_D1.0mm"     # (1.0 mm since 2026-12-13: the 1.5 mm pads crowded the bottom layer)
+TP_BIG = "TestPoint:TestPoint_Pad_D1.5mm"
 SOT233 = "Package_TO_SOT_SMD:SOT-23-3"
 SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
 # The USB-A plug is the board itself: four contact pads on a tongue at its edge, no part (DESIGN.md, "USB for
@@ -64,8 +65,8 @@ def C(ref, value, a, b, group, fp=C0402, lcsc=""):
     return (ref, "Device:C", value, fp, lcsc, group, {"1": a, "2": b})
 
 
-def T(ref, net, label, group):
-    return (ref, "Connector:TestPoint", label, TP, "", group, {"1": net})
+def T(ref, net, label, group, fp=TP):
+    return (ref, "Connector:TestPoint", label, fp, "", group, {"1": net})
 
 
 def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNPU TS-1088-AR02016, Basic; 2026-12-12:
@@ -80,9 +81,9 @@ BOARD_ONLY = {"J4"}
 
 PARTS = [
     # --- FM-1 side: the J12 tap (as m-card / Optimist), the select, and a gated MISO -------------------------------
-    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact (from FM-1 J12)", FPC10_BOT,
+    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P bottom (J12)", FPC10_BOT,
      "C2856816", "fm1", dict(J12_BY_PLACE)),
-    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm top contact (LCD cable)", FPC10_TOP,
+    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P top (LCD)", FPC10_TOP,
      "C3446068", "fm1", dict(J3_BY_PLACE)),
     T("TP1", "J12_6", "J12-6", "fm1"),
     T("TP2", "J12_8", "J12-8", "fm1"),
@@ -190,7 +191,6 @@ PARTS = [
     C("C21", "100nF", "1V1", "GND", "mcu"), C("C22", "100nF", "1V1", "GND", "mcu"),
     C("C23", "100nF", "1V1", "GND", "mcu"),                     # (DVDD x3)
     R("R10", "1k", "QSPI_SS", "BOOTSEL", "mcu"),
-    T("TP10", "BOOTSEL", "BOOT (to GND)", "mcu"),
     # RUN has a pull-up and a cap, as on the Pico. The BOOTSEL and RESET buttons are on the snap-off USB tab (below).
     R("R16", "10k", "RUN", "3V3", "mcu"),
     C("C26", "100nF", "RUN", "GND", "mcu"),
@@ -200,10 +200,9 @@ PARTS = [
     C("C24", "15pF", "XIN", "GND", "mcu"), C("C25", "15pF", "XTAL_OUT", "GND", "mcu"),
     # (0603: JLCPCB has no Basic or Preferred 27 ohm 0402, 2026-12-12)
     R("R12", "27", "USB_DP", "USB_DP_PAD", "mcu", fp=R0603), R("R13", "27", "USB_DM", "USB_DM_PAD", "mcu", fp=R0603),
-    T("TP11", "USB_DP_PAD", "USB D+", "mcu"), T("TP12", "USB_DM_PAD", "USB D-", "mcu"),
-    T("TP13", "SWCLK", "SWCLK", "mcu"), T("TP14", "SWDIO", "SWDIO", "mcu"), T("TP15", "RUN", "RUN", "mcu"),
+    # (BOOTSEL, USB D+ / D-, SWCLK, SWDIO, RUN and ADC0 have no test pads of their own since 2026-12-13: J6, the USB
+    # tab's cable, carries the first five, and J7 ADC0. The tab has SWD pads, TP20 / TP21)
     T("TP16", "UART_TX", "TX", "mcu"), T("TP17", "UART_RX", "RX", "mcu"),
-    T("TP19", "SPARE_ADC0", "ADC0", "mcu"),
     R("R14", "1k", "LED", "LED_A", "mcu"),
     ("D1", "Device:LED_Small", "LED", "LED_SMD:LED_0603_1608Metric", "", "mcu", {"1": "GND", "2": "LED_A"}),
 
@@ -211,7 +210,8 @@ PARTS = [
     # tab joined to the board by mouse bites. Its socket J5 and the board's J6 take a 10-way 0.5 mm FFC, contact n to
     # contact n, so the snapped-off tab still programs the board. The tab's nets are its own (TAB_*): the cable
     # isn't on the board, so the same nets on both sides would leave DRC an unroutable connection across the break.
-    # J5 / J6 pins: 1 GND, 2 VBUS, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 GND.
+    # J5 / J6 pins: 1 GND, 2 3V3, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 GND. The USB power path (U7,
+    # Q1, Q2) is on the tab too (2026-12-13): the cable carries the board's 3.3 V, and the board has no 5 V at all.
     # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell.
     ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "tab",
      {"1": "TAB_VBUS", "2": "TAB_DM", "3": "TAB_DP", "4": "TAB_GND"}),
@@ -222,14 +222,14 @@ PARTS = [
     SW("SW1", "TAB_BOOTSEL", "TAB_GND", "BOOTSEL", "tab"),
     SW("SW2", "TAB_RUN", "TAB_GND", "RESET", "tab"),
     ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (USB tab)", FPC10_BOT, "C2856816",
-     "tab", {"1": "TAB_GND", "2": "TAB_VBUS", "3": "TAB_DM", "4": "TAB_DP", "5": "TAB_GND", "6": "TAB_BOOTSEL",
+     "tab", {"1": "TAB_GND", "2": "TAB_3V3", "3": "TAB_DM", "4": "TAB_DP", "5": "TAB_GND", "6": "TAB_BOOTSEL",
              "7": "TAB_RUN", "8": "TAB_SWCLK", "9": "TAB_SWDIO", "10": "TAB_GND", "MP": "TAB_GND"}),
-    T("TP20", "TAB_SWCLK", "SWCLK", "tab"), T("TP21", "TAB_SWDIO", "SWDIO", "tab"),   # (a debugger on the tab)
+    T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
     # the board's end of the cable
     ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (to the USB tab)", FPC10_BOT,
-     "C2856816", "usb", {"1": "GND", "2": "VBUS", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
+     "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
                          "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
     # The expansion socket (2026-12-13): spare RP2354 pins for add-ons. GPIO16 / 17 are I2C0, UART0 or SPI0's RX / CSn;
     # GPIO26-28 are ADC0-2 (I2C1 on 26 / 27). Pins: 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25, 7 GPIO26,
@@ -238,24 +238,24 @@ PARTS = [
      "mcu", {"1": "GND", "2": "3V3", "3": "EXP_GPIO16", "4": "EXP_GPIO17", "5": "EXP_GPIO24", "6": "EXP_GPIO25",
              "7": "SPARE_ADC0", "8": "EXP_ADC1", "9": "EXP_ADC2", "10": "GND", "MP": "GND"}),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
-    C("C50", "1uF", "VBUS", "GND", "usb"),
-    ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "usb",
-     {"1": "GND", "2": "3V3_USB", "3": "VBUS"}),
-    C("C51", "1uF", "3V3_USB", "GND", "usb"),
+    C("C50", "1uF", "TAB_VBUS", "TAB_GND", "tab"),
+    ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "tab",
+     {"1": "TAB_GND", "2": "TAB_3V3_USB", "3": "TAB_VBUS"}),
+    C("C51", "1uF", "TAB_3V3_USB", "TAB_GND", "tab"),
     # U7's output onto the rail through Q1, a P-MOSFET switched by VBUS (an ideal diode, all Basic parts). With USB,
     # Q2 pulls Q1's gate low and Q1 is fully on: about 1 mV lost at 40 mA, where a Schottky lost 0.3-0.45 V and left
     # the USB PHY below its 3.135 V minimum (DESIGN.md). Without USB, R17 holds Q1's gate at the rail and Q1 is off;
     # its body diode (drain = anode, on the LDO side) then blocks the FM-1's 3.3 V from back-feeding the LDO.
     # Q2's gate is driven from VBUS directly (through R18): a divider let a 2.5 V-threshold 2N7002 drop out at 4.75 V
     # USB. R19 holds it low when VBUS floats. Simulated in ngspice over Vth 1.0-2.5 V and VBUS 4.75-5.25 V (DESIGN.md).
-    ("Q1", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", "C15127", "usb",
-     {"1": "Q1_G", "2": "3V3", "3": "3V3_USB"}),                     # (G, S on the rail, D on the LDO)
-    R("R17", "100k", "Q1_G", "3V3", "usb"),
-    ("Q2", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "usb",
-     {"1": "Q2_G", "2": "GND", "3": "Q1_G"}),                        # (G, S, D)
-    R("R18", "10k", "VBUS", "Q2_G", "usb"),
-    R("R19", "100k", "Q2_G", "GND", "usb"),
-    ("#FLG08", "power:PWR_FLAG", "PWR_FLAG", "", "", "usb", {"1": "VBUS"}),   # (VBUS comes from the computer)
+    # (on the tab, Q1's source is TAB_3V3: the cable's pin 2, the board's 3V3 rail on the far side of J6)
+    ("Q1", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", "C15127", "tab",
+     {"1": "TAB_Q1_G", "2": "TAB_3V3", "3": "TAB_3V3_USB"}),         # (G, S on the rail, D on the LDO)
+    R("R17", "100k", "TAB_Q1_G", "TAB_3V3", "tab"),
+    ("Q2", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "tab",
+     {"1": "TAB_Q2_G", "2": "TAB_GND", "3": "TAB_Q1_G"}),            # (G, S, D)
+    R("R18", "10k", "TAB_VBUS", "TAB_Q2_G", "tab"),
+    R("R19", "100k", "TAB_Q2_G", "TAB_GND", "tab"),
 
     # --- The card, in SPI mode behind U9 (the FM-1's by default, the RP2354's on request) --------------------------
     ("J1", "Connector:Micro_SD_Card_Det1", "TF-01A push-push", "sdboard:TF-SMD_TF-01A", "C91145", "card",

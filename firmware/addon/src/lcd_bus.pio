@@ -1,0 +1,67 @@
+; The FM-1's LCD bus, from the RP2354's side (switching design, switch_plan.md). SPI mode 0, MSB first.
+;
+; lcd_rx    hears every byte the FM-1 sends while LCD_CS (GPIO19) is low, with its D/C (J12-2, GPIO22): one 9-bit
+;           word each (bits 8..2 = data bits 7..1, bit 1 = D/C, bit 0 = bit 0; lcdproto.h), and one marker
+;           (0xFFFFFFFF) each time CS goes high. in_base = MOSI (GPIO21), so in pin 1 is D/C. jmp_pin = LCD_CS.
+;           It only listens: in the default (m-card) mode it hears the stock firmware's panel traffic and ignores
+;           it, and at the stock 60 MHz it may garble it, which is harmless: only an exact knock wakes the addon.
+; lcd_tx    sends a reply in a read selection: it lets the selection's first byte go by undriven (the FM-1 drives
+;           D/C for it: fm1_sd_open's NOP), then drives J12-2 from the next byte's first rising edge on, until CS
+;           goes high; then floats it and raises IRQ 0. The reply's first bit is never driven (the pull-up gives the
+;           FM-1 a 1), so the first byte in the TX FIFO is FMX_SYNC (top bit 1) and its top bit is skipped.
+;           out_base = set_base = GPIO22. jmp_pin = LCD_CS. TX FIFO: bytes written 8-bit (replicated, so bits 31..24
+;           hold the byte), shift left, autopull at 8.
+;
+; Pins are numbers here (pins.h must agree): CS = GPIO19, SCK = GPIO20.
+
+.define PUBLIC CS_GPIO 19
+.define PUBLIC SCK_GPIO 20
+
+.program lcd_rx
+.wrap_target
+public start:
+    jmp pin, deselected     ; CS high: the card has the bus (or nobody)
+    set x, 6
+bit:
+    wait 1 gpio SCK_GPIO    ; mode 0: sample on the rising edge
+    in pins, 1
+    wait 0 gpio SCK_GPIO
+    jmp pin, abort          ; CS went high mid-byte
+    jmp x-- bit
+    wait 1 gpio SCK_GPIO
+    in pins, 2              ; the last bit and D/C (the ST7789 takes D/C with bit 0)
+    push block
+    wait 0 gpio SCK_GPIO
+.wrap
+abort:
+    mov isr, null           ; (and its shift count)
+deselected:
+    mov isr, ~null
+    push block              ; the marker
+    wait 0 gpio CS_GPIO
+    jmp start
+
+.program lcd_tx
+public start:
+    wait 0 gpio CS_GPIO
+    set x, 7
+first:                      ; the selection's first byte: not ours
+    wait 1 gpio SCK_GPIO
+    wait 0 gpio SCK_GPIO
+    jmp pin, start          ; a one-byte selection on its own: still waiting
+    jmp x-- first
+    wait 1 gpio SCK_GPIO    ; the reply's first bit: the pull-up's 1
+    out null, 1
+    wait 0 gpio SCK_GPIO
+    set pindirs, 1
+bit:
+    out pins, 1
+    wait 1 gpio SCK_GPIO
+    wait 0 gpio SCK_GPIO
+    jmp pin, done
+    jmp bit
+done:
+    set pindirs, 0
+    irq set 0
+hang:
+    jmp hang

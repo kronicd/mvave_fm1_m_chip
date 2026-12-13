@@ -1,32 +1,40 @@
 # firmware/common: the FM-1 side
 
-Code for FM-1 firmware that wants the addon's extras. It's plain C99, with no dependencies beyond the firmware's own
-SD driver, and it assumes a little-endian CPU (the FM-1's pi32v2 is).
+Code for FM-1 firmware that wants the addon's extras (switching design, [`../../switch_plan.md`](../../switch_plan.md)).
+Plain C99, no dependencies beyond the firmware's own LCD driver; assumes a little-endian CPU (the FM-1's pi32v2 is).
+
+The board is an m-card until the firmware knocks: the card is the FM-1's own at all times, through its normal SD
+driver and FatFs. These calls reach the RP2354 on the LCD's select instead, so mic reads and card writes take turns
+on SPI1 the same way the screen and the card already do.
 
 | File | What |
 |---|---|
-| `fmx_proto.h` | The protocol: how to recognise the addon (CID OID "FX", PNM "FMX01"), CMD56's argument, the pages (info, audio) and commands (mic start / stop, LED), their 512-byte layouts. Shared with the addon's firmware |
-| `fmx_client.h/.c` | `fmx_detect`, `fmx_get_info`, `fmx_command`, `fmx_read_audio`, on four hooks (`fmx_io_t`) into the firmware's SD driver: send a command, read a data block, write one, deselect |
-| `examples/mic_example.c` | Sample code: `fmx_mic_open` / `fmx_mic_close`, a live feed (`fmx_mic_pump` into an `fmx_ring_t`, `fmx_mic_sample` for the audio code), `fmx_mic_record` to a WAV file via FatFs, and the hooks for fm1-base's `device/sd.c` |
+| `fmx_proto.h` | The protocol: the knock, the ops (F0h..F7h: ID, mic start / stop / read, LED, display, fill, card), the read selection, the reply layouts. Shared with the addon's firmware |
+| `fmx_client.h/.c` | `fmx_open` (knock and ask), `fmx_id`, `fmx_mic_start` / `stop`, `fmx_read_audio`, `fmx_led`, `fmx_display`, `fmx_fill`, `fmx_card`, on five hooks (`fmx_io_t`) into the firmware's LCD driver: a command byte, data bytes, a read selection, a delay |
+| `examples/mic_example.c` | Sample code: `fmx_mic_open` / `fmx_mic_close`, a live feed (`fmx_mic_pump` into an `fmx_ring_t`, `fmx_mic_sample` for the audio code), `fmx_mic_record` to a WAV file on the card, the display calls, and the hooks for fm1-base (device/lcd.c plus felucca-bsp's SPI1 helpers) |
 
 ## Using it
 
-1. Write the four hooks for your SD driver (`mic_example.c` has fm1-base's; Optimist's equivalents are noted there).
-2. After the card mounts, call `fmx_mic_open(&io, gain)`. 0 means an ordinary SD card: carry on without a mic.
-3. Read the mic from the main loop: `fmx_mic_pump` about 3 times per 60 Hz pass (each read is up to 248 samples, about
-   5.6 ms). The addon buffers ~186 ms, so a slow pass loses nothing.
-4. Use the samples: `fmx_mic_sample` in the audio callback, or `fmx_mic_record` to put them in a WAV file.
+1. Write the five hooks for your LCD driver (`mic_example.c` has fm1-base's). The read hook is the only unusual one:
+   LCD_CS low, one byte with D/C driven (fm1_sd_open's NOP), then PC8 as SPI1's input and the bytes clocked in while
+   sending 0xFF, then CS high and PC8 back to D/C (fm1_sd_close).
+2. After `lcd_init`, call `fmx_mic_open(&io, gain)`. 0 means a plain m-card (or no addon): carry on without a mic.
+3. Read the mic from the main loop: `fmx_mic_pump` about 3 times per 60 Hz pass. The addon buffers ~186 ms.
+4. Use the samples: `fmx_mic_sample` in the audio callback, or `fmx_mic_record` to a WAV file.
+5. Optionally, `fmx_display(&io, true)`: the panel is the RP2354's, the firmware's LCD writes still work (passed on),
+   and `fmx_fill` draws on the RP2354's side. `fmx_display(&io, false)` gives it back.
 
 Rules:
-- Only call these from the main loop, never from an interrupt: the SD bus is shared with the LCD, and the driver's
-  sessions sit between LCD transfers.
-- The mic's rate is 44117.647 Hz (24 MHz / 544), the FM-1's own, so no resampling is needed. A WAV can only hold a
-  whole rate, so files say 44118 Hz.
-- `fmx_audio_t.seq` numbers every sample since the mic started. A gap means samples were lost (`fmx_mic_record`
-  fills gaps with silence; the ring counts them in `lost`).
+- Main loop only, never from an interrupt: these are LCD transfers.
+- Nothing else on the LCD between an op that answers (`fmx_id`, `fmx_read_audio`) and its read: `fmx_client.c` does
+  them back to back.
+- The card belongs to the FM-1 unless it calls `fmx_card(&io, true)`, which it may only do with the card unmounted.
+- The mic's rate is 44117.647 Hz (24 MHz / 544), the FM-1's own. A WAV holds a whole rate, so files say 44118 Hz.
+- `fmx_audio_t.h.seq` numbers every sample since the mic started; a gap means samples were lost.
 
 ## Tested
 
-`firmware/addon/tests/` runs `fmx_client.c` against the addon's emulator through a simulated driver, and through
-fm1-base's real `device/sd.c` (`tests/compat/test_fm1base.c`, which also runs `mic_example.c`). The mic itself is
-mocked there, so the tests check the data path, not real audio.
+`firmware/addon/tests/test_lcdproto.c` runs `fmx_client.c` and `mic_example.c` against the addon's protocol engine
+(`lcdproto.c`) through a model of the LCD bus: stock panel traffic changes nothing, the knock, the ID, mic reads with
+a gap, a WAV recording, display mode's pass-through and fills, the card and LED ops, an op cut short. The mic, the
+panel and FatFs are models, so the tests check the protocol, not real audio or real hardware.

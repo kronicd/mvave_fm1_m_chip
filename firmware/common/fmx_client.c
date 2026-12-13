@@ -2,41 +2,85 @@
 
 #include <string.h>
 
-bool fmx_detect(const fmx_io_t *io, uint8_t *fw_bcd)
+static void op(const fmx_io_t *io, uint8_t code, const uint8_t *args, unsigned n)
 {
-    uint8_t cid[16];
-    bool ok = io->cmd(io->ctx, 10, 0) == 0 && io->rx_block(io->ctx, cid, 16);
-    io->end(io->ctx);
-    if (!ok || memcmp(&cid[1], FMX_CID_OID, 2) || memcmp(&cid[3], FMX_CID_PNM, 5))
+    io->cmd(io->ctx, code);
+    if (n)
+        io->data(io->ctx, args, n);
+}
+
+/* the read after an op: the sync byte, then n bytes into p. false if the sync didn't come (no addon, or no reply) */
+static bool reply(const fmx_io_t *io, void *p, unsigned n)
+{
+    static uint8_t buf[1 + sizeof(fmx_audio_t)];
+    if (n + 1u > sizeof buf)
         return false;
-    if (fw_bcd)
-        *fw_bcd = cid[8];
+    io->delay_us(io->ctx, FMX_READ_DELAY_US);
+    io->read(io->ctx, buf, n + 1u);
+    if (buf[0] != FMX_SYNC)
+        return false;
+    memcpy(p, buf + 1, n);
     return true;
 }
 
-static bool read_page(const fmx_io_t *io, uint8_t page, void *buf)
+bool fmx_id(const fmx_io_t *io, fmx_id_t *id)
 {
-    bool ok = io->cmd(io->ctx, 56, FMX_ARG(page, FMX_DIR_READ)) == 0 && io->rx_block(io->ctx, (uint8_t *)buf, 512);
-    io->end(io->ctx);
-    return ok && ((const uint8_t *)buf)[4] == page && memcmp(buf, "FMX1", 4) == 0;
+    fmx_id_t t;
+    op(io, FMX_OP_ID, 0, 0);
+    if (!reply(io, &t, sizeof t) || t.magic != FMX_MAGIC || t.proto != FMX_PROTO_VERSION)
+        return false;
+    if (id)
+        *id = t;
+    return true;
 }
 
-bool fmx_get_info(const fmx_io_t *io, fmx_info_t *info) { return read_page(io, FMX_PAGE_INFO, info); }
-
-bool fmx_command(const fmx_io_t *io, uint8_t cmd, uint32_t arg0)
+bool fmx_open(const fmx_io_t *io, fmx_id_t *id)
 {
-    fmx_cmd_t c;
-    memset(&c, 0, sizeof c);
-    c.magic = FMX_MAGIC;
-    c.arg[0] = arg0;
-    bool ok = io->cmd(io->ctx, 56, FMX_ARG(cmd, FMX_DIR_WRITE)) == 0 && io->tx_block(io->ctx, (const uint8_t *)&c) == 0x05;
-    io->end(io->ctx);
-    return ok;
+    io->cmd(io->ctx, 0x00);                         /* the panel's NOP: what follows is data it ignores */
+    io->data(io->ctx, (const uint8_t *)FMX_KNOCK, 4);
+    return fmx_id(io, id);
 }
 
-int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a)
+void fmx_mic_start(const fmx_io_t *io, unsigned gain)
 {
-    if (!read_page(io, FMX_PAGE_AUDIO, a))
+    uint8_t g = (uint8_t)(gain > 8u ? 8u : gain);
+    op(io, FMX_OP_MIC_START, &g, 1);
+}
+
+void fmx_mic_stop(const fmx_io_t *io) { op(io, FMX_OP_MIC_STOP, 0, 0); }
+
+int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a, unsigned max)
+{
+    if (max < 1u || max > FMX_AUDIO_MAX)
         return -1;
-    return a->count <= FMX_AUDIO_MAX ? (int)a->count : -1;
+    uint8_t m[2] = {(uint8_t)max, (uint8_t)(max >> 8)};
+    op(io, FMX_OP_MIC_READ, m, 2);
+    if (!reply(io, a, sizeof a->h + 2u * max))
+        return -1;
+    return a->h.count <= max ? (int)a->h.count : -1;
+}
+
+void fmx_led(const fmx_io_t *io, unsigned mode)
+{
+    uint8_t m = (uint8_t)mode;
+    op(io, FMX_OP_LED, &m, 1);
+}
+
+void fmx_display(const fmx_io_t *io, bool on)
+{
+    uint8_t v = on;
+    op(io, FMX_OP_DISPLAY, &v, 1);
+}
+
+void fmx_fill(const fmx_io_t *io, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t c)
+{
+    uint8_t a[10] = {(uint8_t)x0, (uint8_t)(x0 >> 8), (uint8_t)y0, (uint8_t)(y0 >> 8), (uint8_t)x1, (uint8_t)(x1 >> 8),
+                     (uint8_t)y1, (uint8_t)(y1 >> 8), (uint8_t)c, (uint8_t)(c >> 8)};
+    op(io, FMX_OP_FILL, a, sizeof a);
+}
+
+void fmx_card(const fmx_io_t *io, bool on)
+{
+    uint8_t v = on;
+    op(io, FMX_OP_CARD, &v, 1);
 }

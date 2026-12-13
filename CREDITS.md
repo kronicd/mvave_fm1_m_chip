@@ -3,6 +3,21 @@
 Work by others that this repository uses or copies. The `refs/` README lists the community repositories that are
 only read for reference.
 
+## Datasheets and reference documents (PDFs in `docs/`)
+
+These are their publishers' documents, kept here for reference under their publishers' terms.
+
+- `docs/parts/`: part datasheets from Raspberry Pi Ltd, Texas Instruments, Sitronix (via Newhaven Display), TDK
+  InvenSense, Same Sky, Torex, Alpha and Omega Semiconductor and JSCJ. Each file's source is listed in
+  `docs/parts/README.md`.
+- `docs/soc-ac791n/`: JieLi (Zhuhai Jieli Technology) documents for the AC791N / AC7911B, the FM-1's SoC: its
+  datasheet, hardware design guide, IO function list, power-supply notes, SDK guide and reference schematics. Taken
+  from the AC79 SDK, as mirrored at https://github.com/amitv87/fw-AC79_AIoT_SDK (branch
+  `release/AC79NN_SDK_V1.2.0`; JieLi's own copy: https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK). The `_text/` files
+  are text extracted from them.
+- `docs/fm1-board/`: FM-1 board photos and measurements from ip2k/lunar-modulator, aroum/fm1-custom-fw and
+  w0ts/optimist (see the README's layout table and `refs/README.md`).
+
 ## Raspberry Pi: RP2350A minimal design (RPI-RP2350A-MINIMAL_R4-S1)
 
 The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4-S1** KiCad design
@@ -26,6 +41,8 @@ vias (their board does that with copper running to their own decoupling caps, wh
 `hardware/sd-mic-board/lib/fmx.3dshapes/` and `lib/sdboard.3dshapes/`: the XUNPU FPC-05F-10PH15 (C2856816) and
 FPC-0.5AS-10PWBH20 (C3446068) sockets, the ICS-43432 mic (C574021), the TF-01A card socket (C91145) and the
 TMUX1574RSVR's UQFN-16 (C2673120), from LCSC's part library via easyeda2kicad (2026-12-13), stored gzip-compressed.
+The two FPC sockets and the card socket are easyeda2kicad's VRML (`.wrz`), which it builds already placed on the
+footprint; their STEP files carry extra geometry (an open latch, a card) and no placement, so they sat 1-3 mm off.
 The UQFN-16 footprint itself (`lib/fmx.pretty/UQFN-16_1.8x2.6mm_P0.4mm`) is KiCad's, copied to carry that model.
 
 ## Optimist (w0ts)

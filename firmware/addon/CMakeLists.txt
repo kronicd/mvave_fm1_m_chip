@@ -1,4 +1,4 @@
-# The SD + mic addon's RP2354 firmware.
+# The SD + mic addon's RP2354 firmware (switching design).
 #
 #   cmake -S firmware/addon -B firmware/addon/build -DPICO_SDK_PATH=... -DFATFS_SD_PATH=...
 #   cmake --build firmware/addon/build
@@ -18,46 +18,29 @@ project(fmx_addon C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-# carlk3's no-OS-FatFS-SD-SDIO-SPI-RPi-Pico (Apache-2.0): only its SD driver is used, not its FatFs
-set(FATFS_SD_PATH ${CMAKE_CURRENT_LIST_DIR}/../../.toolchain/no-OS-FatFS CACHE PATH "carlk3's library")
-add_subdirectory(${FATFS_SD_PATH}/src no-OS-FatFS)
-
-# The bus: bus_dma.c (the default: DMA moves the bytes, core 1 works per command and per block: dmabus.c), or, with
-# -DFMX_BUS_DMA=OFF, bus.c (core 1 steps every byte). The DMA path is the one that fits core 1's budget at 20 MHz
-# (todo.md, section 1); bus.c is kept to compare against during bring-up.
-option(FMX_BUS_DMA "SPI bus by DMA (bus_dma.c) instead of per byte (bus.c)" ON)
-if(FMX_BUS_DMA)
-    set(BUS_SRC src/bus_dma.c src/dmabus.c)
-else()
-    set(BUS_SRC src/bus.c)
-endif()
-
+# The switching design (switch_plan.md): the RP2354 only listens on the FM-1's LCD bus until FM-1 firmware knocks.
+# (The SD card emulator, the 4-bit card driver and carlk3's library are the pre-switching design's: that branch.)
 add_executable(fmx_addon
     src/main.c
-    ${BUS_SRC}
-    src/card.c
+    src/lcd_bus.c
+    src/lcdproto.c
+    src/panel.c
     src/mic.c
-    src/sdemu.c
-    src/sd_crc.c
-    src/cardinfo.c
-    src/backend.c
-    src/vendor.c
 )
-pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/spi_target.pio)
+pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/lcd_bus.pio)
 pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/i2s_rx.pio)
 
 target_compile_options(fmx_addon PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(fmx_addon
     pico_stdlib
-    pico_multicore
     hardware_pio
     hardware_dma
+    hardware_spi
     hardware_clocks
-    no-OS-FatFS-SD-SDIO-SPI-RPi-Pico
 )
 
 pico_set_program_name(fmx_addon "fmx_addon")
-pico_set_program_version(fmx_addon "0.1")
+pico_set_program_version(fmx_addon "2.0")
 pico_enable_stdio_uart(fmx_addon 1)
-pico_enable_stdio_usb(fmx_addon 0)
+pico_enable_stdio_usb(fmx_addon 1)   # the debug console on USB too (through the tab's cable)
 pico_add_extra_outputs(fmx_addon)

@@ -1,37 +1,44 @@
-/* The RP2354's pins: hardware/sd-mic-board/netlist.py (U3). A Pico 2 wired the same way runs this firmware too. */
+/* The RP2354's pins: hardware/sd-mic-board/netlist.py (U3), the switching design (switch_plan.md). */
 #pragma once
 
-#define PIN_UART_TX 0      /* debug console, 115200 */
+#define PIN_UART_TX 0      /* debug console (also on USB, through the tab's cable), 115200 */
 #define PIN_UART_RX 1
 
-/* The FM-1's J12 (SPI mode 0). GPIO19..22 are consecutive for the PIO programs (spi_target.pio has CS and SCK as
- * numbers). On the RP2354's right side, the side facing J2 / J3 on the board; all four on a Pico 2's header too
- * (GPIO23..25 aren't: the Pico 2 uses them). Were GPIO2..5 until 2026-12-12. */
-#define PIN_LCD_CS 19      /* LCD's chip select: HIGH = the FM-1 is talking to "the card" */
-#define PIN_SCK 20
-#define PIN_MOSI 21
-#define PIN_MISO 22        /* driven only while PIN_LCD_CS is high (spi_target.pio's guard) */
+/* The LCD on SPI0, through U8's B side (in display mode) */
+#define PIN_LCD_SCK 2      /* SPI0 SCK */
+#define PIN_LCD_MOSI 3     /* SPI0 TX */
+#define PIN_LCD_DC 4       /* a plain output (SPI0's RX pin, not used as one) */
+#define PIN_LCD_CS 5       /* the panel's CS, a plain output (R34 holds it high while U8 switches) */
 
-#define PIN_EXT_SEL 6      /* pad: a spare 74HC595 output, if ever wired. Unused */
+/* The switches' selects. 4.7k pull-downs: the FM-1's side (m-card mode) whenever the RP2354 isn't driving them */
+#define PIN_SEL_SD 6       /* U9: the card. High = the RP2354's */
+#define PIN_SEL_LCD 7      /* U8: the panel. High = the RP2354's */
 
 /* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both */
 #define PIN_MIC_SD 8
 #define PIN_MIC_BCLK 9
 #define PIN_MIC_WS 10
 
-/* The microSD socket (4-bit SD, carlk3's layout: CLK = D0 - 2, D0..D3 consecutive) */
 #define PIN_CARD_DET 11
-#define PIN_SDIO_CLK 12
-#define PIN_SDIO_CMD 13
-#define PIN_SDIO_D0 14     /* D1..D3: 15..17 */
+
+/* The card on SPI1, through U9's B side (when the FM-1 hands it over) */
+#define PIN_SD_MISO 12     /* SPI1 RX */
+#define PIN_SD_CS 13       /* SPI1 CSn, driven as a plain output */
+#define PIN_SD_SCK 14      /* SPI1 SCK */
+#define PIN_SD_MOSI 15     /* SPI1 TX */
 
 #define PIN_LED 18
+
+/* The FM-1's bus (J12), watched always, answered after a knock. Consecutive for lcd_bus.pio (CS and SCK are numbers
+ * there). */
+#define PIN_FM_CS 19       /* the LCD's chip select: LOW = the LCD's select, where the FM-1 reaches the RP2354 */
+#define PIN_FM_SCK 20
+#define PIN_FM_MOSI 21
+#define PIN_FM_DC 22       /* J12-2 through R3: the FM-1's D/C (heard); a reply's data (driven only in a read) */
+
+/* The expansion socket J7: GPIO16, 17, 24, 25, 26..28 */
 
 /* The card-detect switch's sense: 0 = the pin reads low with a card in. CHECK on the TF-01A (DESIGN.md). */
 #ifndef CARD_DET_PRESENT_LEVEL
 #define CARD_DET_PRESENT_LEVEL 0
-#endif
-/* 1: ignore the switch and treat a card as always in (a socket without one, or while bringing up) */
-#ifndef CARD_DET_IGNORE
-#define CARD_DET_IGNORE 0
 #endif

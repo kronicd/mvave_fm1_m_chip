@@ -56,13 +56,12 @@ COLLAR_R = (6.9 + 0.4) / 2 + 1.0
 POLE_R = COLLAR_R + 0.3
 TRAY_RAIL = 1.2
 U0 = BATTERY_R + 0.6 + TRAY_RAIL                 # 71.4: the left edge
-# The switching design (switch_plan.md, 2026-12-13): a plain 60 x 40 mm rectangle for a first, rough layout, not
-# Optimist's outline (the pre-switching branch has that). The tray's lips don't apply: KEEP_OUT 0.
-U1_ = U0 + 60.0                                  # the right edge
-V0 = -1.5                                        # the bottom edge (the card's opening on it, as before)
-HEAD_TOP = V0 + 40.0                             # the top edge
-V1 = HEAD_TOP
-KEEP_OUT, RIGHT_END = 0.0, 0.0
+# TRIAL (uncommitted, 2026-12-13): Optimist's outline again, the snap-off tab where the USB tongue was
+U1_ = 96.76                                      # the right edge
+V0, V1 = -1.5, POLE[1]                           # the bottom edge, the body's top (the pole's centre)
+COL_L, HEAD_BOT, HEAD_L, HEAD_TOP = 91.5, 51.5, 82.4, 76.7
+KEEP_OUT, RIGHT_END = 2.0, 24.0                  # the tray's lips: parts 2 mm inside the left edge below V1, and the
+                                                 # right edge below RIGHT_END (make_board.py's check)
 # The USB-A tongue (DESIGN.md, "USB for programming"): 12.0 mm wide, 12 mm long, out of the right edge above the tray's
 # right lip, 0.5 mm chamfers at the tip. UNCHECKED against the case: it must fit there, or the tray needs a cut.
 # The snap-off USB tab (2026-12-13): right of the board across a 2 mm slot, joined by two 3 mm bridges with mouse
@@ -70,9 +69,10 @@ KEEP_OUT, RIGHT_END = 0.0, 0.0
 SLOT_W, BRIDGE_W, MB_D, MB_PITCH = 2.0, 3.0, 0.5, 0.8
 UT0 = U1_ + SLOT_W                               # the tab's left edge
 UT1 = UT0 + 22.0                                 # its right edge
-B1A, B2B = 6.0, 30.0                             # the tab's bottom and top (= the bridges' outer edges)
+B1A, B2B = 22.0, 42.0                            # the tab's bottom and top (= the bridges' outer edges)
 B1B, B2A = B1A + BRIDGE_W, B2B - BRIDGE_W        # the slot between the bridges
-TAB_REFS = {"J4", "U6", "SW1", "SW2", "J5", "TP20", "TP21"}
+TAB_REFS = {"J4", "U6", "SW1", "SW2", "J5", "TP20", "TP21",
+            "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"}   # (the USB power path too, since 2026-12-13)
 TONGUE_V, TONGUE_W, TONGUE_L, CHAMFER = (B1A + B2B) / 2, 12.0, 12.0, 0.5
 TIP = UT1 + TONGUE_L
 
@@ -86,33 +86,32 @@ def notch(a0, a1, n=24):
 
 
 TV0, TV1 = TONGUE_V - TONGUE_W / 2, TONGUE_V + TONGUE_W / 2
+_HEAD = [(U1_, HEAD_TOP), (HEAD_L, HEAD_TOP), (HEAD_L, HEAD_BOT), (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
 OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, B1A), (UT1, B1A), (UT1, TV0), (TIP - CHAMFER, TV0), (TIP, TV0 + CHAMFER),
-              (TIP, TV1 - CHAMFER), (TIP - CHAMFER, TV1), (UT1, TV1), (UT1, B2B), (U1_, B2B), (U1_, HEAD_TOP),
-              (U0, HEAD_TOP)]
+              (TIP, TV1 - CHAMFER), (TIP - CHAMFER, TV1), (UT1, TV1), (UT1, B2B), (U1_, B2B), *_HEAD]
 SLOT_UV = [(U1_, B1B), (UT0, B1B), (UT0, B2A), (U1_, B2A)]   # (a cut-out: the gap between the bridges)
-MAIN_UV = [(U0, V0), (U1_, V0), (U1_, HEAD_TOP), (U0, HEAD_TOP)]
+MAIN_UV = [(U0, V0), (U1_, V0), *_HEAD]
 
 # ---- fixed parts: (u, v, rotation in KiCad degrees) ----------------------------------------------------------------
-CARD_C = (74.4 + 96.76) / 2                     # Optimist v7's card position (CARD_L + 5.5), its opening on the wall
-                                                 # (96.76: v7's right edge, from before the rectangle)
+CARD_C = (74.4 + U1_) / 2                       # Optimist v7's card position (CARD_L + 5.5), its opening on the wall
 FIXED = {
     "J1": (CARD_C, -3.0 - 0.5 + 9.62 + 1.0, 0),  # (WALL_OUT - CARD_PROUD + 9.62 + DY, v7)
     # J2 and J3 on one line across, 13.2 mm apart as on Optimist v7: a flat cable can't bend sideways, so the cable
     # into J2 runs straight over J3, and J2's contact n sits under J3's contact n
-    "J2": (85.0, 20.3, 180),                     # (bottom contact, turned, its opening to the top edge)
-    "J3": (85.0, 33.5, 180),                     # (top contact, turned, 5 mm below the top edge as v7)
-    "U3": (108.0, 20.0, 0),
+    "J2": (88.0, 58.5, 180),                     # (bottom contact, turned, its opening to the top edge)
+    "J3": (88.0, 71.7, 180),                     # (top contact, turned, v7's height)
+    "U3": (85.0, 24.0, 0),
     "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
     # the cable across the slot after the tab is snapped off: J6 on the board's right edge, J5 on the tab's left,
     # their openings facing (a short 10-way FFC, contact n to contact n)
-    "J6": (U1_ - 5.5, TONGUE_V, 90),             # (5.5 mm in: at 3 mm the two sockets' bodies met over the slot)
+    "J6": (U1_ - 3.6, TONGUE_V, 90),             # (TRIAL: as close to the edge as its body allows)
     "J5": (UT0 + 5.5, TONGUE_V, 270),
-    # the expansion socket at the top edge, its opening to it
-    "J7": (122.0, HEAD_TOP - 5.0, 180),
+    # TRIAL: the expansion socket in the lower left, where the buttons were, its opening to the left edge
+    "J7": (U0 + 5.6, 26.0, 270),
     "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
                                                  # The ICS-43432 is 4 x 3 mm: turned, so its 3 mm side faces J1)
     # the crystal straight below XIN / XOUT (U3 pins 21, 22, 0.8 mm left of the chip's centre), so XIN is short
-    "Y1": (107.4, 11.0, 0),
+    "Y1": (84.4, 15.0, 0),
     # the buttons (TS-1088) on the tab
     "SW2": (UT1 - 6.0, B1A + 4.5, 0),
     "SW1": (UT1 - 6.0, B2B - 4.5, 0),
@@ -122,8 +121,8 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
           "C19": "U3.45", "C20": "U3.53", "C21": "U3.6", "C22": "U3.23", "C23": "U3.39", "C3": "J1.4",
           "C30": "FB1.2", "C31": "FB1.2", "TP5": "J2.1",
           # the USB power path by the tongue (VBUS would otherwise pull it towards the middle of its pads)
-          "U7": "J6.2", "C50": "J6.2", "C51": "J6.2", "Q1": "J6.2", "Q2": "J6.2", "R17": "J6.2", "R18": "J6.2",
-          "R19": "J6.2", "U6": "J4.2"}
+          "U7": "J4.1", "C50": "J4.1", "C51": "J4.1", "Q1": "J5.2", "Q2": "J5.2", "R17": "J5.2", "R18": "J4.1",
+          "R19": "J4.1", "U6": "J4.2"}
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
@@ -153,7 +152,8 @@ TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside
 RULES = {"min_clearance": 0.127, "min_track_width": 0.1, "min_copper_edge_clearance": 0.3,
          "min_through_hole_diameter": 0.25, "min_hole_clearance": 0.2, "min_via_diameter": 0.5,
          "min_via_annular_width": 0.1, "min_text_height": 0.6, "min_connection": 0.1, "min_resolved_spokes": 1}
-POWER_NETS = ["GND", "3V3", "1V1", "VBUS", "3V3_USB", "3V3_FM1", "3V3_IN", "3V3_MIC", "VREG_AVDD", "VREG_LX"]
+POWER_NETS = ["GND", "3V3", "1V1", "3V3_FM1", "3V3_IN", "3V3_MIC", "VREG_AVDD", "VREG_LX",
+              "TAB_VBUS", "TAB_3V3", "TAB_3V3_USB", "TAB_GND"]
 
 
 # ---- the schematic's parts and nets --------------------------------------------------------------------------------
@@ -202,8 +202,8 @@ def seg_dist(p, a, b):
 def in_board(box, margin=0.35, ref=None):
     """box = (u0, v0, u1, v1) inside the main board, or inside the USB tab for the tab's parts, margin from the edges"""
     u0, v0, u1, v1 = box
-    if ref is not None:
-        r = (UT0, B1A, UT1, B2B) if ref in TAB_REFS else (U0, V0, U1_, HEAD_TOP)
+    if ref in TAB_REFS:
+        r = (UT0, B1A, UT1, B2B)
         return r[0] + margin <= u0 and u1 <= r[2] - margin and r[1] + margin <= v0 and v1 <= r[3] - margin
     if u1 > U1_ - margin:
         return False
@@ -219,7 +219,7 @@ def in_board(box, margin=0.35, ref=None):
     for j in range(n[1]):
         v = v0 + (v1 - v0) * j / (n[1] - 1)
         pts += [(u0, v), (u1, v)]
-    poly = OUTLINE_UV
+    poly = MAIN_UV
     for p in pts:
         if not inside(p, poly) or min(seg_dist(p, a, b) for a, b in zip(poly, poly[1:] + poly[:1])) < margin:
             return False

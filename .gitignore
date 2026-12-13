@@ -25,3 +25,5 @@ __pycache__/
 /firmware/addon/tests/pio/pio_dma
 /firmware/addon/tests/test_dmabus_stats
 /firmware/addon/tests/*/*.dSYM/
+/firmware/addon/tests/test_lcdproto
+/firmware/addon/tests/test_lcdproto.dSYM/

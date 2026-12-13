@@ -1,8 +1,11 @@
-/* FMX client: the FM-1 side of the addon's protocol (fmx_proto.h), on top of whatever SD driver the firmware has.
+/* FMX client: the FM-1 side of the addon's protocol (fmx_proto.h), on top of the firmware's own LCD driver.
  *
- * The firmware supplies four small hooks around its own SPI SD driver (Optimist's sd_mmc.c and fm1-base's
- * device/sd.c have each of them already, under other names). Plain C99; assumes a little-endian CPU (the FM-1's
- * pi32v2 is).
+ * The board is an m-card until this code knocks: the card stays the FM-1's own, through the firmware's normal SD
+ * driver. These calls reach the RP2354 on the LCD's select, so they are LCD transfers: call them from wherever the
+ * firmware talks to its panel (the main loop), never from an interrupt.
+ *
+ * The firmware supplies five hooks (mic_example.c has fm1-base's, on felucca-bsp's SPI1 helpers). Plain C99; assumes
+ * a little-endian CPU (the FM-1's pi32v2 is).
  */
 #pragma once
 #include <stdbool.h>
@@ -11,21 +14,30 @@
 #include "fmx_proto.h"
 
 typedef struct {
-    /* select the card, send the command (with CRC7), return R1 (0xFF: no answer). The card stays selected. */
-    uint8_t (*cmd)(void *ctx, uint8_t idx, uint32_t arg);
-    /* wait for the data token, read n bytes and the CRC16; true if the token was 0xFE and the CRC matched */
-    bool (*rx_block)(void *ctx, uint8_t *buf, unsigned n);
-    /* token 0xFE, 512 bytes, their CRC16; return the data response (& 0x1F: 0x05 accepted) after the busy time */
-    uint8_t (*tx_block)(void *ctx, const uint8_t *buf);
-    /* deselect */
-    void (*end)(void *ctx);
+    /* one LCD command byte (D/C low), LCD_CS low for it; may leave CS low or raise it */
+    void (*cmd)(void *ctx, uint8_t c);
+    /* n LCD data bytes (D/C high), LCD_CS low for them; may leave CS low or raise it */
+    void (*data)(void *ctx, const uint8_t *p, unsigned n);
+    /* a read selection: LCD_CS low, one byte the FM-1 drives D/C for (fm1_sd_open's NOP), then PC8 as SPI1's input and
+     * n bytes clocked in while sending 0xFF, then LCD_CS high and PC8 the panel's D/C again (fm1_sd_close) */
+    void (*read)(void *ctx, uint8_t *p, unsigned n);
+    void (*delay_us)(void *ctx, unsigned us);
     void *ctx;
 } fmx_io_t;
 
-/* Is the card the addon? Reads the CID (CMD10). fw_bcd, if not 0, gets its firmware version (major << 4 | minor). */
-bool fmx_detect(const fmx_io_t *io, uint8_t *fw_bcd);
+/* Knock and ask: true if the addon answered (id gets its fmx_id_t, if not 0). On an m-card, a plain LCD or an absent
+ * addon this reads the line's pull-up (0xFF) and returns false, having sent only bytes an ST7789 ignores. */
+bool fmx_open(const fmx_io_t *io, fmx_id_t *id);
+bool fmx_id(const fmx_io_t *io, fmx_id_t *id);        /* fmx_open's question again (no knock) */
 
-bool fmx_get_info(const fmx_io_t *io, fmx_info_t *info);
-bool fmx_command(const fmx_io_t *io, uint8_t cmd, uint32_t arg0);       /* FMX_CMD_*: MIC_START (gain), MIC_STOP, LED */
-/* The next mic samples: returns the count (0..FMX_AUDIO_MAX), or -1 on a bus error. a gets the whole block. */
-int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a);
+void fmx_mic_start(const fmx_io_t *io, unsigned gain);
+void fmx_mic_stop(const fmx_io_t *io);
+/* Up to max (1..FMX_AUDIO_MAX) mic samples into a: returns the count, or -1 if the addon didn't answer */
+int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a, unsigned max);
+void fmx_led(const fmx_io_t *io, unsigned mode);
+
+/* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back. */
+void fmx_display(const fmx_io_t *io, bool on);
+void fmx_fill(const fmx_io_t *io, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t rgb565);
+/* The card: on = to the RP2354 (unmount it first), off = back to the FM-1 (then remount). */
+void fmx_card(const fmx_io_t *io, bool on);

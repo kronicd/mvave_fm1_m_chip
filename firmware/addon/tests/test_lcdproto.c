@@ -1,0 +1,342 @@
+/* Host test: the FM-1's side (fmx_client.c, and mic_example.c on top) against the RP2354's protocol engine
+ * (lcdproto.c), through a model of the LCD bus between them: what the FM-1 sends while LCD_CS is low goes to
+ * lp_byte, each CS rise to lp_deselect, and a read selection gets lp_reply's bytes the way lcd_tx sends them (its
+ * first byte not ours, then the reply, the FM-1 sending 0xFF meanwhile). The mic, the panel and FatFs are models.
+ *
+ *   make -C firmware/addon/tests
+ */
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "../../common/fmx_client.h"
+#include "../src/lcdproto.h"
+#include "ff.h"
+
+static int fails;
+#define CHECK(c, ...)                                                                                                 \
+    do {                                                                                                              \
+        if (!(c)) {                                                                                                   \
+            printf("FAIL %s:%d: ", __FILE__, __LINE__);                                                               \
+            printf(__VA_ARGS__);                                                                                      \
+            printf("\n");                                                                                             \
+            fails++;                                                                                                  \
+        }                                                                                                             \
+    } while (0)
+
+/* ---- the RP2354's hardware, modelled ------------------------------------------------------------------------- */
+static struct {
+    bool display, card, mic_on, card_in;
+    unsigned gain, led;
+    uint32_t mic_seq;            /* the next sample's index */
+    uint32_t mic_avail;          /* samples waiting */
+    uint32_t mic_lost;           /* to report as an overrun once */
+    uint8_t panel[4096];         /* bytes passed to the panel, D/C in bit 8 of panel_dc */
+    uint16_t panel_dc[4096];
+    unsigned npanel, panel_ends;
+    unsigned fills;
+    uint16_t fill[5];
+} hwm;
+
+static void m_panel_byte(void *c, bool dc, uint8_t b)
+{
+    (void)c;
+    if (hwm.npanel < sizeof hwm.panel)
+        hwm.panel_dc[hwm.npanel++] = (uint16_t)(b | (dc ? 0x100 : 0));
+}
+static void m_panel_end(void *c) { (void)c; hwm.panel_ends++; }
+static void m_panel_fill(void *c, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t col)
+{
+    (void)c;
+    hwm.fills++;
+    uint16_t f[5] = {x0, y0, x1, y1, col};
+    memcpy(hwm.fill, f, sizeof f);
+}
+static void m_set_display(void *c, bool rp) { (void)c; hwm.display = rp; }
+static void m_set_card(void *c, bool rp) { (void)c; hwm.card = rp; }
+static void m_mic_start(void *c, unsigned g)
+{
+    (void)c;
+    hwm.mic_on = true;
+    hwm.gain = g;
+    hwm.mic_seq = 0;
+    hwm.mic_avail = 0;
+}
+static void m_mic_stop(void *c) { (void)c; hwm.mic_on = false; }
+static bool m_mic_running(void *c) { (void)c; return hwm.mic_on; }
+static int16_t mic_value(uint32_t i) { return (int16_t)(i * 7u - 1000u); }   /* a known ramp */
+static unsigned m_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, bool *over)
+{
+    (void)c;
+    if (hwm.mic_lost) {                     /* a gap, as a ring that ran over */
+        hwm.mic_seq += hwm.mic_lost;
+        hwm.mic_lost = 0;
+        *over = true;
+    }
+    unsigned n = hwm.mic_avail < max ? hwm.mic_avail : max;
+    *seq = hwm.mic_seq;
+    for (unsigned i = 0; i < n; i++)
+        d[i] = mic_value(hwm.mic_seq + i);
+    hwm.mic_seq += n;
+    hwm.mic_avail -= n;
+    return n;
+}
+static void m_led(void *c, unsigned m) { (void)c; hwm.led = m; }
+static bool m_card_in(void *c) { (void)c; return hwm.card_in; }
+
+static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_display, m_set_card, m_mic_start,
+                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, 0};
+static lp_t eng;
+
+/* ---- the bus between them ------------------------------------------------------------------------------------ */
+static bool cs_low;
+static unsigned stray_reads;   /* read selections with no reply waiting (the FM-1 then sees the pull-up) */
+
+static void bus_select(void) { cs_low = true; }
+static void bus_deselect(void)
+{
+    if (cs_low)
+        lp_deselect(&eng);
+    cs_low = false;
+}
+static void bus_byte(bool dc, uint8_t b)
+{
+    assert(cs_low);
+    lp_byte(&eng, dc, b);
+}
+
+/* fm1-base's lcd_cmd / lcd_data each raise CS when done: model that (the protocol must allow it) */
+static void io_cmd(void *c, uint8_t b)
+{
+    (void)c;
+    bus_select();
+    bus_byte(false, b);
+    bus_deselect();
+}
+static void io_data(void *c, const uint8_t *p, unsigned n)
+{
+    (void)c;
+    bus_select();
+    for (unsigned i = 0; i < n; i++)
+        bus_byte(true, p[i]);
+    bus_deselect();
+}
+/* the read selection, as fm1_sd_open / fm1_sd_xfer / fm1_sd_close do it, against lcd_tx (lcd_bus.pio) */
+static void io_read(void *c, uint8_t *p, unsigned n)
+{
+    (void)c;
+    unsigned len = 0;
+    const uint8_t *r = lp_reply(&eng, &len);   /* what lcd_bus.c armed lcd_tx with */
+    bus_select();
+    bus_byte(false, 0x00);                     /* fm1_sd_open's NOP: lcd_tx lets it go by */
+    for (unsigned i = 0; i < n; i++) {
+        uint8_t v = 0xFF;                      /* the pull-up, with nothing driving */
+        if (r && i < len)
+            v = r[i];
+        if (i == 0)
+            v |= 0x80;                         /* the reply's first bit is always the pull-up's */
+        p[i] = v;
+        bus_byte(v & 1, 0xFF);                 /* the RP2354 hears the FM-1's 0xFF, D/C = its own bits */
+    }
+    bus_byte(true, 0xFF);                      /* fm1_sd_close's byte */
+    bus_deselect();
+    if (r)
+        lp_reply_sent(&eng);                   /* lcd_bus.c: the read selection is over */
+    else
+        stray_reads++;
+}
+static void io_delay(void *c, unsigned us) { (void)c; (void)us; }
+static const fmx_io_t io = {io_cmd, io_data, io_read, io_delay, 0};
+
+/* ---- FatFs, one file in memory ------------------------------------------------------------------------------- */
+static uint8_t file[1 << 20];
+static uint32_t file_len;
+FRESULT f_open(FIL *f, const char *path, BYTE mode)
+{
+    (void)path;
+    (void)mode;
+    f->pos = 0;
+    file_len = 0;
+    return FR_OK;
+}
+FRESULT f_write(FIL *f, const void *buf, UINT n, UINT *bw)
+{
+    if (f->pos + n > sizeof file)
+        return FR_DISK_ERR;
+    memcpy(file + f->pos, buf, n);
+    f->pos += n;
+    if (f->pos > file_len)
+        file_len = f->pos;
+    *bw = n;
+    return FR_OK;
+}
+FRESULT f_lseek(FIL *f, uint32_t ofs)
+{
+    f->pos = ofs;
+    return FR_OK;
+}
+FRESULT f_close(FIL *f)
+{
+    (void)f;
+    return FR_OK;
+}
+
+#include "../../common/examples/mic_example.c"
+
+static void reset(void)
+{
+    memset(&hwm, 0, sizeof hwm);
+    hwm.card_in = true;
+    lp_init(&eng, &mhw);
+    stray_reads = 0;
+}
+
+static int keep_going_feed(void)
+{
+    hwm.mic_avail += 300;                      /* the mic keeps producing while we record */
+    return 1;
+}
+
+int main(void)
+{
+    /* the receiver's word layout (lcd_bus.pio): bits 8..2 = data 7..1, bit 1 = D/C, bit 0 = data 0 */
+    for (unsigned b = 0; b < 256; b++)
+        for (unsigned dc = 0; dc < 2; dc++) {
+            uint32_t w = ((b >> 1) << 2) | (dc << 1) | (b & 1u);
+            CHECK(lp_word_byte(w) == b && lp_word_dc(w) == (bool)dc, "word %03x", (unsigned)w);
+        }
+
+    /* 1. m-card mode: stock firmware's panel traffic, ops among it included, changes nothing */
+    reset();
+    {
+        static const uint8_t init[] = {0x01, 0x11, 0x3A, 0x36, 0x21, 0x29, 0x2A, 0x2B, 0x2C, 0xF0, 0xF5, 0xF7};
+        for (unsigned i = 0; i < sizeof init; i++) {
+            io_cmd(0, init[i]);
+            uint8_t d[4] = {1, 0xF5, 0xF7, 0};
+            io_data(0, d, sizeof d);
+        }
+        uint8_t px[64];
+        memset(px, 0xF5, sizeof px);
+        io_data(0, px, sizeof px);
+        CHECK(!eng.knocked && !hwm.display && !hwm.card, "stock traffic woke the addon");
+        CHECK(eng.st.ops == 0 && lp_reply(&eng, &(unsigned){0}) == 0, "an op ran without a knock");
+        fmx_id_t id;
+        CHECK(!fmx_id(&io, &id), "fmx_id answered without a knock");
+        CHECK(stray_reads == 1, "the unanswered read: %u", stray_reads);
+        /* a near-knock: NOP, then "FMX1" */
+        io_cmd(0, 0x00);
+        io_data(0, (const uint8_t *)"FMX1", 4);
+        CHECK(!eng.knocked, "a wrong knock woke it");
+    }
+
+    /* 2. the knock and the ID */
+    reset();
+    {
+        fmx_id_t id;
+        CHECK(fmx_open(&io, &id), "fmx_open");
+        CHECK(id.magic == FMX_MAGIC && id.proto == FMX_PROTO_VERSION && id.fw_major == 2, "id");
+        CHECK(id.caps == (FMX_CAP_MIC | FMX_CAP_DISPLAY | FMX_CAP_CARD), "caps %x", id.caps);
+        CHECK(id.mic_rate_mhz == 44117647u && id.state == FMX_ST_CARD_IN, "rate %u state %x", (unsigned)id.mic_rate_mhz,
+              id.state);
+        CHECK(!hwm.display && !hwm.card, "the knock alone changed the switches");
+        CHECK(fmx_id(&io, &id), "fmx_id again");
+    }
+
+    /* 3. the mic: start, reads, a gap, the ring and a WAV */
+    reset();
+    {
+        CHECK(fmx_mic_open(&io, 3) == 1 && hwm.mic_on && hwm.gain == 3, "fmx_mic_open");
+        fmx_audio_t a;
+        CHECK(fmx_read_audio(&io, &a, FMX_AUDIO_MAX) == 0 && (a.h.flags & FMX_AUDIO_RUNNING), "an empty read");
+        hwm.mic_avail = 600;
+        int n = fmx_read_audio(&io, &a, FMX_AUDIO_MAX);
+        CHECK(n == (int)FMX_AUDIO_MAX && a.h.seq == 0, "read 1: %d seq %u", n, (unsigned)a.h.seq);
+        int ok = 1;
+        for (int i = 0; i < n; i++)
+            ok &= a.samples[i] == mic_value((uint32_t)i);
+        CHECK(ok, "read 1's samples");
+        n = fmx_read_audio(&io, &a, 100);
+        CHECK(n == 100 && a.h.seq == FMX_AUDIO_MAX, "a short read: %d seq %u", n, (unsigned)a.h.seq);
+
+        static fmx_ring_t ring;
+        memset(&ring, 0, sizeof ring);
+        ring.next_seq = FMX_AUDIO_MAX + 100;
+        hwm.mic_lost = 50;                     /* the RP2354's ring ran over */
+        hwm.mic_avail = 1000;
+        int added = fmx_mic_pump(&io, &ring, 8);
+        CHECK(added == 1000, "pump: %d", added);
+        CHECK(ring.lost == 50, "the gap: %u", (unsigned)ring.lost);
+        CHECK(ring.s[0] == mic_value(FMX_AUDIO_MAX + 100 + 50), "after the gap: %d", ring.s[0]);
+
+        hwm.mic_avail = 0;
+        long rec = fmx_mic_record(&io, "REC/T.WAV", 2000, keep_going_feed);
+        CHECK(rec == 2000, "recorded %ld", rec);
+        CHECK(file_len == 44 + 4000 && !memcmp(file, "RIFF", 4) && !memcmp(file + 36, "data", 4), "the WAV: %u",
+              (unsigned)file_len);
+        uint32_t data_len = (uint32_t)(file[40] | file[41] << 8 | file[42] << 16 | (uint32_t)file[43] << 24);
+        CHECK(data_len == 4000, "WAV data size %u", (unsigned)data_len);
+        fmx_mic_close(&io);
+        CHECK(!hwm.mic_on, "fmx_mic_close");
+    }
+
+    /* 4. the display: the FM-1's own LCD traffic passed on, a fill, and back */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_display(&io, true);
+        CHECK(hwm.display && eng.display, "fmx_display(on)");
+        hwm.npanel = 0;
+        io_cmd(0, 0x2A);                       /* CASET 0..239, as fm1-base's lcd_window */
+        uint8_t ca[4] = {0, 0, 0, 239};
+        io_data(0, ca, 4);
+        io_cmd(0, 0x2C);
+        uint8_t px[6] = {0xF8, 0x00, 0x07, 0xE0, 0x00, 0x1F};
+        io_data(0, px, 6);
+        static const uint16_t want[] = {0x2A, 0x100, 0x100, 0x100, 0x100 | 239, 0x2C,
+                                        0x1F8, 0x100, 0x107, 0x1E0, 0x100, 0x11F};
+        CHECK(hwm.npanel == 12 && !memcmp(hwm.panel_dc, want, sizeof want), "passed on: %u bytes", hwm.npanel);
+        CHECK(hwm.panel_ends > 0, "the panel's selection ends");
+        fmx_fill(&io, 10, 20, 109, 59, 0x07E0);
+        CHECK(hwm.fills == 1 && hwm.fill[0] == 10 && hwm.fill[1] == 20 && hwm.fill[2] == 109 && hwm.fill[3] == 59 &&
+                  hwm.fill[4] == 0x07E0,
+              "fill");
+        CHECK(hwm.npanel == 12, "the fill's op itself went to the panel");
+        fmx_id_t id;
+        CHECK(fmx_id(&io, &id) && (id.state & FMX_ST_DISPLAY), "state: display");
+        CHECK(hwm.npanel == 12, "the read selection went to the panel");
+        fmx_display(&io, false);
+        CHECK(!hwm.display, "fmx_display(off)");
+        io_cmd(0, 0x2C);
+        CHECK(hwm.npanel == 12, "passed on after the display went back");
+    }
+
+    /* 5. the card, the LED */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_card(&io, true);
+        CHECK(hwm.card, "fmx_card(on)");
+        fmx_card(&io, false);
+        CHECK(!hwm.card, "fmx_card(off)");
+        fmx_led(&io, 1);
+        CHECK(hwm.led == 1, "fmx_led");
+    }
+
+    /* 6. an op cut short by the next command: dropped, the next works */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        io_cmd(0, FMX_OP_FILL);
+        uint8_t half[4] = {1, 2, 3, 4};
+        io_data(0, half, 4);
+        io_cmd(0, FMX_OP_LED);
+        uint8_t one = 1;
+        io_data(0, &one, 1);
+        CHECK(eng.st.bad_args == 1 && hwm.fills == 0 && hwm.led == 1, "cut short: bad %u fills %u led %u",
+              (unsigned)eng.st.bad_args, hwm.fills, hwm.led);
+    }
+
+    printf(fails ? "test_lcdproto: %d FAILED\n" : "test_lcdproto: all passed\n", fails);
+    return fails != 0;
+}

@@ -1,85 +1,92 @@
-/* FMX: the SD + mic addon's vendor protocol, over the SD card's own SPI link (no extra wires).
+/* FMX v2: the addon's protocol in the switching design (switch_plan.md). Shared by the addon's RP2354 firmware and
+ * any FM-1 firmware that wants the extras. Plain C99, no dependencies; all multi-byte fields little endian.
  *
- * Shared by the addon's RP2354 firmware and any FM-1 firmware that wants the extras. Plain C99, no dependencies.
+ * The board, by default, is m-card: the card is wired to the FM-1 (its CS = NOT LCD_CS) and the LCD to J12, through
+ * two bus switches that start on the FM-1's side. The RP2354 only listens. Stock firmware never notices it.
  *
- * Detect the addon: read the card's CID (CMD10). OID "FX" (bytes 1-2) and PNM "FMX01" (bytes 3-7) mean it's the
- * addon; byte 8 (PRV) is the addon firmware's version (BCD, major.minor). Old firmware never looks, and just sees an
- * SD card.
+ * FM-1 firmware reaches the RP2354 on the LCD's own select (LCD_CS low), with the LCD's 4-wire protocol: D/C low for
+ * a command byte, high for data. Everything here is something an ST7789 ignores, so it is safe while the panel is on
+ * the bus too (the default):
  *
- * Talk to it: CMD56 (GEN_CMD), one 512-byte data block each way, interleaved freely with normal card I/O:
- *   CMD56 argument = FMX_ARG(page, dir): bit 0 = direction (1: read a block from the addon, 0: write one to it),
- *                                        bits 15:8 = the page (what to read, or the command written).
- *   Read  (dir 1): R1, then a data block (token 0xFE, 512 bytes, CRC16), like CMD17.
- *   Write (dir 0): R1, then the host sends a data block (token 0xFE), like CMD24; data response; busy while it runs.
- * All multi-byte fields are little endian.
+ *   Knock:   command 00h (NOP), then the data bytes FMX_KNOCK. Until it has seen this, the RP2354 ignores everything.
+ *   Ops:     command FMX_OP_*, then its data bytes (FMX_OP_ARGS of them). CS may go high between the command and its
+ *            data, as fm1-base's lcd_cmd / lcd_data do. The ST7789 has no command in F0h..F7h.
+ *   Reads:   an op that answers (ID, MIC_READ) is followed, within FMX_READ_DELAY_US, by one read selection: LCD_CS
+ *            low, one byte the RP2354 doesn't drive (felucca-bsp's fm1_sd_open sends the panel's NOP there), then with
+ *            PC8 (the panel's D/C, J12-2) as SPI1's input, the reply: FMX_SYNC, then the reply's bytes. While reading,
+ *            the FM-1 sends 0xFF (so that a panel on the bus sees only bytes it ignores). No other LCD selection may
+ *            come between an op and its read. The reply's first bit comes from the line's pull-up, which is why
+ *            FMX_SYNC's top bit is 1.
+ *
+ * The display (FMX_OP_DISPLAY 1): the RP2354 takes the panel (switch U8). From then on, LCD commands below F0h and
+ * their data (and FAh, FCh, FEh) are passed on to the panel as the FM-1 sends them, so the firmware's own LCD driver
+ * keeps working, and FMX_OP_FILL draws on the RP2354's side. FMX_OP_DISPLAY 0 gives the panel back.
+ * The card (FMX_OP_CARD 1): the card goes to the RP2354 (switch U9). Only once the FM-1 has stopped using it: the FM-1
+ * must unmount first, and remount after FMX_OP_CARD 0 (the card stays in SPI mode, so no power cycle is needed).
  */
 #pragma once
 #include <stdint.h>
 
-#define FMX_MAGIC 0x31584D46u                                  /* "FMX1" */
-#define FMX_ARG(page, dir) ((uint32_t)(page) << 8 | (uint32_t)((dir) & 1u))
-#define FMX_DIR_WRITE 0u
-#define FMX_DIR_READ 1u
+#define FMX_KNOCK "FMX2"
+#define FMX_MAGIC 0x32584D46u               /* "FMX2", little endian */
+#define FMX_PROTO_VERSION 2u
+#define FMX_SYNC 0xA5u
+#define FMX_READ_DELAY_US 50u               /* the FM-1 waits this long between an op and its read */
 
-/* The CID's identity */
-#define FMX_CID_OID "FX"
-#define FMX_CID_PNM "FMX01"
-
-/* Read pages (CMD56 read) */
 enum {
-    FMX_PAGE_INFO = 0x00,   /* fmx_info_t */
-    FMX_PAGE_AUDIO = 0x01,  /* fmx_audio_t: the next mic samples, consumed by the read */
+    FMX_OP_ID = 0xF0,          /* reply: fmx_id_t */
+    FMX_OP_MIC_START = 0xF1,   /* arg: gain, a left shift 0..8 before the 24 -> 16 bit cut */
+    FMX_OP_MIC_STOP = 0xF2,
+    FMX_OP_MIC_READ = 0xF3,    /* arg: the most samples wanted (u16, 1..FMX_AUDIO_MAX); reply: fmx_audio_t (always
+                                * the whole size for that many: hdr.count says how many are real) */
+    FMX_OP_LED = 0xF4,         /* arg: 0 off, 1 on, 2 the default blink */
+    FMX_OP_DISPLAY = 0xF5,     /* arg: 1 the panel to the RP2354, 0 back to the FM-1 */
+    FMX_OP_FILL = 0xF6,        /* args: x0, y0, x1, y1 (u16, inclusive), colour (RGB565): needs the display */
+    FMX_OP_CARD = 0xF7,        /* arg: 1 the card to the RP2354, 0 back to the FM-1 */
 };
+#define FMX_OP_FIRST FMX_OP_ID
+#define FMX_OP_LAST FMX_OP_CARD
 
-/* Write pages (CMD56 write): the page is the command; the block is fmx_cmd_t */
-enum {
-    FMX_CMD_NOP = 0x00,
-    FMX_CMD_MIC_START = 0x10,  /* arg[0]: gain, a left shift 0..8 applied before the 24 -> 16 bit cut (default 0) */
-    FMX_CMD_MIC_STOP = 0x11,
-    FMX_CMD_LED = 0x20,        /* arg[0]: 0 off, 1 on, 2 the default activity blink */
-};
+/* the data bytes each op takes, F0h.. F7h */
+#define FMX_OP_ARGS {0u, 1u, 0u, 2u, 1u, 1u, 10u, 1u}
 
 typedef struct {
-    uint32_t magic;          /* FMX_MAGIC */
-    uint32_t arg[4];
-    uint8_t pad[512 - 20];
-} fmx_cmd_t;
+    uint32_t magic;            /* FMX_MAGIC */
+    uint8_t proto;             /* FMX_PROTO_VERSION */
+    uint8_t fw_major, fw_minor;
+    uint8_t caps;              /* FMX_CAP_* */
+    uint32_t mic_rate_mhz;     /* the mic's rate in mHz: 44117647 = 24 MHz / 544, the FM-1's own */
+    uint8_t state;             /* FMX_ST_* */
+    uint8_t pad[3];
+} fmx_id_t;
 
-typedef struct {
-    uint32_t magic;          /* FMX_MAGIC */
-    uint8_t page;            /* FMX_PAGE_INFO */
-    uint8_t proto;           /* FMX_PROTO_VERSION */
-    uint16_t fw_version;     /* major << 8 | minor */
-    uint32_t sample_rate_mhz;/* the mic's sample rate in mHz: 44117647 = 24 MHz / 544, the FM-1's own rate */
-    uint32_t caps;           /* FMX_CAP_* */
-    uint32_t card_sectors;   /* the real card's size, 512-byte sectors */
-    uint32_t stat_cmds;      /* SPI commands seen */
-    uint32_t stat_crc_errors;/* commands or blocks refused for a bad CRC */
-    uint32_t stat_write_errors; /* blocks the real card failed to take */
-    uint32_t stat_mic_dropped;  /* mic samples lost to a full buffer since start */
-    uint8_t pad[512 - 36];
-} fmx_info_t;
-
-#define FMX_PROTO_VERSION 1u
 #define FMX_CAP_MIC 0x1u
+#define FMX_CAP_DISPLAY 0x2u
+#define FMX_CAP_CARD 0x4u
 
-#define FMX_AUDIO_MAX 248u   /* samples per block */
+#define FMX_ST_DISPLAY 0x1u    /* the panel is the RP2354's */
+#define FMX_ST_CARD 0x2u       /* the card is the RP2354's */
+#define FMX_ST_CARD_IN 0x4u    /* a card is in the socket */
+#define FMX_ST_MIC 0x8u        /* the mic is running */
+
+#define FMX_AUDIO_MAX 248u
 
 typedef struct {
-    uint32_t magic;          /* FMX_MAGIC */
-    uint8_t page;            /* FMX_PAGE_AUDIO */
-    uint8_t flags;           /* FMX_AUDIO_RUNNING, FMX_AUDIO_OVERRUN (samples were lost since the last read) */
-    uint16_t count;          /* valid samples in samples[], 0..FMX_AUDIO_MAX */
-    uint32_t seq;            /* index of samples[0] since FMX_CMD_MIC_START: a gap means samples were lost */
-    uint32_t level;          /* the buffer's fill after this read, samples */
-    int16_t samples[FMX_AUDIO_MAX]; /* mono, signed 16-bit */
+    uint16_t count;            /* real samples, 0..the number asked for */
+    uint8_t flags;             /* FMX_AUDIO_RUNNING, FMX_AUDIO_OVERRUN (samples were lost since the last read) */
+    uint8_t pad;
+    uint32_t seq;              /* index of samples[0] since FMX_OP_MIC_START: a gap means samples were lost */
+} fmx_audio_hdr_t;
+
+typedef struct {
+    fmx_audio_hdr_t h;
+    int16_t samples[FMX_AUDIO_MAX];   /* mono, signed 16-bit */
 } fmx_audio_t;
 
 #define FMX_AUDIO_RUNNING 0x1u
 #define FMX_AUDIO_OVERRUN 0x2u
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
-_Static_assert(sizeof(fmx_cmd_t) == 512, "fmx_cmd_t");
-_Static_assert(sizeof(fmx_info_t) == 512, "fmx_info_t");
-_Static_assert(sizeof(fmx_audio_t) == 512, "fmx_audio_t");
+_Static_assert(sizeof(fmx_id_t) == 16, "fmx_id_t");
+_Static_assert(sizeof(fmx_audio_hdr_t) == 8, "fmx_audio_hdr_t");
 #endif

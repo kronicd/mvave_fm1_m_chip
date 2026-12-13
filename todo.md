@@ -1,5 +1,10 @@
 # TODO
 
+> **2026-12-13: `main` is the switching redesign** ([`switch_plan.md`](switch_plan.md)). The firmware sections below
+> (the SD emulator, CMD56, core 1's bus paths and their tests) describe the `pre-switching` branch's design; on `main`
+> the firmware is `firmware/addon/README.md`'s.
+
+
 Work list for getting the addon working on real hardware. The approach for each risk is to write a host test that exposes it, watch it fail, fix it, and keep all existing tests passing (`make -B -s -C firmware/addon/tests`).
 
 ## State (2026-12-12)

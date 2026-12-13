@@ -1,9 +1,9 @@
 # Switch plan: the switching redesign (2026-12-13)
 
 **Status: in progress on `main`.** The schematic (`hardware/sd-mic-board/netlist.py`) is the switching design, ERC
-clean, and the PCB has a rough placement on a plain rectangle, not routed. The design before it (the RP2354 as the
-SD card, Optimist's outline, routed) is on the **`pre-switching`** branch. The firmware (`firmware/addon/`) is still
-the pre-switching one: its pins (`pins.h`) don't match this schematic.
+clean, and the PCB has a rough placement, not routed. The design before it (the RP2354 as the SD card, routed) is on
+the **`pre-switching`** branch. The firmware is this design's too (2026-12-13): `firmware/addon/` (the RP2354) and
+`firmware/common/` (the FM-1 side, `fmx_proto.h` v2), host tested, not run on hardware.
 
 Bus switches decide what talks to what, so the RP2354 no longer has to pretend to be the SD card, and it can take
 over the display.
@@ -27,9 +27,10 @@ What the schematic has now, where it differs from or adds to the plan below:
 - **The snap-off USB tab:** the USB-A edge plug (J4), its ESD array (U6) and the BOOTSEL / RESET buttons on a tab
   joined by two 3 mm bridges with mouse bites (0.5 mm holes, 0.8 mm pitch) and a copper keep-out over them. Its
   10-way socket **J5** faces the board's **J6** across the 2 mm slot: a short 0.5 mm FFC, contact n to contact n,
-  programs the board after the tab is off (1 GND, 2 VBUS, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO,
-  10 GND). The tab's nets are its own (TAB_*), so DRC doesn't ask for copper across the break. The LDO and the
-  ideal diode stay on the board. Check the cable type (same-side or opposite-side contacts) against the two
+  programs the board after the tab is off (1 GND, 2 3V3, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO,
+  10 GND). The tab's nets are its own (TAB_*), so DRC doesn't ask for copper across the break. The USB power path is
+  on the tab too (2026-12-13): the XC6206 (U7), the ideal diode Q1 / Q2 and their parts. The cable carries the
+  board's 3.3 V (Q1's far side), and the main board has no 5 V at all. Check the cable type (same-side or opposite-side contacts) against the two
   sockets' orientation before ordering one.
 - **The expansion socket J7** (10-way FPC): 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25, 7 GPIO26/ADC0,
   8 GPIO27/ADC1, 9 GPIO28/ADC2, 10 GND. GPIO16/17: I2C0, UART0, or SPI0's RX/CSn; GPIO26/27: I2C1.
@@ -37,6 +38,21 @@ What the schematic has now, where it differs from or adds to the plan below:
 - **The PCB:** a 60 × 40 mm rectangle plus the tab, four layers as before, parts placed by `layout_pcb.py place`
   (the card's opening on the bottom edge, J2 / J3 at the left as before, J7 at the top, the RP2354's copied corner).
   Not routed.
+
+## The firmware (2026-12-13)
+
+- **Default: an m-card.** Both switches on the FM-1's side; the RP2354 only listens on the LCD's select.
+- **The knock** wakes it: an ST7789 NOP, then the data "FMX2". Ops are commands F0h..F7h (no ST7789 command uses
+  them), so all of this is harmless with the panel on the bus. Replies come back on J12-2 in a read selection, after
+  a byte the RP2354 lets go by (felucca-bsp's `fm1_sd_open` NOP), so the FM-1's D/C and the RP2354 never drive it at
+  once.
+- **The mic and the card at once:** no SD emulation needed. The FM-1 reaches the card with LCD_CS high and the
+  RP2354 with LCD_CS low; a recording is mic reads and card writes taking turns, as screen and card already do.
+- **Display mode:** the panel to SPI0, the FM-1's LCD writes passed on, fills drawn by the RP2354.
+- **Debug:** a console on USB (through the tab's cable, also while the board is in the FM-1 and running) and on the
+  UART (TP16 / TP17).
+- This differs from the plan below in one way: the mic works in the default (m-card) mode too, without taking the
+  display, because the reads go out on J12-2 with the panel ignoring them.
 
 ## Why
 
