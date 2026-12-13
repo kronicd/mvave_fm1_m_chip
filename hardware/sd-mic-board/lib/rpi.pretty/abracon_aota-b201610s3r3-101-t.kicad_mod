@@ -373,7 +373,7 @@
 		(uuid "fce775a8-7d74-488f-a3b2-e81dafa87fa8")
 	)
 	(embedded_fonts no)
-	(model "kicad-embed://abracon_aota-b201610s3r3-101-t.step"
+	(model "${KIPRJMOD}/lib/rpi.3dshapes/abracon_aota-b201610s3r3-101-t.stpZ"
 		(offset
 			(xyz 0 0 0)
 		)

@@ -40,8 +40,8 @@
 	(fp_line (start -7.38 -4.93) (end 7.38 -4.93) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 7.38 -4.93) (end 7.38 9.57) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 7.38 9.57) (end -7.38 9.57) (layer F.CrtYd) (width 0.05))
-	(model "${KIPRJMOD}/lib/sdboard.3dshapes/TF-SMD_TF-01A.step"
-		(offset (xyz 0 -5.09 0))
+	(model "${KIPRJMOD}/lib/sdboard.3dshapes/TF-SMD_TF-01A.stpZ"
+		(offset (xyz 0 0 0))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))
 	)

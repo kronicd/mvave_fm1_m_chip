@@ -36,7 +36,7 @@
 	(fp_line (start -4.55 -1.07) (end 4.55 -1.07) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 4.55 -1.07) (end 4.55 3.33) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 4.55 3.33) (end -4.55 3.33) (layer F.CrtYd) (width 0.05))
-	(model "/tmp/ds/e2k/C2856816.3dshapes/FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15.wrl"
+	(model "${KIPRJMOD}/lib/fmx.3dshapes/FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15.stpZ"
 		(offset (xyz 0.000 0.000 0.000))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))

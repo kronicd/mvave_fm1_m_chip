@@ -50,7 +50,7 @@ J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "M
 # J3 carries the panel side of them (LCD_*_P); J12 pins 1, 6-10 still pass straight through.
 LCD_SIDE = {"FM_MISO_DC": "LCD_DC_P", "LCD_CS": "LCD_CS_P", "FM_CLK": "LCD_SCK_P", "FM_MOSI": "LCD_MOSI_P"}
 J3_BY_PLACE = {k: LCD_SIDE.get(v, v) for k, v in J12_BY_PLACE.items()}
-UQFN16 = "Package_DFN_QFN:UQFN-16_1.8x2.6mm_P0.4mm"
+UQFN16 = "fmx:UQFN-16_1.8x2.6mm_P0.4mm"     # (KiCad's footprint, copied to lib/fmx.pretty to carry a 3D model: KiCad has none)
 TMUX1574 = "C2673120"                     # (TI TMUX1574RSVR, UQFN-16 1.8 x 2.6 mm: 600 at JLCPCB, 2026-12-13. Was the
                                           # TSSOP-16 TMUX1574PWR, C2673443: 32 mm^2 with its leads, this 4.7. The
                                           # TECH PUBLIC TPTMUX1574RSVR, C56302543, has another pinout: switch_plan.md)

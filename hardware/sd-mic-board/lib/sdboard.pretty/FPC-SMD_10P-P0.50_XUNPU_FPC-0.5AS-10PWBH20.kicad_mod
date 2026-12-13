@@ -43,7 +43,7 @@
 	(fp_line (start -5.35 4.07) (end 5.35 4.07) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 5.35 4.07) (end 5.35 2.72) (layer F.CrtYd) (width 0.05))
 	(fp_line (start 5.35 2.72) (end 4.67 2.72) (layer F.CrtYd) (width 0.05))
-	(model "/private/tmp/claude-501/-Users-mots-GitHub-optimist/2f545d5e-37dd-4c9c-893b-fbf155d25a63/scratchpad/e2kout/x.3dshapes/FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20.wrl"
+	(model "${KIPRJMOD}/lib/sdboard.3dshapes/FPC-SMD_10P-P0.50_XUNPU_FPC-0.5AS-10PWBH20.stpZ"
 		(offset (xyz 0.000 0.000 0.000))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 0))

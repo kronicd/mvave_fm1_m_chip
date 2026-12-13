@@ -353,7 +353,7 @@
 		(uuid "0234e63d-739c-4ae3-8edd-c7d1879b264f")
 	)
 	(embedded_fonts no)
-	(model "kicad-embed://generic_capc1005x50.step"
+	(model "${KIPRJMOD}/lib/rpi.3dshapes/generic_capc1005x50.stpZ"
 		(offset
 			(xyz 0 0 0)
 		)

@@ -379,7 +379,7 @@
 		(uuid "f76c68cc-4baf-472b-bb16-dd601b259a1f")
 	)
 	(embedded_fonts no)
-	(model "kicad-embed://generic_resc1005x35.step"
+	(model "${KIPRJMOD}/lib/rpi.3dshapes/generic_resc1005x35.stpZ"
 		(offset
 			(xyz 0 0 0)
 		)

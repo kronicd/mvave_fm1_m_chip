@@ -11,6 +11,8 @@ The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4
 
 - the footprints in `hardware/sd-mic-board/lib/rpi.pretty/`: the QFN-60 with its thermal vias, the AOTA-B201610S
   inductor, and the 0402 capacitor and resistor footprints;
+- the 3D models of those parts (`hardware/sd-mic-board/lib/rpi.3dshapes/`: the RP2350A, the inductor, the 0402
+  capacitor and resistor), embedded in their board file, extracted and stored gzip-compressed (`.stpZ`);
 - the core regulator's placement and copper (L1, the VREG_VIN, 1V1 and VREG_AVDD capacitors, the 33 ohm filter
   resistor, their tracks, vias and zones, and the zones under the chip), extracted into
   `hardware/sd-mic-board/lib/rpi_corner.json` and placed by `hardware/sd-mic-board/layout_pcb.py`.
@@ -18,6 +20,13 @@ The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4
 Changes: our reference designators (U1 → U3, C6 → C10, C7 → C11, C9 → C12, R3 → R15). The copied vias keep
 Raspberry Pi's 0.25 mm drill. Ours, not theirs: the 1V1 ring on the bottom under the chip that joins its four 1V1
 vias (their board does that with copper running to their own decoupling caps, which aren't where ours are).
+
+## 3D models from EasyEDA / LCSC
+
+`hardware/sd-mic-board/lib/fmx.3dshapes/` and `lib/sdboard.3dshapes/`: the XUNPU FPC-05F-10PH15 (C2856816) and
+FPC-0.5AS-10PWBH20 (C3446068) sockets, the ICS-43432 mic (C574021), the TF-01A card socket (C91145) and the
+TMUX1574RSVR's UQFN-16 (C2673120), from LCSC's part library via easyeda2kicad (2026-12-13), stored gzip-compressed.
+The UQFN-16 footprint itself (`lib/fmx.pretty/UQFN-16_1.8x2.6mm_P0.4mm`) is KiCad's, copied to carry that model.
 
 ## Optimist (w0ts)
 

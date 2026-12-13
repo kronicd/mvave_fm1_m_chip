@@ -1719,7 +1719,7 @@
 		(uuid "5c8b49cf-ea7a-4ebb-acad-02163baed5c3")
 	)
 	(embedded_fonts no)
-	(model "kicad-embed://rpi_rp2350a.step"
+	(model "${KIPRJMOD}/lib/rpi.3dshapes/rpi_rp2350a.stpZ"
 		(offset
 			(xyz 0 0 0)
 		)

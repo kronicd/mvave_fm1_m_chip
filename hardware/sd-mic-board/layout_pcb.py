@@ -105,8 +105,8 @@ FIXED = {
     "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
     # the cable across the slot after the tab is snapped off: J6 on the board's right edge, J5 on the tab's left,
     # their openings facing (a short 10-way FFC, contact n to contact n)
-    "J6": (U1_ - 3.0, TONGUE_V, 90),
-    "J5": (UT0 + 3.0, TONGUE_V, 270),
+    "J6": (U1_ - 5.5, TONGUE_V, 90),             # (5.5 mm in: at 3 mm the two sockets' bodies met over the slot)
+    "J5": (UT0 + 5.5, TONGUE_V, 270),
     # the expansion socket at the top edge, its opening to it
     "J7": (122.0, HEAD_TOP - 5.0, 180),
     "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
