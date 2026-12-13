@@ -170,8 +170,10 @@ PARTS = [
     ("D1", "Device:LED_Small", "LED", "LED_SMD:LED_0603_1608Metric", "", "mcu", {"1": "GND", "2": "LED_A"}),
 
     # --- USB for programming (DESIGN.md): the board's edge is a USB-A plug, used with the board out of the FM-1 ----
-    ("J4", "Connector:USB_A", "USB-A plug (PCB edge pads)", USB_PLUG, "", "usb",
-     {"1": "VBUS", "2": "USB_DM_PAD", "3": "USB_DP_PAD", "4": "GND", "SH": NC}),     # (no shell: bare pads)
+    # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell (DRC's parity check flagged
+    # USB_A's SH as a pin with no pad, 2026-12-13).
+    ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "usb",
+     {"1": "VBUS", "2": "USB_DM_PAD", "3": "USB_DP_PAD", "4": "GND"}),
     # ESD at the pads (bare pads get touched): SRV05-4, Preferred Extended. IO1 = D+, IO2 = D-, VP = VBUS.
     ("U6", "Power_Protection:SRV05-4", "SRV05-4", SOT236, "C7420376", "usb",
      {"1": "USB_DP_PAD", "2": "GND", "3": "USB_DM_PAD", "4": NC, "5": "VBUS", "6": NC}),

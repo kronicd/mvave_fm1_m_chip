@@ -54,7 +54,7 @@ do hand edits last, because a rerun overwrites them:
 - `netlist.py` (the parts and nets) → `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` writes the
   schematic, `nets.txt` and `bom.csv`; `hardware/tools/erc.sh hardware/sd-mic-board` runs KiCad's ERC.
 - `layout_pcb.py` → `hardware/tools/pcb.sh hardware/sd-mic-board` places the parts, autoroutes with Freerouting, adds
-  the ground pours and stitching vias, and runs KiCad's DRC with the schematic-parity check (`drc.rpt`). It needs
+  the ground pours and stitching vias, deletes copper that connects nothing (`prune_dangling.py`), and runs KiCad's DRC with the schematic-parity check (`drc.rpt`). It needs
   KiCad 10 and `sh .toolchain/fetch.sh pcb` (Freerouting and a Java runtime). A run takes 10–20 minutes.
 - `hardware/tools/fab.sh hardware/sd-mic-board` writes the JLCPCB files into `hardware/sd-mic-board/fab/`: the
   Gerber and drill zip for the board order, and `bom.csv` + `cpl.csv` for assembly. It runs DRC first and stops on

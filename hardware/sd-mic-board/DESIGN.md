@@ -377,6 +377,13 @@ autoroute with Freerouting, ground pours and stitching vias, then KiCad's DRC wi
   keep-out band along every edge (Freerouting keeps none of its own); keep-outs under the RP2354 on the top and over
   Raspberry Pi's copied zones (it doesn't treat another net's zone as copper); a keep-out round the mic's GND ring.
   After routing, `finish` deletes any of its tracks of another net inside the copied zones (one split the LX copper).
+  Then `hardware/tools/prune_dangling.py` deletes copper DRC finds connected to nothing (2026-12-13): the copied
+  corner's tracks cut off at its edge (3V3 from U3 pin 30 ran on to a part outside the corner in Raspberry Pi's board),
+  vias left behind by `finish`'s cleanup, and Freerouting's slivers.
+- **The mic's GND ring** (U5 pad 4, two half-ring custom pads in `lib/fmx.pretty/SENSOR-SMD_ICS-43432`, from
+  EasyEDA's footprint): its polygons had a 0.1 mm outline, which grew the copper 0.05 mm all round (1.805 mm across,
+  0.995 mm hole). Outline 0 since 2026-12-13 (1.705 / 1.095 mm, the polygons' own size): it was 0.10–0.12 mm from
+  the U5 VDD and MIC_SCK tracks. The datasheet asks for the land pattern 1:1 with the mic's pads (its Figure 15).
 - **Rules:** 0.127 mm clearance, 0.1 mm minimum track (JLCPCB's multilayer limit is 0.09; Freerouting necks tracks
   to about 0.11 at the 0.4 mm-pitch QFN pads), one thermal spoke enough. C10–C12, U6 and U5's GND pads join the pours
   solid.

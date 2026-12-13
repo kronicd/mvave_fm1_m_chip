@@ -90,4 +90,13 @@ open(os.path.join(OUT, "ICS-43432.kicad_sym"), "w").write(symbol(
     "ICS-43432", "MK", "ICS-43432", "TDK InvenSense MEMS microphone, 24-bit I2S, 65 dBA SNR, 3 x 4 mm (CONFIG to GND)",
     "https://invensense.tdk.com/download-pdf/ics-43432-data-sheet/", 7.62, 5.08, mic,
     "fmx:SENSOR-SMD_ICS-43432"))
+# USB-A plug made of the board's own edge pads (lib/usbplug.pretty/USB_A_Plug_PCB_Edge): KiCad's USB_A with its
+# shield pin (SH) left out, as a PCB-edge plug has no shell. Pin names, numbers and types as KiCad's USB_A.
+usb_edge = [
+    ("power_in", "R", 0, "VBUS", "1", False), ("bidirectional", "R", 2, "D+", "3", False),
+    ("bidirectional", "R", 3, "D-", "2", False), ("power_in", "B", 0, "GND", "4", False),
+]
+open(os.path.join(OUT, "USB_A_PCB_Edge.kicad_sym"), "w").write(symbol(
+    "USB_A_PCB_Edge", "J", "USB_A_PCB_Edge", "USB-A plug as PCB edge pads: no shell, so no shield pin",
+    "", 5.08, 5.08, usb_edge, "usbplug:USB_A_Plug_PCB_Edge"))
 print("ok", os.listdir(OUT))
