@@ -13,12 +13,13 @@ Comment,Designator,Footprint,LCSC,Qty
 "3.3uH AOTA-B201610S3R3-101-T","L1","rpi:abracon_aota-b201610s3r3-101-t","C42411119",1
 "AO3401A","Q1","Package_TO_SOT_SMD:SOT-23","C15127",1
 "2N7002","Q2","Package_TO_SOT_SMD:SOT-23","C8545",1
-"47k","R1,R2,R26","Resistor_SMD:R_0402_1005Metric","C25792",3
+"4.7k","R1","Resistor_SMD:R_0402_1005Metric","C25900",1
 "1k","R10,R11,R14","Resistor_SMD:R_0402_1005Metric","C11702",3
 "27","R12,R13","Resistor_SMD:R_0603_1608Metric","C25190",2
 "33","R15","rpi:generic_resc1005x35","C25105",1
 "10k","R16,R18,R21,R22,R23,R24,R25","Resistor_SMD:R_0402_1005Metric","C25744",7
 "100k","R17,R19,R40","Resistor_SMD:R_0402_1005Metric","C25741",3
+"47k","R2,R26","Resistor_SMD:R_0402_1005Metric","C25792",2
 "22","R20","Resistor_SMD:R_0402_1005Metric","C25092",1
 "150","R3","Resistor_SMD:R_0402_1005Metric","C25082",1
 "330","R4,R5","Resistor_SMD:R_0402_1005Metric","C25104",2

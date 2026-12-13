@@ -21,6 +21,7 @@ hard part, and the options for it.
 |---|---|
 | `todo.md` | What's done and what's left: bring-up, board changes, decisions |
 | `human_todo.md` | The short list of what needs a person before ordering the boards |
+| `switch_plan.md` | A possible redesign (proposal only): bus switches put the card straight on the FM-1, and let the RP2354 take over the display |
 | `docs/FINDINGS.md` | Hardware facts relevant to this addon, mic options, open questions |
 | `docs/soc-ac791n/` | JieLi AC791N / AC7911B (the FM-1's SoC) docs from JieLi's SDK |
 | `docs/soc-ac791n/datasheet/` | AC7911B QFN-48 datasheet V1.3 (the FM-1's package), AC791N selection table |
@@ -36,7 +37,7 @@ hard part, and the options for it.
 | `firmware/common/` | The CMD56 protocol (`fmx_proto.h`) and the FM-1 side's client (`fmx_client.c`). See its README |
 | `firmware/common/examples/` | Sample code for FM-1 firmware: `mic_example.c` (mic live feed, WAV recording) |
 | `.toolchain/` | `fetch.sh` sets up the build and test tools here, for macOS x86_64 and Linux x86_64: Arm GCC, Pico SDK, picotool, pioasm, epio, a Python venv (the rest is ignored by git) |
-| `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43432 mic (and the ICS-43434 it replaced), PCM182x ADC, SJ3-3506x jack |
+| `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43432 mic (and the ICS-43434 it replaced), PCM182x ADC, SJ3-3506x jack; for `switch_plan.md`, the TMUX1574 switch and the ST7789V (the FM-1's LCD controller) |
 | `refs/` | Shallow copies of the community repos (no `.git`). See `refs/README.md` |
 
 The RP2354's corner of the board (the chip's footprint, its core regulator's parts and copper) is copied from
@@ -76,8 +77,8 @@ Known gaps before ordering (todo.md, section 6a):
 - DRC has 6 errors left: RUN stops 0.6 mm short of its pin, two SDIO_D3 segments are too thin, and three tracks
   are a few hundredths of a millimetre too close to the mic's GND ring or JP1. The other 27 items are warnings,
   mostly silk overlaps. These need fixing by hand in KiCad (todo.md, section 6a).
-- Stock at JLCPCB (2026-12-12): L1, the regulator's inductor (C42411119), is down to 4, one short for 5 boards
-  (todo.md, section 6a: options). J2's
+- Stock at JLCPCB (2026-12-13): L1, the regulator's inductor (C42411119), is at 0; it can be pre-ordered (minimum
+  31) into your JLCPCB parts library (human_todo.md, section 3: options). J3's socket (C3446068) has 45. J2's
   socket was down to 2, so J2 is now the same series' 1.5 mm-tall FPC-05F-10PH15 (C2856816).
 - The placement is automatic: it works, but it isn't tidy.
 - Not checked against real hardware: the tongue's fit in the case and tray, J4's pads against a real USB-A socket,

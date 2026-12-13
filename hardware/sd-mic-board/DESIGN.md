@@ -19,7 +19,7 @@ socket and hears through the case's bottom wall.
 
 ```
  FM-1 J12 ──J2──┬──────────────────────────────J3── LCD cable
-                │ LCD_CS ───────────► RP2354 GPIO19 (PIO: "card selected" while HIGH; 47k pull-down)
+                │ LCD_CS ───────────► RP2354 GPIO19 (PIO: "card selected" while HIGH; 4.7k pull-down)
                 │ CLK  ─► 330R ─► GPIO20
                 │ MOSI ─► 330R ─► GPIO21
                 │ MISO/DC ◄─ 150R ◄─ GPIO22 (driven only while LCD_CS is high; 47k pull-up)
@@ -35,7 +35,7 @@ Copied from m-card (CC0) and the Optimist v6/v7 board, with the card replaced by
 | Part | Job |
 |---|---|
 | J2, J3 | 10-pin 0.5 mm FPC sockets: J2 from J12, J3 the LCD's own cable. All 10 lines pass straight through. The physical pin mirroring between the two sockets is the layout's job (see Optimist's `J3_AT`) |
-| R1 47k pull-down on LCD_CS | LCD_CS goes straight to GPIO19. High means the FM-1 is talking to "the card". The pull-down holds it low (MCU idle) while the FM-1 resets |
+| R1 4.7k pull-down on LCD_CS | LCD_CS goes straight to GPIO19. High means the FM-1 is talking to "the card". The pull-down holds it low (MCU idle) while the FM-1 resets. 4.7k, not 47k (2026-12-13): RP2350 erratum E9 (A2 chips; datasheet appendix D.5.1) holds a floating input at about 2.2 V against any pull-down weaker than 8.2k. It costs the FM-1's pin 0.7 mA while LCD_CS is high |
 | R2 47k pull-up | The MCU's reply idles high (0xFF), as an absent card does, while it boots |
 | R3 150 Ω | GPIO22 into J12-2 (the LCD's D/C, shared as MISO). m-card v1.1's value, which reads at 12 MHz on an FM-1. It also limits the current to about 22 mA if the MCU and the FM-1 ever drive the line at once |
 | R4, R5 330 Ω | Series resistors into the MCU's CLK and MOSI inputs (Optimist v7's values). They isolate the MCU's pin capacitance from the LCD's bus |
@@ -340,7 +340,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 ## Passives in 0402 (2026-12-12)
 
 Every resistor and capacitor is 0402 (the smallest size JLCPCB's Economic assembly places), all Basic but 150 ohm
-(Preferred Extended): 100 nF C1525, 15 pF C1548, 1 uF C52923, 10 uF C15525, 47k C25792, 1k C11702, 10k C25744, 100k
+(Preferred Extended): 100 nF C1525, 15 pF C1548, 1 uF C52923, 10 uF C15525, 4.7k C25900, 47k C25792, 1k C11702, 10k C25744, 100k
 C25741, 22 C25092, 150 C25082, 330 C25104. Still 0603, because JLCPCB has no Basic or Preferred 0402 part: R12 and R13
 (27 ohm, USB), D1 (the LED), and FB1 / FB2 (the beads). The 10 uF bulk caps (C3, C30) are 6.3 V X5R in 0402, which keep
 roughly a third of their capacitance at 3.3 V; go back to 0805 (C15850) if the card's start-up current dips the rail.

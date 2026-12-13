@@ -33,9 +33,16 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
 
 - [ ] Check stock: `python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5`. It flags any part
       short for the run, and any part Economic assembly can't place.
-- [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119) had 4 at JLCPCB on 2026-12-12. If it's still short: choose
-      Global Sourcing for L1 in the BOM step, or consign a strip from Digi-Key, or order 4 boards. Don't swap it for
-      another inductor (Raspberry Pi's design guide).
+- [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119): **0** at JLCPCB on 2026-12-13. Where to get it, in order:
+      1. **Pre-order** it on its part page (minimum 31, $0.2849 each; a parts coupon may cover it). It goes into My
+         Parts Lib and must arrive before the board order; allow a week or more.
+      2. **Idle parts** (other customers' surplus, jlcpcb.com/help/article/instructions-for-reselling-idle-components):
+         `jlc_lookup.py --code C42411119` shows any listings (none on 2026-12-13).
+      3. Global Sourcing for L1 in the BOM step.
+      4. Leave L1 off the assembly and hand-solder it (Digi-Key / Mouser), polarity dot to the silkscreen.
+      Don't swap it for another inductor (Raspberry Pi's design guide).
+- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068) had 45 on 2026-12-13: enough, but could run out. Pre-order from 63
+      ($0.1401 each) if it drops below what the run needs.
 - [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
       `hardware/sd-mic-board/fab/`).
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,

@@ -81,7 +81,9 @@ PARTS = [
     T("TP3", "J12_9", "J12-9", "fm1"),
     # No gates (2026-11-30, to save two Extended part types): the RP2354 reads LCD_CS itself. LCD_CS high = LCD not
     # selected = the FM-1 is talking to "the card". R1 pulls it low (LCD selected, MCU idle) while the FM-1 resets.
-    R("R1", "47k", "LCD_CS", "GND", "fm1"),
+    # 4.7k, not 47k (2026-12-13): RP2350 erratum E9 (A2 chips) holds a floating input at about 2.2 V against anything
+    # weaker than 8.2k. 0.7 mA from the FM-1's pin while it drives LCD_CS high.
+    R("R1", "4.7k", "LCD_CS", "GND", "fm1"),
     # The MCU drives MCU_MISO only while LCD_CS is high (firmware: PIO pindirs). R3 limits the current if it ever
     # drives while the FM-1 drives D/C. R2 holds the reply high (0xFF, an absent card) while the MCU boots.
     R("R2", "47k", "MCU_MISO", "3V3", "fm1"),
@@ -224,7 +226,7 @@ JLC = {
     # roughly a third of its capacitance at 3.3 V bias.
     ("100nF", C0402): "C1525", ("15pF", C0402): "C1548", ("1uF", C0402): "C52923", ("10uF", C0402): "C15525",
     ("47k", R0402): "C25792", ("1k", R0402): "C11702", ("10k", R0402): "C25744", ("100k", R0402): "C25741",
-    ("22", R0402): "C25092", ("150", R0402): "C25082", ("330", R0402): "C25104",
+    ("22", R0402): "C25092", ("150", R0402): "C25082", ("330", R0402): "C25104", ("4.7k", R0402): "C25900",
     ("100nF", C0603): "C14663", ("1uF", C0603): "C15849", ("15pF", C0603): "C1644", ("10uF", C0805): "C15850",
     ("4.7uF", C0402): "C23733", ("10k", R0603): "C25804", ("47k", R0603): "C25819", ("100k", R0603): "C25803",
     ("1k", R0603): "C21190", ("330", R0603): "C23138", ("150", R0603): "C22808", ("33", R0603): "C23140",

@@ -1,0 +1,179 @@
+# Switch plan: a possible redesign (proposal, 2026-12-13)
+
+**Status: an idea, nothing changed.** The board in `hardware/sd-mic-board/` is still the design. This file records
+a redesign we looked at: bus switches decide what talks to what, so the RP2354 no longer has to pretend to be the SD
+card, and it can take over the display.
+
+## Why
+
+Today the RP2354 sits between the FM-1 and the card. To the FM-1 it **is** an SD card in SPI mode, and it passes every
+block through to the real card over 4-bit SD (DESIGN.md, "The idea"). That works, but:
+
+- every firmware, stock ones included, depends on the RP2354's SD emulation keeping up with the FM-1's SPI (the
+  riskiest firmware in the repo: the `timing` test still fails on the byte path);
+- a blank or crashed RP2354 means no card at all.
+
+With switches, the card is wired to the FM-1 the way m-card and Optimist do it, and the RP2354 is only in the path when
+new FM-1 firmware asks for it.
+
+## How it works
+
+Two 4-channel 2:1 switches (TMUX1574) and an inverter. Each switch joins its common side (the card, or the LCD) to
+either the FM-1 or the RP2354; its select line comes from the RP2354.
+
+```
+ FM-1 J12 ──J2──┬─────────────────────────────────── (RP2354 watches CS, CLK, MOSI on GPIO19–21, always)
+                │
+                ├── CLK, MOSI, MISO(J12-2, 150R), NOT LCD_CS ──A┐
+                │                                               ├─ U_SD (TMUX1574) ── microSD in SPI mode (CLK, CMD, D0, D3=CS)
+                │                    RP2354 SPI host pins ─────B┘
+                │
+                ├── LCD_CS, D/C, CLK, MOSI ─────────────────────A┐
+                │                                               ├─ U_LCD (TMUX1574) ── J3 ── LCD (ST7789V)
+                │                    RP2354 LCD pins (PIO) ─────B┘
+                └── J12 pins 6, 7 (3V3), 8, 9, GND: straight through to J3, as now
+```
+
+| Mode | U_SD | U_LCD | Who needs it |
+|---|---|---|---|
+| Passthrough (power-up default) | FM-1 ↔ card | FM-1 ↔ LCD | Stock firmware. The board is a plain SD board, like m-card. The RP2354 only watches |
+| GPU mode | FM-1 ↔ card | RP2354 ↔ LCD | New firmware. The FM-1 sends drawing commands and reads the mic on the LCD's chip select; the RP2354 drives the LCD |
+| RP2354 owns the card | RP2354 ↔ card | either | USB card reader (board out of the FM-1), or new FM-1 firmware handing the card over |
+
+- **Default is passthrough.** TMUX1574 datasheet (SCDS391C, Table 1): EN low and SEL low connect SxA to Dx; EN low,
+  SEL high connect SxB; EN high turns every switch off. So wire the **A side to the FM-1** and the B side to the
+  RP2354. A blank or crashed RP2354 then leaves a working SD board.
+- **Tie EN to GND; drive only SEL.** EN is slow to turn on (tON(EN) 12–35 µs), SEL is quick (tTRAN 160 ns typical,
+  350 ns max). The switch is off for 20–60 µs after power-up (tON(VDD)), long before the FM-1 talks to anything.
+- **External pull-downs on SEL_SD and SEL_LCD: 4.7k (C25900, Basic).** The chip's own logic pull-downs are 6 MΩ, too
+  weak to rely on. And RP2350 erratum E9 (datasheet appendix D.5.1, A2 revision; fixed in A3): an input pad left
+  floating sits at about 2.2 V, which the internal pull-down can't overcome; it takes 8.2k or less. A reset RP2354 can
+  then hold SEL above the TMUX1574's VIH (1.2 V) and select the RP2354 side. JLCPCB's listing doesn't say which
+  revision it ships, so fit the 4.7k either way.
+- **Card CS.** The card is selected whenever the LCD isn't: card CS = NOT LCD_CS, m-card's inverter. A 2N7002 (C8545,
+  Basic, already on the board) with a pull-up does it with no new part type; a 74LVC1G04 is the logic-gate option.
+- **Glitches.** A 10k pull-up on the LCD side of LCD_CS keeps the ST7789 deselected while U_LCD switches (the
+  switch opens before it closes, tOPEN(BBM) 0.5 ns minimum, and a change takes up to 350 ns). Flip a switch only while
+  LCD_CS is high (between LCD transfers).
+- **The card stays in SPI mode.** The RP2354 talks to it in SPI mode too, so no card power cycle is needed when the
+  card changes hands (a card leaves SPI mode only by a power cycle). USB full speed is about 1 MB/s, well within SPI
+  mode. D1 and D2 get pull-ups.
+
+### Entering GPU mode
+
+New firmware sends the LCD a "magic knock": an ST7789 command the controller ignores, with a payload the RP2354 looks
+for. The RP2354 sees it on GPIO19–21 (it watches the FM-1's bus in every mode) and flips U_LCD. Stock firmware never
+sends it, so it never leaves passthrough.
+
+### The mic in GPU mode
+
+The FM-1 reads the RP2354 on J12-2 (PC8) while LCD_CS is **low** (today: while it's high, as the card). PC8 is the
+LCD's D/C output in stock firmware, so new firmware has to switch it to SPI1's MISO input for those transfers. The
+card answers on the same line while LCD_CS is high, as it does on m-card; the RP2354's PIO guard floats its pin then.
+Recording: the FM-1 reads the mic from the RP2354 and writes the card itself, on the same bus.
+
+### The display
+
+The ST7789V is 240×240 RGB565 (115 KB a frame). Its 4-line SPI is rated for a 66 ns minimum write clock cycle, about
+15 MHz (Sitronix datasheet, section 7.4.3), with input rise and fall times of 15 ns or less, and VIH = 0.7 × VDDI
+(2.31 V at 3.3 V). A frame at 15 MHz takes about 61 ms. The FM-1's own LCD clock is reported as about 12 MHz
+(lunar-modulator, FM-1_010's `BAUD 4`) and 60 MHz (Optimist's bench notes): unresolved, and 60 MHz would be four times
+the rating, which ST7789 panels commonly tolerate. The RP2354 could run its LCD as fast, but that is overclocking the
+controller, not a spec. The gain from GPU mode is less a faster screen than a freed FM-1: no pixel pushing on its
+CPU, and its SPI bus left to the card and short commands. Two framebuffers fit in the RP2354's 520 KB SRAM.
+
+Overlays on stock firmware (capturing its LCD traffic and redrawing) would need the RP2354 to keep up with the FM-1's
+LCD clock as an SPI target: fine at 12 MHz, not reliable at 60 MHz.
+
+## Parts (JLCPCB, checked 2026-12-13; 2 switches per board)
+
+| Job | Part | LCSC | Package | Stock | Each at 10 | Notes |
+|---|---|---|---|---|---|---|
+| **U_SD, U_LCD** | **TI TMUX1574PWR** | C2673443 | TSSOP-16 | 18,769 | $0.67 | **Pick.** CMOS, signals 0 V to 5.5 V at any supply, 2 Ω typ (4.5 Ω max), 7.5 pF, 95 ps delay (TSSOP), 1.5–5.5 V supply, powered-off protection, 1.2 V logic threshold. Datasheet: `docs/parts/TMUX1574_TI_datasheet.pdf` (SCDS391C). TI: pinout compatible with SN74CBTLV3257 |
+| (smaller) | TI TMUX1574RSVR | C2673120 | UQFN-16 1.8×2.6 | 600 | $1.32 | Same chip; 0.4 mm pitch |
+| (fallback, same footprint) | Nexperia 74CB3Q3257PWJ | C546424 | TSSOP-16 | 955 | $0.37 | Charge-pumped FET switch: passes a full 3.3 V high |
+| (fallback, same footprint) | TI SN74CB3Q3257PWR | C397142 | TSSOP-16 | 1,322 | $0.96 | Gemini's suggestion. Datasheet: charge pump, "rail-to-rail switching"; OE low and S low connect B1, so the same A-to-FM-1 wiring works. Also SSOP C7138 (2,562) |
+| (alternative) | TI TS3A5018DR | C2651910 | SOIC-16 | 3,304 | $0.52 | CMOS, 7 Ω, 16 pF; large package (its TSSOP has 90 in stock) |
+| Card CS inverter | 2N7002 + pull-up | C8545 | SOT-23 | 4.9 M | $0.015 | Basic, already in the BOM: no new part type |
+| (alternative) | SN74LVC1G04DBVR-JSM | C49365647 | SOT-23-5 | 56,850 | $0.04 | One more Extended type |
+
+Rejected:
+
+- **74CBTLV3257, any maker** (plenty of stock): a single N-channel FET per channel with no charge pump. TI's
+  datasheet (SCDS040N) specifies on-resistance only up to a 2.4 V input (10–15 Ω there, 5 Ω at 0 V); such switches
+  stop passing a high at about VCC minus a FET threshold, around 2.3–2.5 V at 3.3 V. The ST7789's VIH is
+  0.7 × VDDI = 2.31 V: no margin.
+- **TS3A44159, DG2788, RS2105, SGM3005**: low resistance but tens to hundreds of pF; audio switches, too slow for SPI.
+- **74LVC157 / 74LVC257** (logic muxes): one direction only, so they can't switch the card's D0 back to two hosts.
+  The '157 (C6068) would do for U_LCD alone.
+- **16-channel parts** (TS3L501E, SN74CBTLV16211): out of stock or nearly, 42–56 pins. The plan needs 8 channels.
+- **CD74HC4067**: a 1-of-16 analog mux (one channel), not a 16-wide switch.
+- **Basic or Preferred Extended**: no fast 2:1 switch exists in either tier. The nearest is the 74HC245 (C5625,
+  Preferred Extended) used as an output-enabled buffer for U_LCD, and only if the LCD runs near 12 MHz (74HC at 3.3 V
+  is good to about 20–30 MHz; not checked against its datasheet, which didn't download).
+
+Cost: the TMUX1574 is one new Extended part type (about $3 per order); about $1.35 a board for the two. If L1 is
+hand-soldered or comes pre-ordered, the order's Extended count stays at 7.
+
+## Pins
+
+Keep the FM-1 bus watcher on GPIO19–22 (moved there from GPIO2–5 on 2026-12-12: the left side of the QFN, away from
+J2/J3, left nets unrouted), and the UART on GPIO0–1, the mic on GPIO8–10, CARD_DET on GPIO11.
+
+| Use | GPIO (candidates) | Notes |
+|---|---|---|
+| Card, SPI host via U_SD B side: CLK, MOSI, MISO, CS | 12–15 | Freed by dropping the 4-bit SD bus; the card stays in the same corner |
+| LCD via U_LCD B side: SCK, MOSI, D/C, CS | 16, 17, 23, 24 (or others near J3) | PIO, so any pins. GPIO23–25 aren't usable on a Pico 2 for bring-up |
+| SEL_SD, SEL_LCD | 6, 7 | GPIO6 is the unused EXT_SEL pad today |
+| Spare | 2–5, 25–29 | GPIO26 stays SPARE_ADC0 |
+
+## What changes
+
+- **Board:** add U_SD, U_LCD, a 100 nF on each VDD (the datasheet asks for 0.1–10 µF), the inverter, the LCD_CS
+  pull-up and two 4.7k SEL pull-downs. Remove the 4-bit SD link's
+  22 Ω and most of its 10k pull-ups. Full re-place and reroute: the current routed board, its DRC fixes and most of
+  `human_todo.md` go.
+- **RP2354 firmware:** remove the SD-card emulation (SPI target as a card, CMD56 server, read-ahead, the PIO and DMA
+  bus paths, their tests). Add: the magic-knock watcher, switch control, an ST7789 driver and renderer, a command and
+  mic protocol on the LCD's chip select, the card as an SPI host (USB card reader).
+- **FM-1 side:** `firmware/common/fmx_client.c` hooks the FM-1's LCD driver instead of its SD driver. Stock firmware
+  needs nothing.
+
+## Open questions
+
+1. **The FM-1's LCD clock** (J12 pin 4, scope). 12 MHz or 60 MHz decides how much stock-firmware LCD work the RP2354
+   can capture, and whether a 74HC part would ever do.
+2. **Can the FM-1 read PC8 as SPI1 MISO while PC7 (LCD CS) is low?** The mic in GPU mode depends on it. Today's design
+   only assumes MISO while the card is selected.
+3. **U_SD stays (decided 2026-12-13).** The second TMUX1574 is the same part type, so it adds no feeder fee, only
+   about $0.67 a board. Without it, the RP2354 could still reach the card when the board is out of the FM-1, through
+   GPIO19–22 (GPIO19 drives the inverter; CLK and MOSI through the 330 Ω). With it, the RP2354 gets full-speed
+   access, and access while in the FM-1. Sharing the card inside the FM-1 needs new firmware on both sides: only one
+   may have the FAT mounted, and stock firmware never expects the card to go away.
+4. **J12 pins 6, 8, 9** are still unprobed. A spare one would make a cleaner GPU-mode request line than the knock.
+
+## Datasheets checked (2026-12-13)
+
+- TMUX1574: `docs/parts/TMUX1574_TI_datasheet.pdf` (TI SCDS391C). Truth table, pin functions, 6 MΩ logic
+  pull-downs, VIH 1.2 V, RON, timing.
+- ST7789V: `docs/parts/ST7789V_Sitronix_datasheet.pdf`. VIH 0.7 × VDDI, 4-line SPI write cycle 66 ns minimum.
+- SN74CB3Q3257 (TI SCDS135F): rail-to-rail by charge pump; function table. SN74CBTLV3257 (TI SCDS040N): RON only
+  specified to a 2.4 V input. Neither saved here.
+- RP2350 datasheet appendix D.5.1, erratum RP2350-E9 (in `docs/parts/rp2350/`).
+
+Side note for the **current** board: R1, the 47k pull-down on LCD_CS (GPIO19), is weaker than E9's 8.2k. If the chip
+is an A2 and the FM-1 ever floats LCD_CS (in its own reset), GPIO19 can sit at about 2.2 V and read as "card
+selected", so the RP2354 drives J12-2 through R3's 150 Ω. Harmless (R3 limits the current, and the FM-1 isn't using
+the line then). **Done 2026-12-13:** R1 is now 4.7k (C25900) on the current board.
+
+## Compared with Gemini's version (2026-12-13)
+
+Same core (card on the FM-1 by default, m-card's inverter, LCD switch, always-on bus watching, LCD_CS pull-up,
+select lines defaulting to the FM-1). Differences taken here:
+
+- TMUX1574 or SN74CB3Q3257, not 74CBTLV3257 (the 3.3 V high problem above).
+- Switching takes up to 350 ns (TMUX1574 tTRAN), not "~3 ns"; the LCD_CS pull-up covers it.
+- 4.7k SEL pull-downs, not 10k (RP2350-E9 needs 8.2k or less).
+- The watcher stays on GPIO19–22, not GPIO0–3/5 (wrong side of the QFN; takes the UART).
+- Its snap-off expansion tab is left out: more board area in a tight tray, and Economic assembly takes one board,
+  not a panel. Spare GPIOs go to test pads.
