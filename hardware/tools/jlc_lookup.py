@@ -1,8 +1,11 @@
 """Look parts up in JLCPCB's assembly catalog (the same LCSC numbers), Basic parts first.
 
-    python3 hardware/tools/jlc_lookup.py "100nF" 0603          # keyword, optional package filter
-    python3 hardware/tools/jlc_lookup.py --code C41378174       # one part by LCSC number
-    python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5 10   # parts cost per board
+    python3 jlc_lookup.py "100nF" 0603          # keyword, optional package filter
+    python3 jlc_lookup.py --code C41378174       # one part by LCSC number
+    python3 jlc_lookup.py --cost path/to/bom.csv 5 10   # parts cost per board
+
+The --cost CSV needs the columns LCSC, Qty, Comment and Designator (one row per part), as KiCad's JLCPCB BOM has.
+The same file is in mvwavefm1 (hardware/tools/) and air_quality (tools/): keep the two copies identical.
 
 An LCSC number (--code, --cost, or a keyword like C3659325) is looked up on JLCPCB's part-detail endpoint, the one its
 part pages use: the search endpoint leaves out parts in some catalog states (the SGP41 on 2026-12-12: in stock and
@@ -16,6 +19,18 @@ PCBA type: "econ" parts go on Economic or Standard assembly, "std-only" parts on
 smaller, BGAs, some LGAs such as the ICS-43434: a part page's "PCBA Type: Standard Only"). From the catalog's
 componentProductType: 0 and 2 checked against part pages (2026-12-12); anything else shows as "pcba?". --cost names
 the parts that keep a board off Economic assembly, and any part short of stock for the run.
+
+Library: "basic", "pref-ext" (Preferred Extended: no feeder fee on Economic assembly) or "extended". "ext?" means
+an Extended part whose preferred flag is unknown: only search returns it, and search didn't find the part. --cost
+counts those as Extended; check the part page.
+
+Out of stock: "In Stock: 0" on JLCPCB isn't the end. --code and --cost say whether the part can be pre-ordered (bought
+now into My Parts Lib, arriving later), from what quantity and at what price. A part that can't be bought at all shows
+NOT BUYABLE.
+
+Idle parts: other customers' surplus, resold through JLCPCB (jlcpcb.com/help/article/instructions-for-reselling-idle-
+components). --code shows them for the part, and --cost for any part short of stock. They aren't in the catalog's
+stock count; buy them before the PCBA order, and they wait in My Parts Lib.
 """
 import json
 import sys
@@ -24,6 +39,8 @@ import urllib.request
 URL = "https://jlcpcb.com/api/overseas-pcb-order/v1/shoppingCart/smtGood/selectSmtComponentList"
 DETAIL_URL = "https://cart.jlcpcb.com/shoppingCart/smtGood/getComponentDetail?componentCode="
 UA = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+IDLE_URL = ("https://jlcpcb.com/api/overseas-smt-component-order-platform/v1/overseasSmtComponentOrder/smtIdleOrderWeb/"
+            "selectSmtIdlePublishStock")
 
 
 def search(keyword, pages=2, size=50):
@@ -36,6 +53,29 @@ def search(keyword, pages=2, size=50):
         if page * size >= data["total"]:
             break
     return out
+
+
+def idle(code):
+    """other customers' surplus of a part, listed for resale on JLCPCB ("idle parts"): (pieces available, lowest
+    price each, listings). The endpoint the part pages use (found in the site's JavaScript, 2026-12-13; undocumented,
+    no login needed). These parts are bought first and kept in My Parts Lib, then used in a PCBA order"""
+    body = json.dumps({"componentCode": code, "pageNum": 1, "pageSize": 50}).encode()
+    req = urllib.request.Request(IDLE_URL, body, {"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
+    try:
+        lst = json.load(urllib.request.urlopen(req, timeout=30))["data"]["list"] or []
+    except Exception:
+        return None
+    lst = [i for i in lst if (i.get("availableStockNum") or 0) > 0]
+    prices = [p["finalSalePrice"] for i in lst for p in i.get("priceList") or [] if p.get("finalSalePrice")]
+    return sum(i["availableStockNum"] for i in lst), (min(prices) if prices else None), len(lst)
+
+
+def idle_text(code):
+    r = idle(code)
+    if r is None:
+        return "idle parts: lookup failed"
+    n, low, k = r
+    return f"idle parts: {n} from {k} sellers, from ${low:.4f}" if n else "idle parts: none listed"
 
 
 def detail(code):
@@ -61,18 +101,39 @@ def is_code(s):
     return len(s) > 1 and s[0] in "Cc" and s[1:].isdigit()
 
 
-def price(item, qty):
+def price(item, qty, key="componentPrices"):
     best = None
-    for p in item.get("componentPrices") or []:
+    for p in sorted(item.get(key) or [], key=lambda p: p["startNumber"]):
         if p["startNumber"] <= qty:
             best = p["productPrice"]
     return best
 
 
+def preorder(item):
+    """(minimum, price each at the minimum) to pre-order a part into My Parts Lib, or None if it can't be bought.
+    From the part pages (checked 2026-12-13 on C42411119: "In Stock: 0, Minimum: 31", and pre-order offered):
+    isBuyComponent "1" means it can be bought even at 0 stock; preMinPurchaseNum is the minimum then, and
+    buyComponentPrices the price list (unsorted). canPresaleNumber says nothing useful (search gave -8 for that part)"""
+    if item.get("isBuyComponent") != "1":
+        return None
+    n = item.get("preMinPurchaseNum") or item.get("minPurchaseNum") or 1
+    return n, price(item, n, "buyComponentPrices") or price(item, n)
+
+
+def preorder_text(item):
+    if item.get("isBuyComponent") != "1":
+        return "pre-order: no" + (f' ({item["noBuyReason"]})' if item.get("noBuyReason") else "")
+    n, each = preorder(item)
+    return f"pre-order: yes, from {n} at ${each or 0:.4f} each (into My Parts Lib)"
+
+
 def lib(item):
     if item["componentLibraryType"] == "base":
         return "basic"
-    return "pref-ext" if item.get("preferredComponentFlag") else "extended"
+    flag = item.get("preferredComponentFlag")
+    if flag is None:  # the detail endpoint lacks it, and search didn't return the part
+        return "ext?"
+    return "pref-ext" if flag else "extended"
 
 
 def pcba(item):
@@ -82,7 +143,7 @@ def pcba(item):
 
 def rank(item):
     ok = item["stockCount"] > 0 and item.get("isBuyComponent") == "1"
-    return (not ok, {"basic": 0, "pref-ext": 1, "extended": 2}[lib(item)], price(item, 10) or 9e9)
+    return (not ok, {"basic": 0, "pref-ext": 1, "ext?": 2, "extended": 2}[lib(item)], price(item, 10) or 9e9)
 
 
 def row(item):
@@ -110,8 +171,9 @@ def by_code(code):
     hits = [i for i in search(code, pages=1) if i["componentCode"] == code]
     if item is None:
         return hits[0] if hits else None
-    if hits and "preferredComponentFlag" not in item:
-        item["preferredComponentFlag"] = hits[0].get("preferredComponentFlag")
+    for k in ("preferredComponentFlag", "buyComponentPrices"):  # only search has these
+        if hits and item.get(k) is None:
+            item[k] = hits[0].get(k)
     return item
 
 
@@ -136,7 +198,7 @@ def cost(bom_path, runs):
                 continue
             n = int(l["Qty"]) * boards
             total += (price(i, n) or 0) * n
-            if lib(i) == "extended":
+            if lib(i) in ("extended", "ext?"):
                 ext.add(l["LCSC"])
         print(f"{boards} boards: parts ${total:.2f} (${total / boards:.2f} per board), "
               f"{len(ext)} Extended part types (JLCPCB adds a feeder fee per type, about $3 each)")
@@ -144,12 +206,21 @@ def cost(bom_path, runs):
                  for l in lines if items.get(l["LCSC"]) and items[l["LCSC"]]["stockCount"] < int(l["Qty"]) * boards]
         if short:
             print(f"  SHORT of stock for {boards}: " + ", ".join(short) + " (JLCPCB also orders a few extras)")
+            for l in lines:
+                i = items.get(l["LCSC"])
+                if i and i["stockCount"] < int(l["Qty"]) * boards:
+                    print(f'    {l["Designator"]} {l["LCSC"]}: {preorder_text(i)}; {idle_text(l["LCSC"])}')
     std = [f'{l["Designator"]} {l["LCSC"]}' for l in lines if items.get(l["LCSC"]) and pcba(items[l["LCSC"]]) != "econ"]
     print("PCBA type: " + ("every part can go on Economic assembly" if not std else
                            "Standard assembly needed for: " + ", ".join(std)))
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        sys.exit(0 if len(sys.argv) > 1 else 2)
+    if sys.argv[1] == "--cost" and len(sys.argv) < 3 or sys.argv[1] == "--code" and len(sys.argv) < 3:
+        sys.exit(f"{sys.argv[1]} needs an argument; see --help")
     if sys.argv[1] == "--cost":
         cost(sys.argv[2], [int(a) for a in sys.argv[3:]] or [5])
         sys.exit()
@@ -162,3 +233,7 @@ if __name__ == "__main__":
         print(f'{r["lcsc"]:>10} {r["lib"]:9} {r["pcba"]:8} {r["stock"]:>8} ${r["p1"]}/{r["p10"]} {r["model"]} [{r["package"]}] {r["brand"]}'
               f'{"" if r["buyable"] else " NOT BUYABLE"}{" (catalog status: " + r["status"] + ")" if r["status"] else ""}'
               f'\n{"":12}{r["describe"]}')
+        if sys.argv[1] == "--code":
+            if not r["stock"]:
+                print(f'{"":12}{preorder_text(hit)}')
+            print(f'{"":12}{idle_text(r["lcsc"])}')
