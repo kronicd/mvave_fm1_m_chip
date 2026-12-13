@@ -50,8 +50,10 @@ J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "M
 # J3 carries the panel side of them (LCD_*_P); J12 pins 1, 6-10 still pass straight through.
 LCD_SIDE = {"FM_MISO_DC": "LCD_DC_P", "LCD_CS": "LCD_CS_P", "FM_CLK": "LCD_SCK_P", "FM_MOSI": "LCD_MOSI_P"}
 J3_BY_PLACE = {k: LCD_SIDE.get(v, v) for k, v in J12_BY_PLACE.items()}
-TSSOP16 = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
-TMUX1574 = "C2673443"                     # (TI TMUX1574PWR: 18,769 at JLCPCB, 2026-12-13; switch_plan.md)
+UQFN16 = "Package_DFN_QFN:UQFN-16_1.8x2.6mm_P0.4mm"
+TMUX1574 = "C2673120"                     # (TI TMUX1574RSVR, UQFN-16 1.8 x 2.6 mm: 600 at JLCPCB, 2026-12-13. Was the
+                                          # TSSOP-16 TMUX1574PWR, C2673443: 32 mm^2 with its leads, this 4.7. The
+                                          # TECH PUBLIC TPTMUX1574RSVR, C56302543, has another pinout: switch_plan.md)
 
 
 def R(ref, value, a, b, group, lcsc="", fp=None):
@@ -103,21 +105,22 @@ PARTS = [
     # erratum E9 holds a floating pin at about 2.2 V against anything weaker than 8.2k. So a blank or crashed RP2354
     # leaves both on the FM-1: a plain SD board, as m-card.
     # U8, the LCD switch: D = the panel (J3), A = the FM-1 (J2), B = the RP2354's SPI0 (GPIO2-5)
-    ("U8", "Analog_Switch:TMUX1574PW", "TMUX1574PWR", TSSOP16, TMUX1574, "switch", {
-        "1": "SEL_LCD", "2": "LCD_CS", "3": "RP_LCD_CS", "4": "LCD_CS_P",
-        "5": "FM_MISO_DC", "6": "RP_LCD_DC", "7": "LCD_DC_P", "8": "GND",
-        "9": "LCD_SCK_P", "10": "RP_LCD_SCK", "11": "FM_CLK",
-        "12": "LCD_MOSI_P", "13": "RP_LCD_MOSI", "14": "FM_MOSI", "15": "GND", "16": "3V3"}),
+    # (pins by name: the UQFN's numbers aren't the TSSOP's)
+    ("U8", "Analog_Switch:TMUX1574RSV", "TMUX1574RSVR", UQFN16, TMUX1574, "switch", {
+        "SEL": "SEL_LCD", "S1A": "LCD_CS", "S1B": "RP_LCD_CS", "D1": "LCD_CS_P",
+        "S2A": "FM_MISO_DC", "S2B": "RP_LCD_DC", "D2": "LCD_DC_P", "GND": "GND",
+        "D3": "LCD_SCK_P", "S3B": "RP_LCD_SCK", "S3A": "FM_CLK",
+        "D4": "LCD_MOSI_P", "S4B": "RP_LCD_MOSI", "S4A": "FM_MOSI", "~{EN}": "GND", "VDD": "3V3"}),
     C("C34", "100nF", "3V3", "GND", "switch"),
     R("R35", "4.7k", "SEL_LCD", "GND", "switch"),
     R("R34", "10k", "LCD_CS_P", "3V3", "switch"),      # (keeps the panel deselected while U8 switches)
     # U9, the card switch: D = the card in SPI mode (CLK, DI = CMD, DO = DAT0, CS = DAT3), A = the FM-1 as m-card
     # wires it, B = the RP2354's SPI1 (GPIO12-15). The card stays in SPI mode for both hosts (no power cycle).
-    ("U9", "Analog_Switch:TMUX1574PW", "TMUX1574PWR", TSSOP16, TMUX1574, "switch", {
-        "1": "SEL_SD", "2": "FM_CLK", "3": "RP_SD_CLK", "4": "SD_CLK",
-        "5": "FM_MOSI", "6": "RP_SD_MOSI", "7": "SD_CMD", "8": "GND",
-        "9": "SD_DAT0", "10": "RP_SD_MISO", "11": "SD_DO_FM",
-        "12": "SD_DAT3", "13": "RP_SD_CS", "14": "SD_CS_FM", "15": "GND", "16": "3V3"}),
+    ("U9", "Analog_Switch:TMUX1574RSV", "TMUX1574RSVR", UQFN16, TMUX1574, "switch", {
+        "SEL": "SEL_SD", "S1A": "FM_CLK", "S1B": "RP_SD_CLK", "D1": "SD_CLK",
+        "S2A": "FM_MOSI", "S2B": "RP_SD_MOSI", "D2": "SD_CMD", "GND": "GND",
+        "D3": "SD_DAT0", "S3B": "RP_SD_MISO", "S3A": "SD_DO_FM",
+        "D4": "SD_DAT3", "S4B": "RP_SD_CS", "S4A": "SD_CS_FM", "~{EN}": "GND", "VDD": "3V3"}),
     C("C32", "100nF", "3V3", "GND", "switch"),
     R("R33", "4.7k", "SEL_SD", "GND", "switch"),
     R("R32", "150", "SD_DO_FM", "FM_MISO_DC", "switch"),   # (the card's DO onto J12-2, m-card v1.1's 150R)

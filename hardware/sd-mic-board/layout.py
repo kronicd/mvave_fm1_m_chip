@@ -282,18 +282,18 @@ def build(L):
     # The switches (switch_plan.md): U8 the LCD's, U9 the card's; A side = the FM-1, B side = the RP2354
     # =================================================================================================================
     def switch(ref, x, y, cap, sel_r):
+        """a TMUX1574, by pin name (its package decides the numbers)"""
         L.at_xy(ref, x, y)
-        for k, d in (("4", "left"), ("7", "left"), ("9", "left"), ("12", "left"), ("1", "left"),
-                     ("2", "right"), ("3", "right"), ("5", "right"), ("6", "right"), ("10", "right"),
-                     ("11", "right"), ("13", "right"), ("14", "right")):
-            L.tag(f"{ref}.{k}", L.parts[ref][6][k], d, 7.62)
-        L.rail("GND", f"{ref}.15", "left", 2.54)          # (~EN low: always on)
-        L.rail("3V3", f"{ref}.16", "up")
-        gnd(f"{ref}.8")
+        num = {p["name"]: p["number"] for p in L.syms[L.parts[ref][1]][1]}
+        for name in ("D1", "D2", "D3", "D4", "SEL", "S1A", "S1B", "S2A", "S2B", "S3A", "S3B", "S4A", "S4B"):
+            L.tag(f"{ref}.{num[name]}", L.parts[ref][6][num[name]], L.pinout(ref, num[name]), 7.62)
+        L.rail("GND", f"{ref}.{num['~{EN}']}", L.pinout(ref, num["~{EN}"]), 2.54)   # (~EN low: always on)
+        L.rail("3V3", f"{ref}.{num['VDD']}", "up")
+        gnd(f"{ref}.{num['GND']}")
         L.put(cap, "1", (x + 30, y - 18), "up")
         L.rail("3V3", f"{cap}.1", "up")
         gnd(f"{cap}.2")
-        sel = L.parts[ref][6]["1"]
+        sel = L.parts[ref][6][num["SEL"]]
         L.put(sel_r, pin_on(sel_r, sel), (x - 30, y + 24), "up")
         L.tag(f"{sel_r}.{pin_on(sel_r, sel)}", sel, "up", 2.54)
         gnd(f"{sel_r}.{'2' if pin_on(sel_r, sel) == '1' else '1'}")
