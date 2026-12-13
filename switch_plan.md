@@ -1,8 +1,40 @@
-# Switch plan: a possible redesign (proposal, 2026-12-13)
+# Switch plan: the switching redesign (2026-12-13)
 
-**Status: an idea, nothing changed.** The board in `hardware/sd-mic-board/` is still the design. This file records
-a redesign we looked at: bus switches decide what talks to what, so the RP2354 no longer has to pretend to be the SD
-card, and it can take over the display.
+**Status: in progress on `main`.** The schematic (`hardware/sd-mic-board/netlist.py`) is the switching design, ERC
+clean, and the PCB has a rough placement on a plain rectangle, not routed. The design before it (the RP2354 as the
+SD card, Optimist's outline, routed) is on the **`pre-switching`** branch. The firmware (`firmware/addon/`) is still
+the pre-switching one: its pins (`pins.h`) don't match this schematic.
+
+Bus switches decide what talks to what, so the RP2354 no longer has to pretend to be the SD card, and it can take
+over the display.
+
+## As built on main (2026-12-13)
+
+What the schematic has now, where it differs from or adds to the plan below:
+
+- **U8** (the LCD switch) and **U9** (the card switch): TMUX1574PWR (C2673443), ~EN tied low, SEL pulled down by
+  4.7k (R35, R33), a 100 nF each. A side = the FM-1, B side = the RP2354, D = the panel (J3) or the card (J1).
+- **The card's CS** comes from **U10, a 74LVC1G04** (SN74LVC1G04DBVR-JSM, C49365647), not a 2N7002 and a pull-up:
+  the card has to let go of the shared bus as soon as the FM-1 selects the LCD, and a pull-up rises in hundreds of
+  ns. One more Extended part type (about $3 an order).
+- **The card's DO** reaches J12-2 through **R32**, 150 Ω (m-card v1.1's value). R34 (10k) holds the panel's CS high
+  while U8 switches.
+- **Pins:** the LCD on SPI0 (GPIO2 SCK, 3 TX, 4 D/C, 5 CSn); the card on SPI1 (GPIO12 RX, 13 CSn, 14 SCK, 15 TX);
+  SEL_SD GPIO6, SEL_LCD GPIO7; the FM-1's bus still watched on GPIO19-22; the mic on GPIO8-10, CARD_DET 11, LED 18.
+  Hardware SPI blocks for both, so the LCD can run at the ST7789's full rate without PIO.
+- **The snap-off USB tab:** the USB-A edge plug (J4), its ESD array (U6) and the BOOTSEL / RESET buttons on a tab
+  joined by two 3 mm bridges with mouse bites (0.5 mm holes, 0.8 mm pitch) and a copper keep-out over them. Its
+  10-way socket **J5** faces the board's **J6** across the 2 mm slot: a short 0.5 mm FFC, contact n to contact n,
+  programs the board after the tab is off (1 GND, 2 VBUS, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO,
+  10 GND). The tab's nets are its own (TAB_*), so DRC doesn't ask for copper across the break. The LDO and the
+  ideal diode stay on the board. Check the cable type (same-side or opposite-side contacts) against the two
+  sockets' orientation before ordering one.
+- **The expansion socket J7** (10-way FPC): 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25, 7 GPIO26/ADC0,
+  8 GPIO27/ADC1, 9 GPIO28/ADC2, 10 GND. GPIO16/17: I2C0, UART0, or SPI0's RX/CSn; GPIO26/27: I2C1.
+- All three new sockets are the J2 part (XUNPU FPC-05F-10PH15, C2856816, 14,595 in stock): no new part type.
+- **The PCB:** a 60 × 40 mm rectangle plus the tab, four layers as before, parts placed by `layout_pcb.py place`
+  (the card's opening on the bottom edge, J2 / J3 at the left as before, J7 at the top, the RP2354's copied corner).
+  Not routed.
 
 ## Why
 

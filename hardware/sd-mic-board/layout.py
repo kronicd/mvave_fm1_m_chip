@@ -8,7 +8,7 @@ label appears only where a net leaves its block.
 
 
 def build(L):
-    L.paper = "A3"
+    L.paper = "A2"                               # (A3 until 2026-12-13: the switches needed room)
     OPP = {"up": "down", "down": "up", "left": "right", "right": "left"}
 
     def flag(ref, node, d):
@@ -88,10 +88,9 @@ def build(L):
     L.put("R16", "1", (left - 12, ry), "down")
     L.put("TP15", "1", (left - 21, ry), "down")
     L.put("C26", "1", (left - 30, ry), "up")
-    L.put("SW2", "1", (left - 40, ry), "up")
+    L.label("RUN", (left - 40, ry), "left")      # (to J6, the USB tab's cable: the RESET button is on the tab)
     L.rail("3V3", "R16.2", "up")
     gnd("C26.2")
-    gnd("SW2.2")
 
     # --- USB: D+ and D- cross once, then series resistors, test points, on to the plug -------------------------------
     y_dp, y_dm = 129.0, 141.0
@@ -115,8 +114,7 @@ def build(L):
     L.wire((left - 3, by), "R10.1")
     nb = (left - 8.5 - 7.62 - 6, by)
     L.wire("R10.2", nb, (nb[0] - 12, by))
-    L.put("SW1", "1", nb, "up")
-    gnd("SW1.2")
+    L.label("BOOTSEL", nb, "right")              # (to J6: the BOOTSEL button is on the USB tab)
     L.put("TP10", "1", (nb[0] - 12, by), "right")
 
     # --- crystal: XIN and XOUT (through R11) either side of Y1, 15 pF to ground -----------------------------------------
@@ -142,6 +140,8 @@ def build(L):
     L.wire("U3.24", "TP13.1")
     L.put("TP14", "1", (left - 12, P("25")[1]), "right")
     L.wire("U3.25", "TP14.1")
+    L.label("SWCLK", L.pt("TP13.1"), "left")     # (also on J6, to the USB tab's test pads)
+    L.label("SWDIO", L.pt("TP14.1"), "left")
 
     # --- GPIO side: test points and the LED wired, everything else out on a label -------------------------------------
     def out(pin, net, n=5.08):
@@ -151,26 +151,33 @@ def build(L):
     L.wire("U3.2", "TP16.1")
     L.put("TP17", "1", (right + 16, P("3")[1]), "left")
     L.wire("U3.3", "TP17.1")
-    out("31", "LCD_CS")                          # (GPIO19..22: the FM-1's SPI, netlist.py)
+    out("31", "LCD_CS")                          # (GPIO19..22: the FM-1's SPI, watched, netlist.py)
     out("32", "MCU_CLK")
     out("33", "MCU_MOSI")
     out("34", "MCU_MISO")
-    L.put("TP18", "1", (right + 5, P("9")[1]), "left")
-    L.wire("U3.9", "TP18.1")
+    out("4", "RP_LCD_SCK")                       # (GPIO2..5: SPI0 to the LCD, through U8)
+    out("5", "RP_LCD_MOSI")
+    out("7", "RP_LCD_DC")
+    out("8", "RP_LCD_CS")
+    out("9", "SEL_SD")                           # (GPIO6, 7: the switches' selects)
+    out("10", "SEL_LCD")
     out("12", "MIC_SD")
     out("13", "MIC_SCK")
     out("14", "MIC_WS")
     out("15", "CARD_DET")
-    out("16", "SDIO_CLK_MCU")
-    out("17", "SDIO_CMD")
-    out("18", "SDIO_D0")
-    out("19", "SDIO_D1")
-    out("27", "SDIO_D2")
-    out("28", "SDIO_D3")
+    out("16", "RP_SD_MISO")                      # (GPIO12..15: SPI1 to the card, through U9)
+    out("17", "RP_SD_CS")
+    out("18", "RP_SD_CLK")
+    out("19", "RP_SD_MOSI")
     # LED: GPIO18 -> R14 -> LED -> ground
     ly2 = P("29")[1]
-    L.put("TP19", "1", (right + 5, P("40")[1]), "left")
-    L.wire("U3.40", "TP19.1")
+    out("40", "SPARE_ADC0")                      # (GPIO26..28, 16, 17, 24, 25: the expansion socket J7)
+    out("41", "EXP_ADC1")
+    out("42", "EXP_ADC2")
+    out("27", "EXP_GPIO16")
+    out("28", "EXP_GPIO17")
+    out("36", "EXP_GPIO24")
+    out("37", "EXP_GPIO25")
     lx = right + 30                              # (right of the GPIO19..22 labels below pin 29, so the LED's wire
     L.wire("U3.29", (lx, ly2), (lx, ly2 + 9))     # can't touch their ends)
     L.put("R14", "1", (lx, ly2 + 9), "left")
@@ -188,12 +195,18 @@ def build(L):
     x2, x3, y1 = 322.0, 382.0, 28.0
     L.put("J2", "1", (x2, y1), "right", mirror=True)
     L.put("J3", "1", (x3, y1), "left")
-    for k in range(1, 11):
-        L.wire(f"J2.{k}", f"J3.{k}")
-    mid = (x2 + x3) / 2
     # (the sockets' pin k is J12's pin 11 - k: they sit turned on the board, wired by place, netlist.py)
-    for k, net in ((9, "FM_MISO_DC"), (8, "LCD_CS"), (7, "FM_CLK"), (6, "FM_MOSI"), (5, "J12_6"), (4, "3V3_FM1"),
-                   (3, "J12_8"), (2, "J12_9")):
+    # The LCD's four SPI lines (pins 6-9) go through U8, the LCD switch: J2 has the FM-1's side, J3 the panel's
+    switched = {9: ("FM_MISO_DC", "LCD_DC_P"), 8: ("LCD_CS", "LCD_CS_P"), 7: ("FM_CLK", "LCD_SCK_P"),
+                6: ("FM_MOSI", "LCD_MOSI_P")}
+    for k in range(1, 11):
+        if k in switched:
+            L.tag(f"J2.{k}", switched[k][0], "right", 7.62)
+            L.tag(f"J3.{k}", switched[k][1], "left", 7.62)
+        else:
+            L.wire(f"J2.{k}", f"J3.{k}")
+    mid = (x2 + x3) / 2
+    for k, net in ((5, "J12_6"), (4, "3V3_FM1"), (3, "J12_8"), (2, "J12_9")):
         L.label(net, (mid - 6, y1 + 2.54 * (k - 1)), "right")
     L.rail("GND", (mid, y1), "up")
     L.rail("GND", (mid, y1 + 22.86), "down")
@@ -232,23 +245,21 @@ def build(L):
     L.frame(296, 20, 405, 142, "FM-1 side")
 
     # =================================================================================================================
-    # The card, owned by the MCU
+    # The card, in SPI mode behind U9
     # =================================================================================================================
     jx, jy = 388.0, 170.0
     L.put("J1", "5", (jx - 22.86, jy), "left")
     px = jx - 22.86
-    for key, net in (("1", "SDIO_D2"), ("2", "SDIO_D3"), ("3", "SDIO_CMD"), ("7", "SDIO_D0"), ("8", "SDIO_D1"), ("9", "CARD_DET")):
+    for key, net in (("1", "SD_DAT2"), ("2", "SD_DAT3"), ("3", "SD_CMD"), ("5", "SD_CLK"), ("7", "SD_DAT0"),
+                     ("8", "SD_DAT1"), ("9", "CARD_DET")):
         L.tag(f"J1.{key}", net, "left", 5.08)
     L.rail("3V3", "J1.4", "left", 2.54)
     L.rail("GND", "J1.6", "left", 2.54)
-    L.put("R20", "2", (px - 12, jy), "right")
-    L.wire("J1.5", "R20.2")
-    L.tag("R20.1", "SDIO_CLK_MCU", "left", 3)
     e = L.stub("J1.SH", "right", 2.54)
     gnd(e)
     # pull-ups on a common 3.3 V line
     bx, by0 = 306.0, 196.0
-    rows = (("R21", "SDIO_CMD"), ("R22", "SDIO_D0"), ("R23", "SDIO_D1"), ("R24", "SDIO_D2"), ("R25", "SDIO_D3"),
+    rows = (("R21", "SD_CMD"), ("R22", "SD_DAT0"), ("R23", "SD_DAT1"), ("R24", "SD_DAT2"), ("R25", "SD_DAT3"),
             ("R26", "CARD_DET"))
     for i, (ref, net) in enumerate(rows):
         y = by0 + 7.0 * i
@@ -266,6 +277,47 @@ def build(L):
     L.rail("3V3", "C31.1", "up")
     gnd("C31.2")
     L.frame(296, 146, 405, 252, "SD card")
+
+    # =================================================================================================================
+    # The switches (switch_plan.md): U8 the LCD's, U9 the card's; A side = the FM-1, B side = the RP2354
+    # =================================================================================================================
+    def switch(ref, x, y, cap, sel_r):
+        L.at_xy(ref, x, y)
+        for k, d in (("4", "left"), ("7", "left"), ("9", "left"), ("12", "left"), ("1", "left"),
+                     ("2", "right"), ("3", "right"), ("5", "right"), ("6", "right"), ("10", "right"),
+                     ("11", "right"), ("13", "right"), ("14", "right")):
+            L.tag(f"{ref}.{k}", L.parts[ref][6][k], d, 7.62)
+        L.rail("GND", f"{ref}.15", "left", 2.54)          # (~EN low: always on)
+        L.rail("3V3", f"{ref}.16", "up")
+        gnd(f"{ref}.8")
+        L.put(cap, "1", (x + 30, y - 18), "up")
+        L.rail("3V3", f"{cap}.1", "up")
+        gnd(f"{cap}.2")
+        sel = L.parts[ref][6]["1"]
+        L.put(sel_r, pin_on(sel_r, sel), (x - 30, y + 24), "up")
+        L.tag(f"{sel_r}.{pin_on(sel_r, sel)}", sel, "up", 2.54)
+        gnd(f"{sel_r}.{'2' if pin_on(sel_r, sel) == '1' else '1'}")
+
+    sx, sy = 460.0, 60.0
+    switch("U8", sx, sy, "C34", "R35")
+    # the panel's CS held high (deselected) while U8 switches
+    L.put("R34", pin_on("R34", "LCD_CS_P"), (sx - 42, sy + 24), "down")
+    L.tag(f"R34.{pin_on('R34', 'LCD_CS_P')}", "LCD_CS_P", "down", 2.54)
+    L.rail("3V3", f"R34.{'2' if pin_on('R34', 'LCD_CS_P') == '1' else '1'}", "up")
+    L.frame(412, 20, 560, 110, "LCD switch (U8)")
+    sy2 = 160.0
+    switch("U9", sx, sy2, "C32", "R33")
+    series("R32", sx + 4, sy2 + 40, "SD_DO_FM", "FM_MISO_DC")     # (the card's DO onto J12-2, as m-card)
+    # U10: the card's CS = NOT LCD_CS
+    L.at_xy("U10", sx + 70, sy2 + 30)
+    L.tag("U10.2", "LCD_CS", "left", 5.08)
+    L.tag("U10.4", "SD_CS_FM", "right", 5.08)
+    L.rail("3V3", "U10.5", "up")
+    gnd("U10.3")
+    L.put("C33", "1", (sx + 85, sy2 + 15), "up")
+    L.rail("3V3", "C33.1", "up")
+    gnd("C33.2")
+    L.frame(412, 118, 560, 215, "Card switch (U9) and the card's CS (U10)")
 
     # =================================================================================================================
     # The mic
@@ -327,18 +379,26 @@ def build(L):
     # =================================================================================================================
     # USB for programming: the board's edge is the plug; ESD diode at the pads
     # =================================================================================================================
-    L.put("J4", "3", (112.0, y_dp), "right")
-    L.wire("R12.2", "J4.3")
-    L.wire("J4.2", (116.0, y_dp + 2.54), (116.0, y_dm), "R13.2")
-    L.wire("J4.1", (116.0, y_dp - 5.08), (116.0, y_dp - 10.16))
-    L.power("VBUS", (116.0, y_dp - 10.16), "down")
-    gnd("J4.4")
-    L.at_xy("U6", 70.0, 172.0)
-    L.tag("U6.1", "USB_DP_PAD", "left", 5.08)
-    L.tag("U6.3", "USB_DM_PAD", "left", 5.08)
-    L.rail("VBUS", "U6.5", "up")
-    gnd("U6.2")
-    L.frame(18, 104, 128, 200, "USB plug and ESD")
+    L.wire("R12.2", (tx - 40, y_dp))
+    L.wire("R13.2", (tx - 40, y_dm))
+
+    def socket(ref, x, y, nets):
+        """a 10-way FPC socket, pin 1 at (x, y), its pins out to the left: labels, or rails for the power nets"""
+        L.put(ref, "1", (x, y), "left")
+        for k in range(1, 11):
+            net = L.parts[ref][6][str(k)]
+            if net in ("GND", "3V3", "VBUS"):
+                L.rail(net, f"{ref}.{k}", "left", 5.08)
+            else:
+                L.tag(f"{ref}.{k}", net, "left", 7.62)
+        mp = L.parts[ref][6]["MP"]
+        if mp == "GND":
+            gnd(f"{ref}.MP")
+        else:
+            L.tag(f"{ref}.MP", mp, "down", 2.54)
+
+    socket("J6", 100.0, 140.0, None)
+    L.frame(18, 104, 128, 200, "Cable to the USB tab (J6)")
 
     # =================================================================================================================
     # USB power: 5 V to 3.3 V, onto the rail through an ideal diode (Q1, switched by VBUS through Q2)
@@ -377,3 +437,40 @@ def build(L):
     L.rail("VBUS", "R18.1", "up")
     gnd("R19.2")
     L.frame(18, 214, 128, 285, "USB power")
+
+    # =================================================================================================================
+    # The snap-off USB tab: the plug, ESD, the buttons, and J5 (its end of the cable to J6)
+    # =================================================================================================================
+    L.at_xy("J4", 40.0, 320.0)
+    for k in ("1", "2", "3"):
+        L.tag(f"J4.{k}", L.parts["J4"][6][k], "right", 7.62)
+    L.tag("J4.4", "TAB_GND", "down", 2.54)
+    L.at_xy("U6", 100.0, 325.0)
+    L.tag("U6.1", "TAB_DP", "left", 5.08)
+    L.tag("U6.3", "TAB_DM", "left", 5.08)
+    L.tag("U6.5", "TAB_VBUS", "up", 2.54)
+    L.tag("U6.2", "TAB_GND", "down", 2.54)
+    for i, (sw, net) in enumerate((("SW1", "TAB_BOOTSEL"), ("SW2", "TAB_RUN"))):
+        y = 355.0 + 12.0 * i
+        L.put(sw, "1", (40.0, y), "left")
+        L.tag(f"{sw}.1", net, "left", 5.08)
+        L.tag(f"{sw}.2", "TAB_GND", "right", 5.08)
+    for i, (tp, net) in enumerate((("TP20", "TAB_SWCLK"), ("TP21", "TAB_SWDIO"))):
+        x = 90.0 + 16 * i
+        L.put(tp, "1", (x, 362.0), "down")
+        L.tag(f"{tp}.1", net, "down", 2.54)
+    for i, (fl, net) in enumerate((("#FLG09", "TAB_VBUS"), ("#FLG10", "TAB_GND"))):
+        p = (60.0 + 24 * i, 392.0)
+        L.wire(p, (p[0] + 5.08, p[1]))
+        L.label(net, p, "left")
+        flag(fl, (p[0] + 5.08, p[1]), "right")
+    socket("J5", 180.0, 310.0, None)
+    L.frame(18, 292, 200, 405, "Snap-off USB tab: plug, ESD, buttons, J5 (cable to J6)")
+
+    # =================================================================================================================
+    # The expansion socket J7: spare RP2354 pins for add-ons
+    # =================================================================================================================
+    socket("J7", 290.0, 310.0, None)
+    L.put("TP19", "1", (240.0, 380.0), "down")
+    L.tag("TP19.1", "SPARE_ADC0", "down", 2.54)
+    L.frame(210, 292, 320, 405, "Expansion (J7)")

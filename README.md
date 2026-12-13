@@ -1,9 +1,10 @@
 # FM-1 SD + mic addon
 
 A plug-in board for the M-VAVE FM-1 that adds a microSD slot (like m-card / the Optimist SD board) and a
-microphone input. Status: draft schematic (ERC clean) and a first, autorouted PCB layout (`hardware/sd-mic-board/`)
-with one short connection still to route by hand; not reviewed, not ordered. RP2354
-firmware (`firmware/addon/`) builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
+microphone input. Status (2026-12-13): `main` is the **switching redesign** ([`switch_plan.md`](switch_plan.md)): ERC-clean
+schematic, rough unrouted placement on a rectangle with a snap-off USB tab. The earlier design, with its routed board,
+is on the `pre-switching` branch. Not reviewed, not ordered. The RP2354
+firmware (`firmware/addon/`), still written for the pre-switching board (its pins don't match `main`'s schematic), builds and passes its host tests, the FM-1 firmwares' own SD drivers, cycle-level PIO
 and DMA checks, and a cycle-cost check of core 1 on an emulated M33; not run on hardware. What's left is in
 [`todo.md`](todo.md); what needs a person before ordering is in [`human_todo.md`](human_todo.md).
 
@@ -21,7 +22,7 @@ hard part, and the options for it.
 |---|---|
 | `todo.md` | What's done and what's left: bring-up, board changes, decisions |
 | `human_todo.md` | The short list of what needs a person before ordering the boards |
-| `switch_plan.md` | A possible redesign (proposal only): bus switches put the card straight on the FM-1, and let the RP2354 take over the display |
+| `switch_plan.md` | The switching redesign, now on `main`: bus switches put the card straight on the FM-1 and let the RP2354 take over the display; the snap-off USB tab; the expansion socket |
 | `docs/FINDINGS.md` | Hardware facts relevant to this addon, mic options, open questions |
 | `docs/soc-ac791n/` | JieLi AC791N / AC7911B (the FM-1's SoC) docs from JieLi's SDK |
 | `docs/soc-ac791n/datasheet/` | AC7911B QFN-48 datasheet V1.3 (the FM-1's package), AC791N selection table |

@@ -1,5 +1,9 @@
 # SD + mic board: design (draft: schematic and a generated layout, not reviewed)
 
+> **2026-12-13: `main` is now the switching redesign** (bus switches, a snap-off USB tab, an expansion socket):
+> see [`switch_plan.md`](../../switch_plan.md), "As built on main". Much of this file describes the design before it,
+> which is on the `pre-switching` branch: the RP2354 as the SD card, the 4-bit SD link, Optimist's outline.
+
 **Status (2026-12-02):** schematic generated from `netlist.py`, net-checked by `make_schematic.py`, and ERC'd by
 KiCad 10 (`hardware/tools/erc.sh`): clean apart from J4's footprint library, which doesn't exist until J4's footprint
 is drawn. It has **not** been laid out (there is no `.kicad_pcb`), reviewed or built. Treat every value as a first

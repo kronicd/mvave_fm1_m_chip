@@ -46,6 +46,12 @@ J12 = {"1": "GND", "2": "FM_MISO_DC", "3": "LCD_CS", "4": "FM_CLK", "5": "FM_MOS
 # Both sockets sit turned (180 degrees) with their openings to the head's top edge, so the part's own pin n is J12's
 # pin 11 - n: wired by place, as Optimist's J2_AT / J3_AT. J12 pin n lands on the socket's n-th contact from the left.
 J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "MP": "GND"}
+# The switching design (switch_plan.md, 2026-12-13): the LCD's four SPI lines reach J3 through U8, the LCD switch, so
+# J3 carries the panel side of them (LCD_*_P); J12 pins 1, 6-10 still pass straight through.
+LCD_SIDE = {"FM_MISO_DC": "LCD_DC_P", "LCD_CS": "LCD_CS_P", "FM_CLK": "LCD_SCK_P", "FM_MOSI": "LCD_MOSI_P"}
+J3_BY_PLACE = {k: LCD_SIDE.get(v, v) for k, v in J12_BY_PLACE.items()}
+TSSOP16 = "Package_SO:TSSOP-16_4.4x5mm_P0.65mm"
+TMUX1574 = "C2673443"                     # (TI TMUX1574PWR: 18,769 at JLCPCB, 2026-12-13; switch_plan.md)
 
 
 def R(ref, value, a, b, group, lcsc="", fp=None):
@@ -75,21 +81,51 @@ PARTS = [
     ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact (from FM-1 J12)", FPC10_BOT,
      "C2856816", "fm1", dict(J12_BY_PLACE)),
     ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm top contact (LCD cable)", FPC10_TOP,
-     "C3446068", "fm1", dict(J12_BY_PLACE)),
+     "C3446068", "fm1", dict(J3_BY_PLACE)),
     T("TP1", "J12_6", "J12-6", "fm1"),
     T("TP2", "J12_8", "J12-8", "fm1"),
     T("TP3", "J12_9", "J12-9", "fm1"),
-    # No gates (2026-11-30, to save two Extended part types): the RP2354 reads LCD_CS itself. LCD_CS high = LCD not
-    # selected = the FM-1 is talking to "the card". R1 pulls it low (LCD selected, MCU idle) while the FM-1 resets.
+    # LCD_CS high = LCD not selected = the FM-1 is talking to the card. R1 pulls it low (LCD selected, card not)
+    # while the FM-1 resets. The RP2354 watches it on GPIO19 in every mode (switch_plan.md).
     # 4.7k, not 47k (2026-12-13): RP2350 erratum E9 (A2 chips) holds a floating input at about 2.2 V against anything
     # weaker than 8.2k. 0.7 mA from the FM-1's pin while it drives LCD_CS high.
     R("R1", "4.7k", "LCD_CS", "GND", "fm1"),
-    # The MCU drives MCU_MISO only while LCD_CS is high (firmware: PIO pindirs). R3 limits the current if it ever
-    # drives while the FM-1 drives D/C. R2 holds the reply high (0xFF, an absent card) while the MCU boots.
+    # GPU mode (switch_plan.md): the RP2354 answers on J12-2 while LCD_CS is LOW, and floats GPIO22 otherwise (the card
+    # answers then). R3 limits the current if it ever drives while the FM-1 or the card does. R2 holds the line high.
     R("R2", "47k", "MCU_MISO", "3V3", "fm1"),
     R("R3", "150", "MCU_MISO", "FM_MISO_DC", "fm1"),        # (m-card v1.1's R1: 12 MHz on an FM-1)
     R("R4", "330", "FM_CLK", "MCU_CLK", "fm1"),             # (Optimist v7's R5 / R6 values)
     R("R5", "330", "FM_MOSI", "MCU_MOSI", "fm1"),
+
+    # --- The switches (switch_plan.md): two TMUX1574 (4-channel 2:1). Each joins its common side (D, the card or the
+    # LCD) to the A side (the FM-1) with SEL low, or the B side (the RP2354) with SEL high. ~EN is tied low (its
+    # turn-on is 12-35 us; SEL switches in 160-350 ns). SEL has a 4.7k pull-down: the chip's own is 6 MOhm, and RP2350
+    # erratum E9 holds a floating pin at about 2.2 V against anything weaker than 8.2k. So a blank or crashed RP2354
+    # leaves both on the FM-1: a plain SD board, as m-card.
+    # U8, the LCD switch: D = the panel (J3), A = the FM-1 (J2), B = the RP2354's SPI0 (GPIO2-5)
+    ("U8", "Analog_Switch:TMUX1574PW", "TMUX1574PWR", TSSOP16, TMUX1574, "switch", {
+        "1": "SEL_LCD", "2": "LCD_CS", "3": "RP_LCD_CS", "4": "LCD_CS_P",
+        "5": "FM_MISO_DC", "6": "RP_LCD_DC", "7": "LCD_DC_P", "8": "GND",
+        "9": "LCD_SCK_P", "10": "RP_LCD_SCK", "11": "FM_CLK",
+        "12": "LCD_MOSI_P", "13": "RP_LCD_MOSI", "14": "FM_MOSI", "15": "GND", "16": "3V3"}),
+    C("C34", "100nF", "3V3", "GND", "switch"),
+    R("R35", "4.7k", "SEL_LCD", "GND", "switch"),
+    R("R34", "10k", "LCD_CS_P", "3V3", "switch"),      # (keeps the panel deselected while U8 switches)
+    # U9, the card switch: D = the card in SPI mode (CLK, DI = CMD, DO = DAT0, CS = DAT3), A = the FM-1 as m-card
+    # wires it, B = the RP2354's SPI1 (GPIO12-15). The card stays in SPI mode for both hosts (no power cycle).
+    ("U9", "Analog_Switch:TMUX1574PW", "TMUX1574PWR", TSSOP16, TMUX1574, "switch", {
+        "1": "SEL_SD", "2": "FM_CLK", "3": "RP_SD_CLK", "4": "SD_CLK",
+        "5": "FM_MOSI", "6": "RP_SD_MOSI", "7": "SD_CMD", "8": "GND",
+        "9": "SD_DAT0", "10": "RP_SD_MISO", "11": "SD_DO_FM",
+        "12": "SD_DAT3", "13": "RP_SD_CS", "14": "SD_CS_FM", "15": "GND", "16": "3V3"}),
+    C("C32", "100nF", "3V3", "GND", "switch"),
+    R("R33", "4.7k", "SEL_SD", "GND", "switch"),
+    R("R32", "150", "SD_DO_FM", "FM_MISO_DC", "switch"),   # (the card's DO onto J12-2, m-card v1.1's 150R)
+    # U10: the card's CS is NOT LCD_CS (selected while the LCD isn't), m-card's inverter. A gate, not a 2N7002 and a
+    # pull-up: the card must let go of the bus the moment the FM-1 selects the LCD, and a pull-up rises in hundreds of ns.
+    ("U10", "74xGxx:74LVC1G04", "74LVC1G04", SOT235, "C49365647", "switch",
+     {"1": NC, "2": "LCD_CS", "3": "GND", "4": "SD_CS_FM", "5": "3V3"}),
+    C("C33", "100nF", "3V3", "GND", "switch"),
 
     # --- Power: 3.3 V from J12-7, a cuttable jumper for an outside supply, a bead ----------------------------------
     ("JP1", "Jumper:SolderJumper_2_Bridged", "3V3 from J12 (cut for ext)",
@@ -115,21 +151,23 @@ PARTS = [
         # The flash is inside (RP2354): its QSPI lines stay open. QSPI_SS keeps the BOOTSEL pad.
         "QSPI_SD0": NC, "QSPI_SD1": NC, "QSPI_SD2": NC, "QSPI_SD3": NC, "QSPI_SCLK": NC, "~{QSPI_SS}": "QSPI_SS",
         "GPIO0": "UART_TX", "GPIO1": "UART_RX",
-        # FM-1 side, all on PIO: SPI target (SD card emulation), GPIO19..22 consecutive for one PIO program: the
-        # QFN's right side (pins 31-34), the side facing the column up to J2 / J3. (Was GPIO2..5, on the left: the
-        # tracks had to cross the whole chip, and Freerouting left MCU_CLK and LCD_CS unrouted. 2026-12-12)
-        # LCD_CS comes straight from J12: the card is selected while it is HIGH.
-        "GPIO2": NC, "GPIO3": NC, "GPIO4": NC, "GPIO5": NC,
-        "GPIO6": "EXT_SEL", "GPIO7": NC,
+        # The switching design (switch_plan.md, 2026-12-13). The LCD on SPI0 (GPIO2 SCK, 3 TX; GPIO4, SPI0's RX pin,
+        # as a plain output for D/C; GPIO5 CSn), through U8's B side.
+        "GPIO2": "RP_LCD_SCK", "GPIO3": "RP_LCD_MOSI", "GPIO4": "RP_LCD_DC", "GPIO5": "RP_LCD_CS",
+        # the switches' selects (4.7k pull-downs: the FM-1's side by default)
+        "GPIO6": "SEL_SD", "GPIO7": "SEL_LCD",
         # The mic, I2S on PIO: data in, then BCLK and WS consecutive (side-set)
         "GPIO8": "MIC_SD", "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS",
         "GPIO11": "CARD_DET",
-        # The card, 4-bit SD on PIO (carlk3's no-OS-FatFS layout: CLK = D0 - 2, D0..D3 consecutive)
-        "GPIO12": "SDIO_CLK_MCU", "GPIO13": "SDIO_CMD",
-        "GPIO14": "SDIO_D0", "GPIO15": "SDIO_D1", "GPIO16": "SDIO_D2", "GPIO17": "SDIO_D3",
+        # The card in SPI mode on SPI1 (GPIO12 RX, 13 CSn, 14 SCK, 15 TX), through U9's B side
+        "GPIO12": "RP_SD_MISO", "GPIO13": "RP_SD_CS", "GPIO14": "RP_SD_CLK", "GPIO15": "RP_SD_MOSI",
+        # GPIO16, 17, 24, 25, 27, 28: the expansion socket J7 (with GPIO26 / ADC0)
+        "GPIO16": "EXP_GPIO16", "GPIO17": "EXP_GPIO17",
         "GPIO18": "LED",
-        "GPIO19": "LCD_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC, "GPIO24": NC,
-        "GPIO25": NC, "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": NC, "GPIO28/ADC2": NC, "GPIO29/ADC3": NC,
+        # The FM-1's bus, watched in every mode (and answered in GPU mode): GPIO19..22 consecutive for one PIO program
+        "GPIO19": "LCD_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC,
+        "GPIO24": "EXP_GPIO24", "GPIO25": "EXP_GPIO25", "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": "EXP_ADC1",
+        "GPIO28/ADC2": "EXP_ADC2", "GPIO29/ADC3": NC,
     }),
     # Core regulator, as the guide's figure 3 / 4 (layout and inductor orientation matter: see DESIGN.md)
     C("C10", "4.7uF", "3V3", "GND", "mcu", RPI_CW, "C23733"),                    # (C6: VREG_VIN, against VREG_PGND)
@@ -150,10 +188,7 @@ PARTS = [
     C("C23", "100nF", "1V1", "GND", "mcu"),                     # (DVDD x3)
     R("R10", "1k", "QSPI_SS", "BOOTSEL", "mcu"),
     T("TP10", "BOOTSEL", "BOOT (to GND)", "mcu"),
-    # BOOTSEL and RESET buttons (DESIGN.md, "USB for programming"): hold BOOTSEL, tap RESET, and the bootrom shows
-    # up as a USB drive. RUN has a pull-up and a cap, as on the Pico; RESET pulls it low.
-    SW("SW1", "BOOTSEL", "GND", "BOOTSEL", "mcu"),
-    SW("SW2", "RUN", "GND", "RESET", "mcu"),
+    # RUN has a pull-up and a cap, as on the Pico. The BOOTSEL and RESET buttons are on the snap-off USB tab (below).
     R("R16", "10k", "RUN", "3V3", "mcu"),
     C("C26", "100nF", "RUN", "GND", "mcu"),
     ("Y1", "local:Crystal_GND24", "12MHz ABM8-272-T3", "Crystal:Crystal_SMD_3225-4Pin_3.2x2.5mm", "C20625731", "mcu",
@@ -165,18 +200,40 @@ PARTS = [
     T("TP11", "USB_DP_PAD", "USB D+", "mcu"), T("TP12", "USB_DM_PAD", "USB D-", "mcu"),
     T("TP13", "SWCLK", "SWCLK", "mcu"), T("TP14", "SWDIO", "SWDIO", "mcu"), T("TP15", "RUN", "RUN", "mcu"),
     T("TP16", "UART_TX", "TX", "mcu"), T("TP17", "UART_RX", "RX", "mcu"),
-    T("TP18", "EXT_SEL", "EXT SEL (595 Q)", "mcu"), T("TP19", "SPARE_ADC0", "ADC0", "mcu"),
+    T("TP19", "SPARE_ADC0", "ADC0", "mcu"),
     R("R14", "1k", "LED", "LED_A", "mcu"),
     ("D1", "Device:LED_Small", "LED", "LED_SMD:LED_0603_1608Metric", "", "mcu", {"1": "GND", "2": "LED_A"}),
 
-    # --- USB for programming (DESIGN.md): the board's edge is a USB-A plug, used with the board out of the FM-1 ----
-    # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell (DRC's parity check flagged
-    # USB_A's SH as a pin with no pad, 2026-12-13).
-    ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "usb",
-     {"1": "VBUS", "2": "USB_DM_PAD", "3": "USB_DP_PAD", "4": "GND"}),
+    # --- The snap-off USB tab (2026-12-13): the USB-A edge plug, its ESD array and the BOOTSEL / RESET buttons, on a
+    # tab joined to the board by mouse bites. Its socket J5 and the board's J6 take a 10-way 0.5 mm FFC, contact n to
+    # contact n, so the snapped-off tab still programs the board. The tab's nets are its own (TAB_*): the cable
+    # isn't on the board, so the same nets on both sides would leave DRC an unroutable connection across the break.
+    # J5 / J6 pins: 1 GND, 2 VBUS, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 GND.
+    # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell.
+    ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "tab",
+     {"1": "TAB_VBUS", "2": "TAB_DM", "3": "TAB_DP", "4": "TAB_GND"}),
     # ESD at the pads (bare pads get touched): SRV05-4, Preferred Extended. IO1 = D+, IO2 = D-, VP = VBUS.
-    ("U6", "Power_Protection:SRV05-4", "SRV05-4", SOT236, "C7420376", "usb",
-     {"1": "USB_DP_PAD", "2": "GND", "3": "USB_DM_PAD", "4": NC, "5": "VBUS", "6": NC}),
+    ("U6", "Power_Protection:SRV05-4", "SRV05-4", SOT236, "C7420376", "tab",
+     {"1": "TAB_DP", "2": "TAB_GND", "3": "TAB_DM", "4": NC, "5": "TAB_VBUS", "6": NC}),
+    # hold BOOTSEL, tap RESET, and the bootrom shows up as a USB drive
+    SW("SW1", "TAB_BOOTSEL", "TAB_GND", "BOOTSEL", "tab"),
+    SW("SW2", "TAB_RUN", "TAB_GND", "RESET", "tab"),
+    ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (USB tab)", FPC10_BOT, "C2856816",
+     "tab", {"1": "TAB_GND", "2": "TAB_VBUS", "3": "TAB_DM", "4": "TAB_DP", "5": "TAB_GND", "6": "TAB_BOOTSEL",
+             "7": "TAB_RUN", "8": "TAB_SWCLK", "9": "TAB_SWDIO", "10": "TAB_GND", "MP": "TAB_GND"}),
+    T("TP20", "TAB_SWCLK", "SWCLK", "tab"), T("TP21", "TAB_SWDIO", "SWDIO", "tab"),   # (a debugger on the tab)
+    ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
+    ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
+    # the board's end of the cable
+    ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (to the USB tab)", FPC10_BOT,
+     "C2856816", "usb", {"1": "GND", "2": "VBUS", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
+                         "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
+    # The expansion socket (2026-12-13): spare RP2354 pins for add-ons. GPIO16 / 17 are I2C0, UART0 or SPI0's RX / CSn;
+    # GPIO26-28 are ADC0-2 (I2C1 on 26 / 27). Pins: 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25, 7 GPIO26,
+    # 8 GPIO27, 9 GPIO28, 10 GND.
+    ("J7", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion)", FPC10_BOT, "C2856816",
+     "mcu", {"1": "GND", "2": "3V3", "3": "EXP_GPIO16", "4": "EXP_GPIO17", "5": "EXP_GPIO24", "6": "EXP_GPIO25",
+             "7": "SPARE_ADC0", "8": "EXP_ADC1", "9": "EXP_ADC2", "10": "GND", "MP": "GND"}),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
     C("C50", "1uF", "VBUS", "GND", "usb"),
     ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "usb",
@@ -197,14 +254,15 @@ PARTS = [
     R("R19", "100k", "Q2_G", "GND", "usb"),
     ("#FLG08", "power:PWR_FLAG", "PWR_FLAG", "", "", "usb", {"1": "VBUS"}),   # (VBUS comes from the computer)
 
-    # --- The card, owned by the MCU (4-bit SD) --------------------------------------------------------------------
+    # --- The card, in SPI mode behind U9 (the FM-1's by default, the RP2354's on request) --------------------------
     ("J1", "Connector:Micro_SD_Card_Det1", "TF-01A push-push", "sdboard:TF-SMD_TF-01A", "C91145", "card",
-     {"1": "SDIO_D2", "2": "SDIO_D3", "3": "SDIO_CMD", "4": "3V3", "5": "SDIO_CLK", "6": "GND", "7": "SDIO_D0",
-      "8": "SDIO_D1", "9": "CARD_DET", "SH": "GND"}),
-    R("R20", "22", "SDIO_CLK_MCU", "SDIO_CLK", "card"),
-    R("R21", "10k", "SDIO_CMD", "3V3", "card"), R("R22", "10k", "SDIO_D0", "3V3", "card"),
-    R("R23", "10k", "SDIO_D1", "3V3", "card"), R("R24", "10k", "SDIO_D2", "3V3", "card"),
-    R("R25", "10k", "SDIO_D3", "3V3", "card"), R("R26", "47k", "CARD_DET", "3V3", "card"),
+     {"1": "SD_DAT2", "2": "SD_DAT3", "3": "SD_CMD", "4": "3V3", "5": "SD_CLK", "6": "GND", "7": "SD_DAT0",
+      "8": "SD_DAT1", "9": "CARD_DET", "SH": "GND"}),
+    # pull-ups on the card's side of U9: CS (DAT3) high is "deselected" while U9 switches; DAT1 and DAT2 are unused in
+    # SPI mode and must not float
+    R("R21", "10k", "SD_CMD", "3V3", "card"), R("R22", "10k", "SD_DAT0", "3V3", "card"),
+    R("R23", "10k", "SD_DAT1", "3V3", "card"), R("R24", "10k", "SD_DAT2", "3V3", "card"),
+    R("R25", "10k", "SD_DAT3", "3V3", "card"), R("R26", "47k", "CARD_DET", "3V3", "card"),
     C("C30", "10uF", "3V3", "GND", "card"), C("C31", "100nF", "3V3", "GND", "card"),
 
     # --- The mic: on this board, by the card socket; it hears through the case's bottom wall (DESIGN.md, "The mic")
