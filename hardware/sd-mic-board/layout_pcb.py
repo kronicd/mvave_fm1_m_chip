@@ -40,11 +40,13 @@ MM = pcbnew.FromMM
 
 
 def T(u, v):
-    return 100.0 + u, 200.0 - v
+    # (case coordinates (u right, v up) to the KiCad sheet: the board in the A4 sheet's empty top left, clear of the
+    # title block. Was 100 + u, 200 - v until 2026-12-13, which put it over the title block and the frame.)
+    return u - 40.0, 110.0 - v
 
 
 def U(x, y):
-    return x - 100.0, 200.0 - y
+    return x + 40.0, 110.0 - y
 
 
 # ---- the outline: Optimist v7's (sd-board/make_board.py, the same names), plus the USB-A tongue -------------------
