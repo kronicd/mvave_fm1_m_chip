@@ -98,25 +98,26 @@ def notch(a0, a1, n=24):
 # installed Optimist board (the body's 25.4 mm as the scale): small SMD parts only there, the battery connector more
 # than 8 mm below V1. CHECK on a real FM-1 before ordering (human_todo.md).
 NECK_W, NECK_TOP = 6.0, 72.0
-# The expansion breakout (2026-12-14): a second snap-off board, above the USB tab and right of the neck, joined to the
-# tab's top edge by two bridges and to the neck's right edge by two more (so it isn't a cantilever off the tab: J8's
-# 0.5 mm pitch needs it flat through printing, placement and reflow). J8 takes the cable from J7 (contact n to contact n), J9 is a 1 x 10 2.54 mm header's
-# holes, labelled. Its own nets (BRK_*), as the tab's.
+# The expansion breakout (2026-12-14): a second snap-off board, above the USB tab (2 mm clear of it) and right of the
+# neck, joined to the neck's right edge by two bridges along its 30 mm side. (It was also joined to the tab's top edge
+# until 2026-12-15: a part held on two sides breaks at two angles.) J8 takes the cable from J7 (wired by place, see
+# netlist.py), J9 is a 1 x 10 2.54 mm header's holes, labelled. Its own nets (BRK_*), as the tab's.
 BK0, BK1 = U1_ + NECK_W + SLOT_W, UT1           # its left edge (2 mm clear of the widened neck) and right edge
 BV0, BV1 = B2B + SLOT_W, B2B + SLOT_W + 30.0     # its bottom and top
 BRK_REFS = {"J8", "J9"}
 _HEAD = [(U1_, V1), (U1_ + NECK_W, V1), (U1_ + NECK_W, NECK_TOP), (U1_, NECK_TOP), (U1_, HEAD_TOP), (HEAD_L, HEAD_TOP),
          (HEAD_L, HEAD_BOT), (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
 OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, B1A), (TU0, B1A), (TU0, TIP + CHAMFER), (TU0 + CHAMFER, TIP),
-              (TU1 - CHAMFER, TIP), (TU1, TIP + CHAMFER), (TU1, B1A), (UT1, B1A), (UT1, BV1), (U1_ + NECK_W, BV1),
-              *_HEAD[2:]]                        # (from the breakout's top-left over its top bridge to the neck)
+              (TU1 - CHAMFER, TIP), (TU1, TIP + CHAMFER), (TU1, B1A), (UT1, B1A), (UT1, B2B), (U1_, B2B), (U1_, BV0),
+              (UT1, BV0), (UT1, BV1), (U1_ + NECK_W, BV1), *_HEAD[2:]]
+# (along the tab's top to the main board, up its edge to the neck, out along the neck's and the breakout's bottom,
+# up the breakout's right edge, then from its top-left over its top bridge to the neck. Since 2026-12-15 the breakout
+# and the tab aren't joined: two bridges each way would break at different angles, so the breakout hangs on the
+# neck's two bridges and the tab on the main board's)
 SLOT_UV = [(U1_, B1B), (UT0, B1B), (UT0, B2A), (U1_, B2A)]   # (a cut-out: the gap between the bridges)
-BRK_SLOT_UV = [(BK0 + BRIDGE_W, B2B), (BK1 - BRIDGE_W, B2B), (BK1 - BRIDGE_W, BV0), (BK0 + BRIDGE_W, BV0)]
-# the neck to the breakout: the slot between its two bridges, and the pocket those bridges close off below the neck
-# (between the body's edge, the tab's top, the neck's bottom and the breakout's bottom-left bridge)
+# the neck to the breakout: the slot between its two bridges
 NECK_SLOT_UV = [(U1_ + NECK_W, BV0 + BRIDGE_W), (BK0, BV0 + BRIDGE_W), (BK0, BV1 - BRIDGE_W), (U1_ + NECK_W, BV1 - BRIDGE_W)]
-POCKET_UV = [(U1_, B2B), (BK0, B2B), (BK0, BV0), (U1_, BV0)]
-CUTOUTS = (SLOT_UV, BRK_SLOT_UV, NECK_SLOT_UV, POCKET_UV)
+CUTOUTS = (SLOT_UV, NECK_SLOT_UV)
 MAIN_UV = [(U0, V0), (U1_, V0), *_HEAD]
 
 # ---- fixed parts: (u, v, rotation in KiCad degrees) ----------------------------------------------------------------
@@ -844,12 +845,11 @@ def add_pour(board, layer, net, outline=None):
 
 def mouse_bites(board):
     """the snap-off boards' break lines: a row of 0.5 mm unplated holes across each bridge, just off the edge that
-    should come out clean (the main board's, everywhere; the breakout's against the USB tab), and no copper of any
-    kind over the bridges and the slots"""
+    should come out clean (the main board's, everywhere), and no copper of any kind over the bridges and the
+    slots"""
     off = MB_D / 2 + 0.05
     joints = [  # (holes along v at this u, or along u at this v; the two bridges' spans; the keep-out's corners)
         ("v", U1_ + off, ((B1A, B1B), (B2A, B2B)), (U1_ - 0.3, B1A, UT0 + 0.3, B2B)),
-        ("u", BV0 - off, ((BK0, BK0 + BRIDGE_W), (BK1 - BRIDGE_W, BK1)), (BK0, B2B - 0.3, BK1, BV0 + 0.3)),
         ("v", U1_ + NECK_W + off, ((BV0, BV0 + BRIDGE_W), (BV1 - BRIDGE_W, BV1)),
          (U1_ + NECK_W - 0.3, BV0, BK0 + 0.3, BV1)),                      # (the neck's edge: holes on its side)
     ]

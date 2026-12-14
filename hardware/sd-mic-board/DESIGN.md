@@ -283,9 +283,11 @@ The panel is 47.4 × 78.2 mm, three boards joined by mouse bites:
 - **The main board**, on Optimist v7's outline (78.2 × 25.4 mm body to the right of the battery, a head under the
   FM-1's jacks, a seat round the cover's pole), widened 6 mm on the right at the neck and head. The widening is
   **estimated from a photo** of an installed Optimist board (`NECK_W` in `layout_pcb.py`): measure it on a real FM-1.
-- **The USB tab**, beside the body's right edge, its tongue pointing down.
-- **The expansion breakout** (14 × 30 mm), above the tab, right of the neck. It joins both the tab and the neck, so
-  it's held on two sides (J8's 0.5 mm pitch needs it flat through assembly).
+- **The USB tab**, beside the body's right edge, its tongue pointing down, joined to the body by two bridges.
+- **The expansion breakout** (14 × 30 mm), above the tab (2 mm clear of it), right of the neck, joined to the neck by
+  two bridges along its 30 mm side. Until 2026-12-15 it was also joined to the tab's top edge; a part held on two
+  sides breaks at two angles, so each snap-off board now hangs on one straight row of bridges. Check after assembly
+  that J8 (0.5 mm pitch) came out well: the breakout is now held on one side only.
 
 The mouse-bite holes (0.5 mm, 0.8 mm pitch, on 3 mm bridges) sit on the main board's side of each joint, so its edge
 breaks clean and the rough stubs stay on the snap-off boards. If the neck turns out to be a tight fit, sand its two
