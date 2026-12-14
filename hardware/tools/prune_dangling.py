@@ -60,25 +60,18 @@ def main(board_dir):
                         flagged[i["uuid"]] = i["description"]
         if not flagged:
             break
-        board = pcbnew.LoadBoard(work)
-        gone = []
-        for t in list(board.GetTracks()):
-            u = t.m_Uuid.AsString()
-            if u not in flagged:
-                continue
-            via = t.GetClass() == "PCB_VIA"
-            if via or t.IsLocked() or pcbnew.ToMM(t.GetLength()) < SLIVER:
-                gone.append(t)
-                print(f"  delete: {flagged[u]}{' (from the copied corner)' if t.IsLocked() else ''} at "
-                      f"({pcbnew.ToMM(t.GetPosition().x):.3f}, {pcbnew.ToMM(t.GetPosition().y):.3f})")
-            else:
-                print(f"  keep:   {flagged[u]} (an unlocked track: finish it or delete it by hand)")
-        if not gone:
+        # (each pass in its own process: in one process, a board's Tracks() comes back as a bare SwigPyObject after
+        # Remove() and SaveBoard(), or after a second LoadBoard, KiCad 9's SWIG, 2026-12-14)
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "--delete", work, json.dumps(flagged)],
+                           capture_output=True, text=True)
+        lines = [l for l in r.stdout.splitlines() if not l.startswith("swig/python detected a memory leak")]
+        print("\n".join(l for l in lines if not l.startswith("deleted ")))
+        if r.returncode:
+            sys.exit(r.stderr)
+        n = next((int(l.split()[1]) for l in lines if l.startswith("deleted ")), 0)
+        if not n:
             break
-        for t in gone:
-            board.Remove(t)
-        pcbnew.SaveBoard(work, board)
-        total += len(gone)
+        total += n
         report = drc(work)
     if not total:
         print("prune: nothing to delete")
@@ -93,7 +86,32 @@ def main(board_dir):
     print(f"prune: deleted {total} item(s); unconnected items still {len(report['unconnected_items'])} -> {pcb}")
 
 
+def delete(work, flagged):
+    """one pass, in a child process: delete what may go of the DRC-flagged items, save; prints the count last"""
+    board = pcbnew.LoadBoard(work)
+    gone = []
+    for t in list(board.GetTracks()):
+        u = t.m_Uuid.AsString()
+        if u not in flagged:
+            continue
+        via = t.GetClass() == "PCB_VIA"
+        if via or t.IsLocked() or pcbnew.ToMM(t.GetLength()) < SLIVER:
+            gone.append(t)
+            print(f"  delete: {flagged[u]}{' (from the copied corner)' if t.IsLocked() else ''} at "
+                  f"({pcbnew.ToMM(t.GetPosition().x):.3f}, {pcbnew.ToMM(t.GetPosition().y):.3f})")
+        else:
+            print(f"  keep:   {flagged[u]} (an unlocked track: finish it or delete it by hand)")
+    for t in gone:
+        board.Remove(t)
+    if gone:
+        pcbnew.SaveBoard(work, board)
+    print(f"deleted {len(gone)}")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "--delete":
+        delete(sys.argv[2], json.loads(sys.argv[3]))
+        sys.exit(0)
     if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         sys.exit(0 if len(sys.argv) == 2 else 2)
