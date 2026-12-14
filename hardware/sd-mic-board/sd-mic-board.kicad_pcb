@@ -2025,7 +2025,7 @@
 	(footprint "fmx:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15"
 		(layer "F.Cu")
 		(uuid "20b9a685-9dea-43af-8ea5-887da9f46f9d")
-		(at 53.04 80.8 90)
+		(at 53.14 80.8 90)
 		(property "Reference" "J6"
 			(at 0 -5.35 90)
 			(layer "F.SilkS")
@@ -8363,7 +8363,7 @@
 	(footprint "Capacitor_SMD:C_0402_1005Metric"
 		(layer "F.Cu")
 		(uuid "7b42894b-c9bb-426e-960f-808a3dddcb41")
-		(at 44.235091 80.025384 90)
+		(at 43.735091 80.025384 90)
 		(descr "Capacitor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C20"
@@ -22722,8 +22722,8 @@
 		(uuid "43891097-c9c5-43e1-b75a-5713f5fff72f")
 	)
 	(segment
-		(start 45 82.55)
-		(end 44.235091 80.505384)
+		(start 44.6 81.7)
+		(end 43.9 81)
 		(width 0.15)
 		(locked yes)
 		(layer "F.Cu")
@@ -22749,8 +22749,8 @@
 		(uuid "5b2d3da4-e7c3-4e02-935c-c412fd775caa")
 	)
 	(segment
-		(start 44.235091 80.505384)
-		(end 43.580091 80.505384)
+		(start 43.735091 80.505384)
+		(end 43.080091 80.505384)
 		(width 0.15)
 		(locked yes)
 		(layer "F.Cu")
@@ -22837,6 +22837,15 @@
 		(layer "F.Cu")
 		(net "3V3")
 		(uuid "9506797b-38fb-42e6-9e88-69f045471362")
+	)
+	(segment
+		(start 43.9 81)
+		(end 43.735 80.505)
+		(width 0.15)
+		(locked yes)
+		(layer "F.Cu")
+		(net "3V3")
+		(uuid "9c9ebf2a-b94a-46b9-a06b-c1247c8449f5")
 	)
 	(segment
 		(start 48.6375 89.4375)
@@ -23064,7 +23073,7 @@
 		(uuid "d68e859e-9d4a-429c-a739-d1615d8aa9db")
 	)
 	(via
-		(at 43.580091 80.505384)
+		(at 43.080091 80.505384)
 		(size 0.45)
 		(drill 0.3)
 		(layers "F.Cu" "B.Cu")
@@ -23235,8 +23244,8 @@
 		(uuid "fa30cd81-aa62-4d90-beae-5c3e2cd5e408")
 	)
 	(segment
-		(start 44.235091 79.545384)
-		(end 44.235091 78.920384)
+		(start 43.735091 79.545384)
+		(end 43.735091 78.920384)
 		(width 0.15)
 		(locked yes)
 		(layer "F.Cu")
@@ -23253,7 +23262,7 @@
 		(uuid "4192721b-0f84-4d07-919c-2f294bde167d")
 	)
 	(via
-		(at 44.235091 78.920384)
+		(at 43.735091 78.920384)
 		(size 0.45)
 		(drill 0.3)
 		(layers "F.Cu" "B.Cu")
