@@ -157,17 +157,19 @@ V1V_RING = 2.1495                                # (the 1V1 ring under the RP235
                                                  # 1V1 vias, each 2.1495 mm from the chip's centre on one side)
 QFN_KEEPOUT = 2.9                                # (half the keep-out's side: inside the QFN's pads, which start
                                                  # 3.0 mm from its centre)
-TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.6, 0.3   # (0.127 mm gap: inside JLCPCB's minimum, so tracks
+TRACK, CLEAR, VIA_D, VIA_DRILL = 0.15, 0.127, 0.45, 0.3  # (0.127 mm gap: inside JLCPCB's minimum, so tracks
                                                           # fit between the RP2354's 0.4 mm-pitch pins)
-# Board rules, inside JLCPCB's standard process (0.127 mm track and gap, 0.3 mm edge, 0.25 mm hole at
-# least: Raspberry Pi's thermal vias under the QFN are 0.25). Written into the .kicad_pro, which is where KiCad's DRC
+# Board rules, inside JLCPCB's standard process (0.127 mm track and gap, 0.3 mm edge, 0.3 mm hole at least).
+# Vias 0.3 mm hole / 0.45 mm pad since 2026-12-14 (were 0.6 mm pads): JLCPCB's smallest via at the standard price
+# (pad at least hole + 0.10, hole + 0.15 preferred); under 0.3 mm a hole is an extra-cost option for the whole order,
+# so Raspberry Pi's 0.25 mm thermal and corner vias are drilled 0.3 here too (their 0.6 mm pads unchanged). Written into the .kicad_pro, which is where KiCad's DRC
 # reads them, and into the .dsn for Freerouting through the board's net classes.
 # min_track_width / min_connection 0.1: JLCPCB's multilayer boards take 0.09 mm tracks (0.1 recommended for yield),
 # and Freerouting necks its 0.15 mm tracks down to about 0.11 where they enter the 0.4 mm-pitch QFN and 0.5 mm FPC
 # pads. min_resolved_spokes 1: a single thermal spoke is enough for the small pads a track crowds.
 RULES = {"min_clearance": 0.127, "min_track_width": 0.1, "min_copper_edge_clearance": 0.3,
-         "min_through_hole_diameter": 0.25, "min_hole_clearance": 0.2, "min_via_diameter": 0.5,
-         "min_via_annular_width": 0.1, "min_text_height": 0.6, "min_connection": 0.1, "min_resolved_spokes": 1}
+         "min_through_hole_diameter": 0.3, "min_hole_clearance": 0.2, "min_via_diameter": 0.45,
+         "min_via_annular_width": 0.075, "min_text_height": 0.6, "min_connection": 0.1, "min_resolved_spokes": 1}
 POWER_NETS = ["GND", "3V3", "1V1", "3V3_FM1", "3V3_IN", "3V3_MIC", "VREG_AVDD", "VREG_LX",
               "TAB_VBUS", "TAB_3V3", "TAB_3V3_USB", "TAB_GND"]
 
@@ -265,8 +267,8 @@ def place():
                                                  # a 0.5 mm shim on its back for the socket, DESIGN.md)
     ds.m_TrackMinWidth = MM(0.127)
     ds.m_MinClearance = MM(0.127)
-    ds.m_ViasMinSize = MM(0.5)
-    ds.m_MinThroughDrill = MM(0.25)
+    ds.m_ViasMinSize = MM(0.45)
+    ds.m_MinThroughDrill = MM(0.3)
     ds.m_CopperEdgeClearance = MM(0.3)
     ns = ds.m_NetSettings
     dflt = ns.GetDefaultNetclass()

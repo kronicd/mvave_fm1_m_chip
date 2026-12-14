@@ -24,8 +24,9 @@ RPI_C = "rpi:generic_capc1005x50"
 RPI_CW = "rpi:generic_capc1005x50_wide"
 RPI_R = "rpi:generic_resc1005x35"
 SOT235 = "Package_TO_SOT_SMD:SOT-23-5"
-TP = "TestPoint:TestPoint_Pad_D1.0mm"     # (1.0 mm since 2026-12-13: the 1.5 mm pads crowded the bottom layer)
-TP_BIG = "TestPoint:TestPoint_Pad_D1.5mm"
+TP = "fmx:TestPoint_Pad_D0.8mm"          # (0.8 mm since 2026-12-14, lib/fmx.pretty: KiCad's smallest is 1.0. Was 1.5
+                                         # until 2026-12-13: those crowded the bottom layer)
+TP_BIG = "TestPoint:TestPoint_Pad_D1.0mm"  # (the tab's SWD pads: 1.5 mm until 2026-12-14)
 SOT233 = "Package_TO_SOT_SMD:SOT-23-3"
 SOT236 = "Package_TO_SOT_SMD:SOT-23-6"
 # The USB-A plug is the board itself: four contact pads on a tongue at its edge, no part (DESIGN.md, "USB for

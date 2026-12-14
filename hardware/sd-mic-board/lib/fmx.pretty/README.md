@@ -7,3 +7,6 @@ pad 4 (GND) a ring (1.05 mm inside, 1.65 mm outside) round the sound hole, 1.275
 C2856816, 10-pin 0.5 mm, bottom contact, 1.5 mm tall), converted by easyeda2kicad. Contacts at the same places as
 Optimist's FPC-05F-10PH20 footprint (pin 1 at x = -2.25, pitch 0.5, the same row), so J2 still sits under J3 contact
 for contact. Changed: the two mounting tabs (pads 11, 12) are named `MP`, the schematic symbol's pin.
+
+`TestPoint_Pad_D0.8mm`: KiCad's `TestPoint_Pad_D1.0mm` with a 0.8 mm pad (and its silk and courtyard to
+match), for the board's test pads. KiCad's library stops at 1.0 mm.
