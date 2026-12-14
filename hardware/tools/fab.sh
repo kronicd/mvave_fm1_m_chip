@@ -11,7 +11,9 @@
 # Placement corrections (jlcpcb_tool's jlc_cpl.py): JLCPCB places from LCSC's footprints, whose 0 degrees and origin
 # can differ from ours. LCSC's footprints are fetched into <board>/lcsc/ (a cache, needs easyeda2kicad: `sh
 # .toolchain/fetch.sh pcb`), compared pad by pad with the board's, and the corrections (<board>/jlc_cpl.json, kept
-# in git) applied to cpl.csv. A part that matches neither way stops it (FORCE=1 writes the files anyway).
+# in git) applied to cpl.csv, then <board>/jlc_cpl_fix.json's by-hand corrections per designator (what the pads can't
+# show: a polarity dot on a part with two alike pads). A part that matches neither way stops it (FORCE=1 writes the
+# files anyway).
 # KICAD: the KiCad.app's folder (default /Applications/KiCad/KiCad.app); on Linux, kicad-cli from the PATH.
 set -e
 DIR=$(cd "$1" && pwd)
@@ -86,13 +88,16 @@ if [ $r != 0 ]; then
 fi
 "$CLI" pcb export pos --format csv --units mm --side both --exclude-dnp -o "$OUT/pos-kicad.csv" "$PCB" 2>&1 \
     | quiet > /dev/null
-python3 - "$OUT/pos-kicad.csv" "$OUT/cpl.csv" "$DIR/bom.csv" "$DIR/jlc_cpl.json" <<'EOF'
+python3 - "$OUT/pos-kicad.csv" "$OUT/cpl.csv" "$DIR/bom.csv" "$DIR/jlc_cpl.json" "$DIR/jlc_cpl_fix.json" <<'EOF'
 import csv, json, math, os, sys
-src, dst, bom, fixes = sys.argv[1:]
+src, dst, bom, fixes, by_hand = sys.argv[1:]
 # jlc_cpl.json, per KiCad footprint: rotation (degrees, anticlockwise) and (dx, dy) in mm in the footprint's own
 # frame, y up as the placement file is. Each part: its rotation plus the correction's, its position plus (dx, dy)
 # turned by its rotation (jlcpcb_tool's README.md).
 fix = {k: v for k, v in json.load(open(fixes)).items() if not k.startswith("_")} if os.path.exists(fixes) else {}
+# jlc_cpl_fix.json, per designator, by hand: what jlc_cpl.py can't see (a polarity dot on a part with two alike pads),
+# added on top
+hand = {k: v for k, v in json.load(open(by_hand)).items() if not k.startswith("_")} if os.path.exists(by_hand) else {}
 in_bom = set()
 for row in csv.DictReader(open(bom)):
     in_bom.update(r.strip() for r in row["Designator"].split(","))
@@ -115,9 +120,17 @@ with open(dst, "w", newline="") as f:
             y += f["dx"] * math.sin(t) + f["dy"] * math.cos(t)
             a = (a + f["rotation"]) % 360
             fixed += 1
+        h = hand.pop(r["Ref"], None)
+        if h:
+            if side == "Bottom":
+                sys.exit(f"fab: {r['Ref']} is on the bottom: jlc_cpl_fix.json's corrections are for the top only")
+            a = (a + h["rotation"]) % 360
+            print(f"fab: {r['Ref']} turned {h['rotation']} more by hand (jlc_cpl_fix.json)")
         w.writerow([r["Ref"], f"{x:.4f}mm", f"{y:.4f}mm", f"{a:g}", side])
         n += 1
 missing = in_bom - {r["Ref"] for r in rows}
+if hand:
+    sys.exit(f"fab: jlc_cpl_fix.json names parts that aren't placed: {', '.join(sorted(hand))}")
 print(f"fab: cpl.csv: {n} parts, {fixed} turned or shifted for JLCPCB's footprints (jlc_cpl.json)" + (f"; in the BOM but not on the board: {', '.join(sorted(missing))}" if missing else ""))
 EOF
 rm -f "$OUT/pos-kicad.csv"

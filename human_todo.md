@@ -62,7 +62,10 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,
       **Economic** assembly, top side, 5 boards. If Economic is greyed out, change any setting and back.
 - [ ] In the assembly preview, check each part's rotation, especially U3 (the RP2354), J1 (the card socket), J2 and
-      J3 (the FPC sockets) and U5 (the mic).
+      J3 (the FPC sockets) and U5 (the mic). `fab.sh` already turns 9 parts for JLCPCB's footprints
+      (`jlc_cpl.json`, and `jlc_cpl_fix.json` by hand): check those landed right, above all **L1: its white
+      polarity dot at the 1V1 end, C11's side** (Raspberry Pi's regulator depends on it), and **D1: its cathode
+      mark on the GND side**.
 - [ ] When the boards come: a 0.5 mm shim (plastic or Kapton) on the back of the USB tongue, for a snug fit in a
       socket.
 

@@ -1,0 +1,7 @@
+{
+ "_about": "Placement corrections by hand, per designator, added to jlc_cpl.json's (hardware/tools/fab.sh). For what jlc_cpl.py can't see: a polarity mark on a part whose two pads are alike.",
+ "L1": {
+  "rotation": 180,
+  "why": "2026-12-14: Raspberry Pi wants the AOTA inductor's polarity dot on pin 1, 1V1 (their footprint marks it there, hardware-design-with-rp2350). LCSC's footprint and 3D model for C42411119 put the dot at their pad 2's end, so matching by pad number (0 degrees) would fit it dot on VREG_LX. CHECK in JLCPCB's assembly preview: the white dot at the 1V1 end (C11's side)."
+ }
+}
