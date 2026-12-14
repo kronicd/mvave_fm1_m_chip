@@ -95,9 +95,9 @@ Then run Freerouting on `sd-mic-board.dsn` yourself, or let `pcb.sh … route` d
 
 KiCad's DRC with the schematic check: `kicad-cli pcb drc --schematic-parity --severity-all --refill-zones
 hardware/sd-mic-board/sd-mic-board.kicad_pcb`. On the routed board it shows no errors and nothing unconnected, and
-19 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (16: on the bottom test pads,
-near edges, overlapping, J5's pin-1 circle clipped by Q2's pad, and the line-in jack's outline past the breakout's
-top edge, where its nose sits flush).
+11 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (8: the card socket's and the
+line-in jack's outlines past the board's edges, where they sit flush, and two outlines clipped by pads: J5's pin-1
+circle by Q2's, J1's by its own shield pad).
 
 ### Ordering from JLCPCB
 

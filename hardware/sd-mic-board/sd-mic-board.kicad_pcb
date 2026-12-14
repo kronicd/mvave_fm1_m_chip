@@ -22482,7 +22482,7 @@
 			)
 		)
 		(property "Value" "3V3 ext in"
-			(at 0 1.3 180)
+			(at -2.703945 -0.971977 180)
 			(layer "B.SilkS")
 			(uuid "b2a5f610-69df-48c8-93c6-d88a7406f013")
 			(effects
@@ -22599,7 +22599,7 @@
 			)
 		)
 		(property "Value" "SWDIO"
-			(at 0 1.3 180)
+			(at 2.850209 -0.117618 180)
 			(layer "B.SilkS")
 			(uuid "a760cbb2-b0df-4f7f-a866-24adc9f49604")
 			(effects
@@ -22716,7 +22716,7 @@
 			)
 		)
 		(property "Value" "J12-8"
-			(at 0 1.3 180)
+			(at 0 1.345 180)
 			(layer "B.SilkS")
 			(uuid "29a20c68-a053-4964-bd19-ec92544f2aef")
 			(effects
@@ -22833,7 +22833,7 @@
 			)
 		)
 		(property "Value" "J12-9"
-			(at 0 1.3 180)
+			(at 1.578514 -1.222384 180)
 			(layer "B.SilkS")
 			(uuid "e1540eae-8f6f-40f5-adcf-00eb7bfcb8ef")
 			(effects
@@ -23057,7 +23057,7 @@
 			(at 0 1.448 180)
 			(layer "B.SilkS")
 			(hide yes)
-			(uuid "2b078da7-e6a3-4077-8a1d-465c15581852")
+			(uuid "c5af5f43-7de8-43be-b78e-6c062d7ce0e4")
 			(effects
 				(font
 					(size 1 1)
@@ -23067,9 +23067,9 @@
 			)
 		)
 		(property "Value" "SWCLK"
-			(at 0 1.3 180)
+			(at 2.89 0.25 180)
 			(layer "B.SilkS")
-			(uuid "850ece22-767a-4683-8440-837676aa8204")
+			(uuid "a854ead5-6312-44ec-966c-f7929ddbc24f")
 			(effects
 				(font
 					(size 0.6 0.6)
@@ -23083,7 +23083,7 @@
 			(unlocked yes)
 			(layer "B.Fab")
 			(hide yes)
-			(uuid "f73490d0-501d-412c-ae0b-8d29aa4bbedc")
+			(uuid "f510fc63-f3de-42e8-b5cd-84e2f8befd2d")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -23097,7 +23097,7 @@
 			(unlocked yes)
 			(layer "B.Fab")
 			(hide yes)
-			(uuid "4468ac81-0fb1-4e47-9da3-ceccea1697fa")
+			(uuid "d90749ce-d3c2-4db5-9c60-a61cc3d9a45d")
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -23184,7 +23184,7 @@
 			)
 		)
 		(property "Value" "3V3 from J12 (cut for ext)"
-			(at 0 1.3 180)
+			(at 0.25 2.345 180)
 			(layer "B.SilkS")
 			(uuid "6eae468b-a5f9-4276-8457-d11cb76cf8e3")
 			(effects
@@ -23711,7 +23711,7 @@
 			)
 		)
 		(property "Value" "J12-6"
-			(at 0 1.3 180)
+			(at -0.4254 1.441856 180)
 			(layer "B.SilkS")
 			(uuid "1732b39f-cd25-433d-b52e-cf9dea5bb6cc")
 			(effects
@@ -24390,18 +24390,6 @@
 			)
 		)
 	)
-	(gr_text "FMX addon r1 (switching)"
-		(at 44.08 34.8 0)
-		(layer "B.SilkS")
-		(uuid "c33a6ad0-3cb7-4867-a51c-7f536dcb59c2")
-		(effects
-			(font
-				(size 0.8 0.8)
-				(thickness 0.12)
-			)
-			(justify mirror)
-		)
-	)
 	(gr_text "EXP"
 		(at 70.26 41.2 0)
 		(layer "B.SilkS")
@@ -24526,6 +24514,18 @@
 		(at 73.26 65.36 0)
 		(layer "B.SilkS")
 		(uuid "3e3782d7-d179-4517-b38e-5983ffc65095")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+			(justify mirror)
+		)
+	)
+	(gr_text "BonziTech FM-1 Addon v0.1"
+		(at 61.5 55 90)
+		(layer "B.SilkS")
+		(uuid "c33a6ad0-3cb7-4867-a51c-7f536dcb59c2")
 		(effects
 			(font
 				(size 0.8 0.8)
