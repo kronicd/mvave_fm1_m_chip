@@ -69,7 +69,8 @@ KEEP_OUT, RIGHT_END = 2.0, 24.0                  # the tray's lips: parts 2 mm i
 SLOT_W, BRIDGE_W, MB_D, MB_PITCH = 2.0, 3.0, 0.5, 0.8
 UT0 = U1_ + SLOT_W                               # the tab's left edge
 UT1 = UT0 + 22.0                                 # its right edge
-B1A, B2B = 22.0, 42.0                            # the tab's bottom and top (= the bridges' outer edges)
+B1A, B2B = 18.0, 38.0                            # the tab's bottom and top (= the bridges' outer edges); its top below
+                                                 # V1 (40), where the widened neck starts
 B1B, B2A = B1A + BRIDGE_W, B2B - BRIDGE_W        # the slot between the bridges
 TAB_REFS = {"J4", "U6", "SW1", "SW2", "J5", "TP20", "TP21",
             "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"}   # (the USB power path too, since 2026-12-13)
@@ -86,7 +87,13 @@ def notch(a0, a1, n=24):
 
 
 TV0, TV1 = TONGUE_V - TONGUE_W / 2, TONGUE_V + TONGUE_W / 2
-_HEAD = [(U1_, HEAD_TOP), (HEAD_L, HEAD_TOP), (HEAD_L, HEAD_BOT), (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
+# The neck and the head widened to the right (2026-12-13): NECK_W more than Optimist's, from the body's top (V1) to
+# NECK_TOP, where the head's right edge steps back to clear the FM-1's USB-C socket. ESTIMATED from a photo of an
+# installed Optimist board (the body's 25.4 mm as the scale): small SMD parts only there, the battery connector more
+# than 8 mm below V1. CHECK on a real FM-1 before ordering (human_todo.md).
+NECK_W, NECK_TOP = 6.0, 72.0
+_HEAD = [(U1_, V1), (U1_ + NECK_W, V1), (U1_ + NECK_W, NECK_TOP), (U1_, NECK_TOP), (U1_, HEAD_TOP), (HEAD_L, HEAD_TOP),
+         (HEAD_L, HEAD_BOT), (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
 OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, B1A), (UT1, B1A), (UT1, TV0), (TIP - CHAMFER, TV0), (TIP, TV0 + CHAMFER),
               (TIP, TV1 - CHAMFER), (TIP - CHAMFER, TV1), (UT1, TV1), (UT1, B2B), (U1_, B2B), *_HEAD]
 SLOT_UV = [(U1_, B1B), (UT0, B1B), (UT0, B2A), (U1_, B2A)]   # (a cut-out: the gap between the bridges)
@@ -108,6 +115,10 @@ FIXED = {
     "J5": (UT0 + 5.5, TONGUE_V, 270),
     # TRIAL: the expansion socket in the lower left, where the buttons were, its opening to the left edge
     "J7": (U0 + 5.6, 26.0, 270),
+    # U8, the LCD switch, in the widened head beside J2 / J3 (2026-12-13): its FM-1 and panel sides a few mm long, and
+    # it, its pull-ups and its cap out of the crowded body. (The lines through the neck are the same either way: the
+    # FM-1's four down, and the RP2354's four LCD lines plus SEL_LCD up, or U8's four panel lines up.)
+    "U8": (U1_ + NECK_W / 2, 64.0, 0),
     "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
                                                  # The ICS-43432 is 4 x 3 mm: turned, so its 3 mm side faces J1)
     # the crystal straight below XIN / XOUT (U3 pins 21, 22, 0.8 mm left of the chip's centre), so XIN is short
@@ -122,7 +133,9 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
           "C30": "FB1.2", "C31": "FB1.2", "TP5": "J2.1",
           # the USB power path by the tongue (VBUS would otherwise pull it towards the middle of its pads)
           "U7": "J4.1", "C50": "J4.1", "C51": "J4.1", "Q1": "J5.2", "Q2": "J5.2", "R17": "J5.2", "R18": "J4.1",
-          "R19": "J4.1", "U6": "J4.2"}
+          "R19": "J4.1", "U6": "J4.2",
+          # U8's own parts beside it in the head: the decoupling cap on VDD, SEL's pull-down, the panel CS's pull-up
+          "C34": "U8.14", "R35": "U8.15", "R34": "U8.2"}
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
@@ -130,7 +143,7 @@ BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, 
 # a 3V3 plane on In2, JLCPCB's standard stackup. Freerouting sees the inner layers as power layers, so it only drops
 # vias into them and never routes a track there.
 LAYERS = 4
-PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))
+PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))  # (In2 for tracks too was tried, 2026-12-13: 32 unrouted, 12 h)
 SOLID_PADS = {"U5": ("4",), "C10": ("2",), "C11": ("2",), "C12": ("2",), "U6": ("2",)}
 EDGE_BAND = 0.3                                  # (Freerouting keeps no edge clearance of its own: a 0.3 mm band
                                                  # of keep-out along every edge, JLCPCB's and our DRC's minimum)
@@ -205,7 +218,7 @@ def in_board(box, margin=0.35, ref=None):
     if ref in TAB_REFS:
         r = (UT0, B1A, UT1, B2B)
         return r[0] + margin <= u0 and u1 <= r[2] - margin and r[1] + margin <= v0 and v1 <= r[3] - margin
-    if u1 > U1_ - margin:
+    if u1 > U1_ - margin and v0 < V1:           # (the body; above it the widened neck goes further: the outline decides)
         return False
     if u0 < U0 + KEEP_OUT and v0 < V1:
         return False

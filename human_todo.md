@@ -3,6 +3,13 @@
 Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. In order. The full list,
 with the background for each, is in [`todo.md`](todo.md) (section 6a); this is the short version.
 
+## 0. The switching design's outline (2026-12-14)
+
+- [ ] **Check the widened neck and head on a real FM-1.** `layout_pcb.py` widens them 6 mm to the right of Optimist's
+      outline (NECK_W, from the body's top up to NECK_TOP), estimated from a photo of an installed Optimist board:
+      only small SMD parts there, the battery connector more than 8 mm below, the head's top-right corner stepped back
+      for the USB-C socket. Measure before ordering, and check the board's underside clears the FM-1's parts there.
+
 ## 1. Finish the board in KiCad
 
 Open `hardware/sd-mic-board/sd-mic-board.kicad_pcb`, run Inspect > Design Rules Checker, and fix:

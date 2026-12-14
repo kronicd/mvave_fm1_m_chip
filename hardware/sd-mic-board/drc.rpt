@@ -1,36 +1,26 @@
 ** Drc report for sd-mic-board.kicad_pcb **
-** Created on 2026-12-13T14:39:20 **
+** Created on 2026-12-14T08:12:41 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 24 DRC violations **
-[track_width]: Track width (board setup constraints min width 0.1000 mm; actual 0.0750 mm)
-    Rule: netclass 'Default'; error
-    @(48.8635 mm, 84.8000 mm): Track [/EXP_ADC1] on F.Cu, length 0.1768 mm
-[track_width]: Track width (board setup constraints min width 0.1000 mm; actual 0.0750 mm)
-    Rule: netclass 'Default'; error
-    @(48.9885 mm, 84.9250 mm): Track [/EXP_ADC1] on F.Cu, length 0.0170 mm
+** Found 21 DRC violations **
 [track_width]: Track width (board setup constraints min width 0.1000 mm; actual 0.0900 mm)
     Rule: netclass 'Default'; error
-    @(66.5489 mm, 79.6115 mm): Track [/TAB_SWCLK] on F.Cu, length 0.1971 mm
+    @(42.7385 mm, 90.3519 mm): Track [/RP_SD_CLK] on F.Cu, length 0.2254 mm
 [track_width]: Track width (board setup constraints min width 0.1000 mm; actual 0.0900 mm)
     Rule: netclass 'Default'; error
-    @(66.4095 mm, 79.4721 mm): Track [/TAB_SWCLK] on F.Cu, length 0.0759 mm
+    @(42.8979 mm, 90.1925 mm): Track [/RP_SD_CLK] on F.Cu, length 0.0113 mm
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0790 mm) (In1.Cu)
     Rule: board setup constraints; warning
     @(45.5000 mm, 80.2000 mm): Via [1V1] on F.Cu - B.Cu
     @(45.5000 mm, 80.8000 mm): Via [1V1] on F.Cu - B.Cu
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0790 mm) (In2.Cu)
     Rule: board setup constraints; warning
-    @(45.5000 mm, 80.2000 mm): Via [1V1] on F.Cu - B.Cu
-    @(45.5000 mm, 80.8000 mm): Via [1V1] on F.Cu - B.Cu
+    @(48.1000 mm, 80.5000 mm): Via [GND] on F.Cu - B.Cu
+    @(48.1000 mm, 81.1000 mm): Via [GND] on F.Cu - B.Cu
 [connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0790 mm) (In2.Cu)
     Rule: board setup constraints; warning
-    @(48.1000 mm, 81.1000 mm): Via [GND] on F.Cu - B.Cu
-    @(48.1000 mm, 80.5000 mm): Via [GND] on F.Cu - B.Cu
-[connection_width]: Copper connection too narrow (board setup constraints minimum connection width 0.1000 mm; actual 0.0652 mm) (F.Cu)
-    Rule: board setup constraints; warning
-    @(48.4500 mm, 83.6000 mm): Pad 44 [3V3] of U3 on F.Cu
-    @(48.8587 mm, 83.2086 mm): Via [3V3] on F.Cu - B.Cu
+    @(45.5000 mm, 80.2000 mm): Via [1V1] on F.Cu - B.Cu
+    @(45.5000 mm, 80.8000 mm): Via [1V1] on F.Cu - B.Cu
 [silk_edge_clearance]: Silkscreen clipped by board edge
     Rule: board setup constraints silk; warning
     @(42.4000 mm, 33.3000 mm): Segment on Edge.Cuts
@@ -49,110 +39,98 @@
     @(53.3400 mm, 108.1600 mm): Pad SH [GND] of J1 on F.Cu
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
-    @(51.9500 mm, 47.4550 mm): Value field of TP2 (J12-8)
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
-    @(49.4500 mm, 46.4550 mm): Arc of JP1 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
-    @(48.0500 mm, 47.1550 mm): Segment of JP1 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(48.0500 mm, 47.1550 mm): Segment of JP1 on B.Silkscreen
     @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
+    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+    @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
     @(48.0500 mm, 46.4550 mm): Arc of JP1 on B.Silkscreen
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
-    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
-    @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(65.1603 mm, 82.1075 mm): Circle of TP21 on B.Silkscreen
-    @(65.1603 mm, 83.4075 mm): Value field of TP21 (SWDIO)
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
-    @(65.6100 mm, 80.5500 mm): Value field of TP20 (SWCLK)
-    @(65.6100 mm, 79.2500 mm): Circle of TP20 on B.Silkscreen
-[silk_overlap]: Silkscreen clearance
-    Rule: board setup constraints silk; warning
     @(48.0500 mm, 46.4550 mm): Arc of JP1 on B.Silkscreen
-    @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
+    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
     @(49.4500 mm, 45.1550 mm): Segment of JP1 on B.Silkscreen
     @(48.8508 mm, 44.8227 mm): Value field of TP1 (J12-6)
 [silk_overlap]: Silkscreen clearance
     Rule: board setup constraints silk; warning
+    @(49.4500 mm, 46.4550 mm): Arc of JP1 on B.Silkscreen
+    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
     @(49.4500 mm, 45.8550 mm): Arc of JP1 on B.Silkscreen
     @(48.8508 mm, 44.8227 mm): Value field of TP1 (J12-6)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(48.0500 mm, 47.1550 mm): Segment of JP1 on B.Silkscreen
+    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
+    @(48.0500 mm, 47.1550 mm): Segment of JP1 on B.Silkscreen
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(51.9500 mm, 47.4550 mm): Value field of TP2 (J12-8)
+    @(48.7500 mm, 47.4550 mm): Value field of JP1 (3V3 from J12 (cut for ext))
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(65.1603 mm, 86.1075 mm): Circle of TP21 on B.Silkscreen
+    @(65.1603 mm, 87.4075 mm): Value field of TP21 (SWDIO)
+[silk_overlap]: Silkscreen clearance
+    Rule: board setup constraints silk; warning
+    @(65.6100 mm, 83.2500 mm): Circle of TP20 on B.Silkscreen
+    @(65.6100 mm, 84.5500 mm): Value field of TP20 (SWCLK)
 [silk_over_copper]: Silkscreen clipped by solder mask
     Local override; warning
     @(45.7370 mm, 47.0057 mm): Value field of TP4 (3V3 ext in)
     @(48.1000 mm, 46.1550 mm): Pad 1 [3V3_FM1] of JP1 on B.Cu
 
-** Found 20 unconnected pads **
+** Found 17 unconnected pads **
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(41.2835 mm, 76.9379 mm): Pad 10 [/SD_DAT3] of U9 on F.Cu
-    @(50.9619 mm, 94.7684 mm): Pad 1 [/SD_DAT3] of R25 on F.Cu
+    @(41.5500 mm, 86.4000 mm): Pad 9 [/SEL_SD] of U3 on F.Cu
+    @(35.9939 mm, 86.5079 mm): Track [/SEL_SD] on F.Cu, length 3.8030 mm
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(39.8335 mm, 77.9879 mm): Pad 5 [/SD_CMD] of U9 on F.Cu
-    @(45.9837 mm, 96.6631 mm): Track [/SD_CMD] on F.Cu, length 0.5143 mm
+    @(48.4500 mm, 88.4000 mm): Pad 32 [/MCU_CLK] of U3 on F.Cu
+    @(53.5571 mm, 64.1494 mm): Pad 2 [/MCU_CLK] of R4 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(39.0877 mm, 85.7138 mm): Pad 1 [Net-(U3-GPIO1)] of TP17 on B.Cu
+    @(41.5500 mm, 84.0000 mm): Pad 3 [Net-(U3-GPIO1)] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(41.5500 mm, 84.4000 mm): Pad 4 [/RP_LCD_SCK] of U3 on F.Cu
-    @(54.2034 mm, 69.0611 mm): Pad 8 [/RP_LCD_SCK] of U8 on F.Cu
+    @(60.3600 mm, 47.2500 mm): Pad 8 [/RP_LCD_SCK] of U8 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(41.5500 mm, 84.8000 mm): Pad 5 [/RP_LCD_MOSI] of U3 on F.Cu
-    @(54.4534 mm, 67.6111 mm): Pad 11 [/RP_LCD_MOSI] of U8 on F.Cu
+    @(45.0000 mm, 89.4500 mm): Pad 23 [1V1] of U3 on F.Cu
+    @(45.2000 mm, 88.1495 mm): Via [1V1] on F.Cu - B.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(45.4497 mm, 92.2875 mm): Pad 1 [1V1] of C22 on F.Cu
+    @(45.0000 mm, 89.4500 mm): Pad 23 [1V1] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(41.5500 mm, 86.0000 mm): Pad 8 [/RP_LCD_CS] of U3 on F.Cu
-    @(52.8034 mm, 67.2111 mm): Pad 1 [/RP_LCD_CS] of U8 on F.Cu
+    @(58.9600 mm, 45.4000 mm): Pad 1 [/RP_LCD_CS] of U8 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(38.6830 mm, 89.8763 mm): Track [/SEL_SD] on B.Cu, length 0.5039 mm
-    @(41.5500 mm, 86.4000 mm): Pad 9 [/SEL_SD] of U3 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(34.2300 mm, 107.7400 mm): Pad 5 [/MIC_WS] of U5 on F.Cu
-    @(41.5500 mm, 88.4000 mm): Pad 14 [/MIC_WS] of U3 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(39.5835 mm, 77.3379 mm): Pad 4 [/RP_SD_MOSI] of U9 on F.Cu
     @(43.4000 mm, 89.4500 mm): Pad 19 [/RP_SD_MOSI] of U3 on F.Cu
+    @(44.9727 mm, 76.1449 mm): Pad 4 [/RP_SD_MOSI] of U9 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(44.6000 mm, 89.4500 mm): Pad 22 [Net-(U3-XOUT)] of U3 on F.Cu
     @(48.8846 mm, 93.5568 mm): Pad 1 [Net-(U3-XOUT)] of R11 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(45.8000 mm, 89.4500 mm): Pad 25 [/SWDIO] of U3 on F.Cu
-    @(51.8100 mm, 76.2500 mm): Pad 9 [/SWDIO] of J6 on F.Cu
+    @(45.4000 mm, 89.4500 mm): Pad 24 [/SWCLK] of U3 on F.Cu
+    @(51.8100 mm, 80.7500 mm): Pad 8 [/SWCLK] of J6 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
-    @(46.2000 mm, 89.4500 mm): Pad 26 [/RUN] of U3 on F.Cu
-    @(53.0310 mm, 85.0265 mm): Pad 1 [/RUN] of C26 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(38.3500 mm, 83.2500 mm): Pad 4 [/EXP_GPIO17] of J7 on F.Cu
-    @(47.0000 mm, 89.4500 mm): Pad 28 [/EXP_GPIO17] of U3 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(48.4500 mm, 88.0000 mm): Pad 33 [/MCU_MOSI] of U3 on F.Cu
-    @(49.5005 mm, 71.0458 mm): Pad 2 [/MCU_MOSI] of R5 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(51.1362 mm, 90.2165 mm): Track [/MCU_MISO] on B.Cu, length 1.9586 mm
-    @(48.4500 mm, 87.6000 mm): Pad 34 [/MCU_MISO] of U3 on F.Cu
+    @(38.3500 mm, 82.7500 mm): Pad 3 [/EXP_GPIO16] of J7 on F.Cu
+    @(46.6000 mm, 89.4500 mm): Pad 27 [/EXP_GPIO16] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
     @(38.3500 mm, 83.7500 mm): Pad 5 [/EXP_GPIO24] of J7 on F.Cu
@@ -167,16 +145,16 @@
     @(48.4500 mm, 85.2000 mm): Pad 40 [/SPARE_ADC0] of U3 on F.Cu
 [unconnected_items]: Missing connection between items
     Local override; error
+    @(38.3500 mm, 85.7500 mm): Pad 9 [/EXP_ADC2] of J7 on F.Cu
+    @(48.4500 mm, 84.4000 mm): Pad 42 [/EXP_ADC2] of U3 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
+    @(45.8000 mm, 82.5500 mm): Pad 51 [Net-(U3-USB_DM)] of U3 on F.Cu
+    @(51.8414 mm, 89.5850 mm): Pad 1 [Net-(U3-USB_DM)] of R13 on F.Cu
+[unconnected_items]: Missing connection between items
+    Local override; error
     @(45.4000 mm, 82.5500 mm): Pad 52 [Net-(U3-USB_DP)] of U3 on F.Cu
-    @(48.4572 mm, 76.8092 mm): Pad 1 [Net-(U3-USB_DP)] of R12 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(45.8640 mm, 40.9121 mm): Pad 1 [/LCD_CS_P] of R34 on F.Cu
-    @(52.7534 mm, 67.6111 mm): Pad 2 [/LCD_CS_P] of U8 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(47.2500 mm, 39.4600 mm): Pad 7 [/LCD_SCK_P] of J3 on F.Cu
-    @(53.8034 mm, 69.0611 mm): Pad 7 [/LCD_SCK_P] of U8 on F.Cu
+    @(48.4571 mm, 76.6883 mm): Pad 1 [Net-(U3-USB_DP)] of R12 on F.Cu
 
 ** Found 0 Footprint errors **
 
