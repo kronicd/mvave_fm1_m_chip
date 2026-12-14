@@ -7,6 +7,11 @@ A board that plugs in between the M-VAVE FM-1's mainboard and its LCD (connector
 - a **microphone** (ICS-43432, I²S);
 - a way for the RP2354 to **drive the LCD** and **send audio back** to the FM-1 (S/PDIF on PC7).
 
+![The routed board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
+
+The panel as ordered: the main board on the left, which goes in the FM-1; the expansion breakout (top right) and the
+USB tab (bottom right) snap off it. KiCad's 3D render of the routed board (2026-12-14), not a photo.
+
 Two bus switches leave the card and the LCD on the FM-1 by default, so the board acts as a plain m-card. Only FM-1
 firmware that knows about the addon "knocks" and hands them over. The design and its reasoning are in
 [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md).
