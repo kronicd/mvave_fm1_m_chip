@@ -120,7 +120,7 @@ PARTS = [
     R("R35", "4.7k", "SEL_LCD", "GND", "switch"),
     R("R34", "10k", "LCD_CS_P", "3V3", "switch"),      # (keeps the panel deselected while U8 switches)
     # U9, the card switch: D = the card in SPI mode (CLK, DI = CMD, DO = DAT0, CS = DAT3), A = the FM-1 as m-card
-    # wires it, B = the RP2354's SPI1 (GPIO12-15). The card stays in SPI mode for both hosts (no power cycle).
+    # wires it, B = the RP2354's SPI1 (GPIO24-27). The card stays in SPI mode for both hosts (no power cycle).
     ("U9", "Analog_Switch:TMUX1574RSV", "TMUX1574RSVR", UQFN16, TMUX1574, "switch", {
         "SEL": "SEL_SD", "S1A": "FM_CLK", "S1B": "RP_SD_CLK", "D1": "SD_CLK",
         "S2A": "FM_MOSI", "S2B": "RP_SD_MOSI", "D2": "SD_CMD", "GND": "GND",
@@ -168,20 +168,22 @@ PARTS = [
         "GPIO2": "RP_LCD_SCK", "GPIO3": "RP_LCD_MOSI", "GPIO4": "RP_LCD_DC", "GPIO5": "RP_LCD_CS",
         # the switches' selects (4.7k pull-downs: the FM-1's side by default)
         "GPIO6": "SEL_SD", "GPIO7": "SEL_LCD",
-        # The PSRAM's select (2026-12-14: GPIO8 was MIC_SD, now on GPIO29)
+        # The PSRAM's select (the QMI's chip select 1: GPIO0, 8 or 19 only)
         "GPIO8": "PSRAM_CS",
-        # The mic, I2S on PIO: BCLK and WS consecutive (side-set), data in on GPIO29 (in_pins is free-standing)
-        "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS",
-        "GPIO11": "CARD_DET",
-        # The card in SPI mode on SPI1 (GPIO12 RX, 13 CSn, 14 SCK, 15 TX), through U9's B side
-        "GPIO12": "RP_SD_MISO", "GPIO13": "RP_SD_CS", "GPIO14": "RP_SD_CLK", "GPIO15": "RP_SD_MOSI",
-        # GPIO16, 17, 24, 25, 27, 28: the expansion socket J7 (with GPIO26 / ADC0)
+        # The mic, I2S on PIO: BCLK and WS consecutive (side-set), data in on GPIO11 (in_pins is free-standing). All
+        # three on U3's left side, its corner towards the mic (2026-12-14: the data was on GPIO29, the right side)
+        "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS", "GPIO11": "MIC_SD",
+        # GPIO12-17 and GPIO28: the expansion socket J7, from U3's bottom-left corner (2026-12-14: the card's SPI1 was
+        # on GPIO12-15, which faced away from U9, and J7 had GPIO24-28 from U3's right side, facing away from J7)
+        "GPIO12": "EXP_GPIO12", "GPIO13": "EXP_GPIO13", "GPIO14": "EXP_GPIO14", "GPIO15": "EXP_GPIO15",
         "GPIO16": "EXP_GPIO16", "GPIO17": "EXP_GPIO17",
         "GPIO18": "LED",
         # The FM-1's bus, watched in every mode (and answered in GPU mode): GPIO19..22 consecutive for one PIO program
         "GPIO19": "RP_FM_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC,
-        "GPIO24": "EXP_GPIO24", "GPIO25": "EXP_GPIO25", "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": "EXP_ADC1",
-        "GPIO28/ADC2": "EXP_ADC2", "GPIO29/ADC3": "MIC_SD",
+        # The card in SPI mode on SPI1 (GPIO24 RX, 25 CSn, 26 SCK, 27 TX), through U9's B side: U3's right side,
+        # towards U9
+        "GPIO24": "RP_SD_MISO", "GPIO25": "RP_SD_CS", "GPIO26/ADC0": "RP_SD_CLK", "GPIO27/ADC1": "RP_SD_MOSI",
+        "GPIO28/ADC2": "EXP_ADC2", "GPIO29/ADC3": "CARD_DET",
     }),
     # U11, 8 MB of QSPI PSRAM (2026-12-14, for sampling), on U3's QSPI lines with the internal flash; as the Pico Plus
     # 2's. 3.3 V part (the -3 in its name), QSPI_IOVDD is 3.3 V. R60 keeps it deselected until firmware sets GPIO8 up.
@@ -215,10 +217,13 @@ PARTS = [
      {"1": "XIN", "2": "GND", "3": "XTAL_OUT", "4": "GND"}),
     R("R11", "1k", "XOUT", "XTAL_OUT", "mcu"),
     C("C24", "15pF", "XIN", "GND", "mcu"), C("C25", "15pF", "XTAL_OUT", "GND", "mcu"),
-    # (0603: JLCPCB has no Basic or Preferred 27 ohm 0402, 2026-12-12)
-    R("R12", "27", "USB_DP", "USB_DP_PAD", "mcu", fp=R0603), R("R13", "27", "USB_DM", "USB_DM_PAD", "mcu", fp=R0603),
-    # (BOOTSEL, USB D+ / D-, SWCLK, SWDIO, RUN and ADC0 have no test pads of their own since 2026-12-13: J6, the USB
-    # tab's cable, carries the first five, and J7 ADC0. The tab has SWD pads, TP20 / TP21)
+    # USB series resistors: 22 ohm 0402 (Basic, C25092) since 2026-12-14, not Raspberry Pi's 27 ohm, which JLCPCB has
+    # in 0402 only as an Extended part (the 0603 27 ohm, C25190, took the space). USB full speed needs 28-44 ohm in all
+    # (the driver plus this); 22 is common on other MCUs (ATmega32U4); on the RP2350 it's outside the datasheet's
+    # "27 ohm required", so check USB on the first board (and go back to 27 if it's unreliable).
+    R("R12", "22", "USB_DP", "USB_DP_PAD", "mcu"), R("R13", "22", "USB_DM", "USB_DM_PAD", "mcu"),
+    # (BOOTSEL, USB D+ / D-, SWCLK, SWDIO, RUN and ADC2 have no test pads of their own since 2026-12-13: J6, the USB
+    # tab's cable, carries the first five, and J7 ADC2. The tab has SWD pads, TP20 / TP21)
     T("TP16", "UART_TX", "TX", "mcu"), T("TP17", "UART_RX", "RX", "mcu"),
     R("R14", "1k", "LED", "LED_A", "mcu"),
     ("D1", "Device:LED_Small", "LED", "LED_SMD:LED_0603_1608Metric", "", "mcu", {"1": "GND", "2": "LED_A"}),
@@ -248,23 +253,24 @@ PARTS = [
     ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (to the USB tab)", FPC10_BOT,
      "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
                          "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
-    # The expansion socket (2026-12-13): spare RP2354 pins for add-ons. GPIO16 / 17 are I2C0, UART0 or SPI0's RX / CSn;
-    # GPIO26-28 are ADC0-2 (I2C1 on 26 / 27). Pins: 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25, 7 GPIO26,
-    # 8 GPIO27, 9 GPIO28, 10 GND.
+    # The expansion socket: spare RP2354 pins for add-ons. Pins: 1 GND, 2 3V3, 3 GPIO28 / ADC2, 4 GPIO17, 5 GPIO16,
+    # 6 GPIO15, 7 GPIO14, 8 GPIO13, 9 GPIO12, 10 GND. GPIO12 / 13 and 16 / 17 are UART0 or I2C0, GPIO14 / 15 I2C1 or
+    # UART0, GPIO12-15 also SPI1; GPIO28 is ADC2 or UART0's TX. (Since 2026-12-14, in the order the lines leave U3's
+    # bottom-left corner for J7 on its left, so none crosses another.)
     ("J7", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion)", FPC10_BOT, "C2856816",
-     "mcu", {"1": "GND", "2": "3V3", "3": "EXP_GPIO16", "4": "EXP_GPIO17", "5": "EXP_GPIO24", "6": "EXP_GPIO25",
-             "7": "SPARE_ADC0", "8": "EXP_ADC1", "9": "EXP_ADC2", "10": "GND", "MP": "GND"}),
+     "mcu", {"1": "GND", "2": "3V3", "3": "EXP_ADC2", "4": "EXP_GPIO17", "5": "EXP_GPIO16", "6": "EXP_GPIO15",
+             "7": "EXP_GPIO14", "8": "EXP_GPIO13", "9": "EXP_GPIO12", "10": "GND", "MP": "GND"}),
     # The expansion breakout (2026-12-14): a second snap-off board (layout_pcb.py, BK0..). J8 takes a 10-way 0.5 mm FFC
     # from J7, contact n to contact n; J9 is a 1 x 10 2.54 mm header's holes (no part: solder a header or wires), pin n
     # on contact n, labelled on the silkscreen. Its own nets, BRK_*, like the USB tab's: the cable isn't on the board.
     ("J8", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion breakout)", FPC10_BOT,
-     "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_GPIO16", "4": "BRK_GPIO17", "5": "BRK_GPIO24",
-                         "6": "BRK_GPIO25", "7": "BRK_ADC0", "8": "BRK_ADC1", "9": "BRK_ADC2", "10": "BRK_GND",
+     "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_ADC2", "4": "BRK_GPIO17", "5": "BRK_GPIO16",
+                         "6": "BRK_GPIO15", "7": "BRK_GPIO14", "8": "BRK_GPIO13", "9": "BRK_GPIO12", "10": "BRK_GND",
                          "MP": "BRK_GND"}),
     ("J9", "Connector_Generic:Conn_01x10", "Header 1x10 2.54mm (expansion breakout)",
      "Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical", "", "brk",
-     {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_GPIO16", "4": "BRK_GPIO17", "5": "BRK_GPIO24", "6": "BRK_GPIO25",
-      "7": "BRK_ADC0", "8": "BRK_ADC1", "9": "BRK_ADC2", "10": "BRK_GND"}),
+     {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_ADC2", "4": "BRK_GPIO17", "5": "BRK_GPIO16", "6": "BRK_GPIO15",
+      "7": "BRK_GPIO14", "8": "BRK_GPIO13", "9": "BRK_GPIO12", "10": "BRK_GND"}),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
     C("C50", "1uF", "TAB_VBUS", "TAB_GND", "tab"),
     ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "tab",

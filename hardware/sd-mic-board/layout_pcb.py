@@ -123,10 +123,13 @@ MAIN_UV = [(U0, V0), (U1_, V0), *_HEAD]
 CARD_C = (74.4 + U1_) / 2                       # Optimist v7's card position (CARD_L + 5.5), its opening on the wall
 FIXED = {
     "J1": (CARD_C, -3.0 - 0.5 + 9.62 + 1.0, 0),  # (WALL_OUT - CARD_PROUD + 9.62 + DY, v7)
-    # J2 and J3 on one line across, 13.2 mm apart as on Optimist v7: a flat cable can't bend sideways, so the cable
-    # into J2 runs straight over J3, and J2's contact n sits under J3's contact n
+    # J2 and J3 on one line across, 13.96 mm apart (m-card's 13.81 and Optimist v6's 13.8, both built, are near it): a
+    # flat cable can't bend sideways, so the cable into J2 runs straight over J3, and J2's contact n sits under J3's
+    # contact n
     "J2": (88.0, 58.5, 180),                     # (bottom contact, turned, its opening to the top edge)
-    "J3": (88.0, 71.7, 180),                     # (top contact, turned, v7's height)
+    "J3": (88.0, 72.46, 180),                    # (top contact, turned: its opening flush with the top edge, against
+                                                 # the jacks' back, as m-card's (built): the LCD's bonded flex is tight.
+                                                 # Was v7's 71.7, never built, until 2026-12-14; v6's was 72.3)
     "U3": (85.0, 24.0, 0),
     "J4": (TONGUE_U, TIP, 270),                  # (the footprint's origin is the tongue's tip; its tongue points +x,
                                                  # turned to point down, out of the tab's bottom edge)
@@ -158,7 +161,7 @@ FIXED = {
 # and the expansion breakout's header pin by pin (J7's pinout: netlist.py).
 LABELS = [("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 3.6), ("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 3.6)]
 LABELS += [(name, FIXED["J9"][0] - 3.0, FIXED["J9"][1] - 2.54 * k)
-           for k, name in enumerate(("GND", "3V3", "16", "17", "24", "25", "A0", "A1", "A2", "GND"))]
+           for k, name in enumerate(("GND", "3V3", "A2", "17", "16", "15", "14", "13", "12", "GND"))]
 LABELS += [("EXP", (BK0 + BK1) / 2 - 1.5, BV1 - 1.2)]
 
 

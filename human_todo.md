@@ -28,9 +28,10 @@ Freerouting, is in [`README.md`](README.md), "PCB".
 - [ ] **Power from J12-7:** measure what the FM-1's 3.3 V on J12 pin 7 can supply. The board may draw up to about
       160 mA with the card writing (`hardware/sd-mic-board/DESIGN.md`, "Power"). If it can't, cut JP1 and feed TP4
       from an LDO off the battery.
-- [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray needs a sealed channel
-      from it to a hole in the case's bottom wall (`hardware/sd-mic-board/DESIGN.md`, "The mic"). Not designed yet:
-      decide whether this order waits for it.
+- [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray carries it on to a hole
+      in the case's bottom wall (`hardware/sd-mic-board/DESIGN.md`, "The mic"). Print `hardware/tray/sd-mic-tray.stl`
+      (`openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad`) at 0.1 mm layers, check the
+      tunnel is open (blow through it), and drill the wall where it comes out. Not needed before ordering.
 
 ## 3. Make the files and order
 

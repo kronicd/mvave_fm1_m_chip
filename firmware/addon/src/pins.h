@@ -14,12 +14,9 @@
 #define PIN_SEL_SD 6       /* U9: the card. High = the RP2354's */
 #define PIN_SEL_LCD 7      /* U8: the panel. High = the RP2354's */
 
-/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both; the data pin is free-standing (in_pins) */
-#ifdef RASPBERRYPI_PICO2
-#define PIN_MIC_SD 8       /* (a Pico 2 for bring-up: GPIO29 is its VSYS sense, not on the header; no PSRAM there) */
-#else
-#define PIN_MIC_SD 29      /* (GPIO8 until 2026-12-14: GPIO8 is now the PSRAM's select) */
-#endif
+/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both; the data pin is free-standing (in_pins).
+ * All three on U3's left side, towards the mic (the data was on GPIO29 until 2026-12-14). */
+#define PIN_MIC_SD 11
 #define PIN_MIC_BCLK 9
 #define PIN_MIC_WS 10
 
@@ -27,13 +24,22 @@
  * (only GPIO0, 8, 19 or 47 can be). R60 holds it high (deselected) until set up. No driver yet. */
 #define PIN_PSRAM_CS 8
 
-#define PIN_CARD_DET 11
-
-/* The card on SPI1, through U9's B side (when the FM-1 hands it over) */
+/* The card on SPI1, through U9's B side (when the FM-1 hands it over), and its detect switch. On the board: U3's right
+ * side, towards U9 (GPIO12-15 and 11 until 2026-12-14). A Pico 2 for bring-up has no GPIO24, 25 or 29 on its header,
+ * so it keeps the old pins there, and card detect on GPIO8 (no PSRAM on a Pico 2). */
+#ifdef RASPBERRYPI_PICO2
 #define PIN_SD_MISO 12     /* SPI1 RX */
 #define PIN_SD_CS 13       /* SPI1 CSn, driven as a plain output */
 #define PIN_SD_SCK 14      /* SPI1 SCK */
 #define PIN_SD_MOSI 15     /* SPI1 TX */
+#define PIN_CARD_DET 8
+#else
+#define PIN_SD_MISO 24     /* SPI1 RX */
+#define PIN_SD_CS 25       /* SPI1 CSn, driven as a plain output */
+#define PIN_SD_SCK 26      /* SPI1 SCK */
+#define PIN_SD_MOSI 27     /* SPI1 TX */
+#define PIN_CARD_DET 29
+#endif
 
 #define PIN_LED 18
 
@@ -45,7 +51,7 @@
 #define PIN_FM_MOSI 21
 #define PIN_FM_DC 22       /* J12-2 through R3: the FM-1's D/C (heard); a reply's data (driven only in a read) */
 
-/* The expansion socket J7: GPIO16, 17, 24, 25, 26..28 */
+/* The expansion socket J7: GPIO12..17 and GPIO28 (ADC2). Not used by this firmware. */
 
 /* The card-detect switch's sense: 0 = the pin reads low with a card in. CHECK on the TF-01A (DESIGN.md). */
 #ifndef CARD_DET_PRESENT_LEVEL

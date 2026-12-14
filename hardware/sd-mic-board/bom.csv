@@ -19,7 +19,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "2N7002","Q2","Package_TO_SOT_SMD:SOT-23","C8545",1
 "4.7k","R1,R35,R33","Resistor_SMD:R_0402_1005Metric","C25900",3
 "1k","R10,R11,R14","Resistor_SMD:R_0402_1005Metric","C11702",3
-"27","R12,R13","Resistor_SMD:R_0603_1608Metric","C25190",2
+"22","R12,R13","Resistor_SMD:R_0402_1005Metric","C25092",2
 "33","R15","rpi:generic_resc1005x35","C25105",1
 "100k","R17,R19,R40","Resistor_SMD:R_0402_1005Metric","C25741",3
 "47k","R2,R26","Resistor_SMD:R_0402_1005Metric","C25792",2

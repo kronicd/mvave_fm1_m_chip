@@ -11,3 +11,4 @@ fab/
 lcsc/
 *.before-route
 drc.rpt
+*.rules

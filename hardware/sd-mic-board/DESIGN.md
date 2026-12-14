@@ -22,7 +22,7 @@ for the LCD or the card to be handed over, and so on.
                 │
                 ├── CLK, MOSI, J12-2 (via R32), NOT LCD_CS (U10) ──A┐
                 │                                                   ├─ U9 (TMUX1574) ── microSD, SPI mode
-                │                         RP2354 SPI1 (GPIO12–15) ─B┘
+                │                         RP2354 SPI1 (GPIO24–27) ─B┘
                 │
                 ├── LCD_CS, D/C, CLK, MOSI ─────────────────────────A┐
                 │                                                   ├─ U8 (TMUX1574) ── J3 ── the LCD (ST7789V)
@@ -119,16 +119,18 @@ deselected until firmware sets GPIO8 up. At 3.3 V it's rated to 109 MHz. No firm
 | 2–5 | The LCD on SPI0 through U8: SCK, MOSI, D/C (a plain output), CS |
 | 6, 7 | SEL_SD (U9), SEL_LCD (U8) |
 | 8 | PSRAM chip select |
-| 9, 10 | The mic's BCLK and WS (PIO side-set, so consecutive) |
-| 11 | Card detect |
-| 12–15 | The card on SPI1 through U9: MISO, CS, CLK, MOSI |
-| 16, 17, 24, 25, 26–28 | The expansion socket J7 (26–28 are ADC0–2) |
+| 9, 10, 11 | The mic: BCLK and WS (PIO side-set, so consecutive), data |
+| 12–17, 28 | The expansion socket J7 (28 is ADC2) |
 | 18 | LED (D1) |
 | 19–22 | The FM-1's bus: LCD_CS (via R6), CLK (R4), MOSI (R5), J12-2 replies (R3). Consecutive for one PIO program |
 | 23 | Free |
-| 29 | The mic's data |
+| 24–27 | The card on SPI1 through U9: MISO, CS, CLK, MOSI |
+| 29 | Card detect |
 
-The firmware's copy of this map is `firmware/addon/src/pins.h`.
+The firmware's copy of this map is `firmware/addon/src/pins.h`. The pins are chosen by where each signal goes: each
+group leaves the side of U3 that faces its destination (the card's SPI1 on the right towards U9, the expansion lines
+from the bottom-left corner towards J7, the mic's three on the left towards the mic). A Pico 2 build (for bring-up)
+keeps the card on GPIO12–15 and card detect on GPIO8, because a Pico 2 has no GPIO24, 25 or 29 on its header.
 
 ## Power
 
@@ -188,9 +190,16 @@ and the data line's 100k pull-down (R40). The RP2354 is the I²S master at the F
 It sits by the card socket and hears through the case's bottom wall:
 
 1. a 0.5 mm hole through the board under the mic (the footprint's own, the datasheet's minimum);
-2. a sealed sound channel in the printed tray, from the hole to the bottom wall (not designed yet);
-3. a hole in the case's bottom wall, beside the card slot;
-4. a gasket at each joint, or the mic hears the inside of the case and the speaker.
+2. a sealed sound channel in the printed tray, from the hole to the bottom wall: `../tray/sd-mic-tray.scad`,
+   Optimist's tray with a tunnel cut through its 0.8 mm floor (an inlet under the hole at u 75.29, v 3.54, then a
+   1.2 × 0.4 mm tunnel 0.2–0.6 mm above the tray's base, about 5.4 mm long, out of the floor's bottom end at v −1.9);
+3. a hole in the case's bottom wall where the tunnel comes out, beside the card slot (about 1 mm, at u 75.3);
+4. a seal at each joint, or the mic hears the inside of the case and the speaker: a ring of thin double-sided tape
+   (0.1 mm, with a 1 mm hole) between the board and the inlet, and a bead of non-hardening putty or silicone between
+   the floor's end and the wall (a gap of about 0.2 mm, round the tunnel's mouth).
+
+The path (the board's 1.6 mm hole and the tunnel, about 7 mm in all, closed at the mic) resonates at about
+c / 4L ≈ 12 kHz: expect a treble peak there, which firmware can EQ out. Untested: print it and listen.
 
 Inserting or ejecting the card will be loud. The speaker's position relative to the bottom wall hasn't been checked.
 
@@ -200,9 +209,10 @@ the jack's are kept in `../symbols/local/`.
 
 ## The expansion port
 
-J7 brings out spare GPIOs on a 10-way 0.5 mm socket: 1 GND, 2 3V3, 3 GPIO16, 4 GPIO17, 5 GPIO24, 6 GPIO25,
-7 GPIO26/ADC0, 8 GPIO27/ADC1, 9 GPIO28/ADC2, 10 GND. GPIO16 / 17 can be I²C0, UART0 or SPI0's RX / CSn; GPIO26 / 27
-can be I²C1.
+J7 brings out spare GPIOs on a 10-way 0.5 mm socket: 1 GND, 2 3V3, 3 GPIO28/ADC2, 4 GPIO17, 5 GPIO16, 6 GPIO15,
+7 GPIO14, 8 GPIO13, 9 GPIO12, 10 GND (in the order the lines leave U3, so none crosses another). GPIO12 / 13 and
+16 / 17 can be UART0 or I²C0, GPIO14 / 15 I²C1 or UART0, GPIO12–15 also SPI1; GPIO28 is ADC2 or UART0's TX. Enough
+for a line-in ADC (I²S on any four) and MIDI in and out, as an add-on.
 
 The **expansion breakout** snaps off the panel: J8, the same socket, takes a cable from J7 (contact n to contact n),
 and J9 brings the pins out on 2.54 mm holes in the same order, labelled. J9 isn't assembled: solder a header or wires.
@@ -234,7 +244,10 @@ break points flush.
 - **Four layers, 1.6 mm:** signals on top and bottom, GND on In1, 3V3 on In2 (JLCPCB's standard stackup). All parts
   on the top; only test pads and JP1 on the bottom.
 - **Fixed places:** J1 (the card) at Optimist v7's position, its opening on the bottom wall; J2 and J3 at the same x,
-  13.2 mm apart, so the cable from J12 runs straight over J3 (a flat cable can't bend sideways); U8 in the widened
+  13.96 mm apart, so the cable from J12 runs straight over J3 (a flat cable can't bend sideways). J3's opening is
+  flush with the top edge, against the back of the jacks, as on m-card (built): the LCD's flex is bonded to the panel
+  and only just reaches, so J3 sits as high as it can (Optimist v6, built, had it 0.16 mm lower; v7, never built,
+  0.76 mm lower); U8 in the widened
   head beside them; the mic left of the card by the bottom wall; the crystal below XIN / XOUT.
 - **The RP2354's corner** (the QFN with its thermal vias, L1, C10–C12, R15 and their copper) is copied from Raspberry
   Pi's board and locked. A fixed 1V1 ring on the bottom joins their four 1V1 vias under the chip.
@@ -295,7 +308,7 @@ companion-program model are still to agree (`../../todo.md`).
 3. The FM-1's real LCD clock (reported as both about 12 MHz and 60 MHz): how much of stock firmware's LCD traffic
    the RP2354 can follow.
 4. J12 pins 6, 8, 9: still unprobed.
-5. The mic's sound channel in the tray.
+5. The mic's sound channel (`../tray/sd-mic-tray.scad`): unprinted and untested.
 
 ## Licence
 
