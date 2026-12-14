@@ -257,7 +257,10 @@ Not routed yet: placed for inspection first.
   up the board's right edge, so J6 stays above the tray's right lip.
 - **The expansion breakout:** a 14 x 30 mm snap-off board above the USB tab, right of the neck (2 mm clear),
   joined to the tab's top edge by two mouse-bite bridges (the holes on the breakout's side, so its edge breaks
-  clean). J8 (the same 10-way 0.5 mm socket as J7) takes J7's cable, contact n to contact n; J9 is a 1 x 10 2.54 mm
+  clean) and to the neck's right edge by two more (the holes on the neck's side, so the main board's edge breaks
+  clean, as the tab's joint on the body: sand the two spots flush if the neck is a tight fit). Held on two sides, not
+  hung off the tab: J8's 0.5 mm pitch needs the breakout flat through printing, placement and reflow, and a 30 mm
+  piece on two thin webs could flex or snap in handling. J8 (the same 10-way 0.5 mm socket as J7) takes J7's cable, contact n to contact n; J9 is a 1 x 10 2.54 mm
   header's holes, pin n on contact n, labelled GND, 3V3, 16, 17, 24, 25, A0, A1, A2, GND. J9 isn't assembled: solder
   a header or wires. Its nets are its own (BRK_*), like the tab's.
 - Price: JLCPCB's 4-layer prices step at 50 x 50 mm and 100 x 100 mm; the board is over 50 mm tall either way, so a
