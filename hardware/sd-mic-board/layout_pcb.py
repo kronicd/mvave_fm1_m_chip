@@ -135,7 +135,9 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
           "U7": "J4.1", "C50": "J4.1", "C51": "J4.1", "Q1": "J5.2", "Q2": "J5.2", "R17": "J5.2", "R18": "J4.1",
           "R19": "J4.1", "U6": "J4.2",
           # U8's own parts beside it in the head: the decoupling cap on VDD, SEL's pull-down, the panel CS's pull-up
-          "C34": "U8.14", "R35": "U8.15", "R34": "U8.2"}
+          "C34": "U8.14", "R35": "U8.15", "R34": "U8.2",
+          # the PSRAM's cap on its VDD, its CS pull-up on CE#
+          "C60": "U11.8", "R60": "U11.1"}
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
@@ -377,7 +379,7 @@ def place():
     # the rest: decoupling first (closest to their pins), then anything with a placed neighbour, until all are down
     todo = [r for r in fps if r not in placed]
     first = ["R40", "FB2", "C40", "C41", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "R11",
-             "U6", "R12", "R13", "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"]
+             "U11", "C60", "R60", "U6", "R12", "R13", "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"]
     order = sorted(todo, key=lambda r: (first.index(r) if r in first else len(first), r))
     # 0.6 mm more round the RP2354 only (its footprint has no courtyard, so its box is just the pads): room for its
     # 0.4 mm-pitch pins to escape. (0.9 round it and 0.25 round every part, 2026-12-11, spread everything and routed

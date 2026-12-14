@@ -19,6 +19,9 @@ def build(L):
     def gnd(spec, d="down", n=2.54):
         return L.rail("GND", spec, d, n)
 
+    def pin_on(ref, net):
+        return next(n for n, v in L.parts[ref][6].items() if v == net)
+
     def bank(refs, x_right, y_top, pitch, feed_x, net):
         """capacitors in a row hung from a rail at y_top, fed at feed_x (right of the row), grounded together"""
         xs = [round(x_right - pitch * i, 2) for i in range(len(refs))]
@@ -92,7 +95,7 @@ def build(L):
     gnd("C26.2")
 
     # --- USB: D+ and D- cross once, then series resistors, test points, on to the plug -------------------------------
-    y_dp, y_dm = 129.0, 141.0
+    y_dp, y_dm = 129.0, 139.7
     L.wire("U3.52", (left - 3, P("52")[1]), (left - 3, y_dp))
     L.put("R12", "1", (left - 8.5, y_dp), "right")
     L.wire((left - 3, y_dp), "R12.1")
@@ -105,13 +108,17 @@ def build(L):
     L.label("USB_DM_PAD", (tx - 40, y_dm), "right")
 
     # --- BOOTSEL: R10 to the flash select, a test point and a button to ground ---------------------------------------
-    by = 147.32
-    L.wire("U3.60", (left - 3, P("60")[1]), (left - 3, by))
-    L.put("R10", "1", (left - 8.5, by), "right")
-    L.wire((left - 3, by), "R10.1")
-    nb = (left - 8.5 - 7.62 - 6, by)
-    L.wire("R10.2", nb)
+    # (out past the QSPI labels, then down: the QSPI pins below pin 60 carry the PSRAM's lines since 2026-12-14)
+    by = P("60")[1]
+    xb = left - 40
+    L.wire("U3.60", (xb, by))
+    L.put("R10", "1", (xb, round(by + 2.54, 2)), "up")
+    L.wire((xb, by), "R10.1")
+    nb = L.stub("R10.2", "down", 2.54)
     L.label("BOOTSEL", nb, "left")               # (to J6: the BOOTSEL button is on the USB tab)
+    # --- QSPI: shared by the internal flash and U11, the PSRAM (labels out past R10) ----------------------------------
+    for k in ("56", "57", "59", "58", "55"):
+        L.tag(f"U3.{k}", L.parts["U3"][6][k], "left", 19.05)
 
     # --- crystal: XIN and XOUT (through R11) either side of Y1, 15 pF to ground -----------------------------------------
     xin_y, xout_y = P("21")[1], P("22")[1]
@@ -143,7 +150,7 @@ def build(L):
     L.wire("U3.2", "TP16.1")
     L.put("TP17", "1", (right + 16, P("3")[1]), "left")
     L.wire("U3.3", "TP17.1")
-    out("31", "LCD_CS")                          # (GPIO19..22: the FM-1's SPI, watched, netlist.py)
+    out("31", "RP_FM_CS")                        # (GPIO19..22: the FM-1's SPI, watched; GPIO19 through R6)
     out("32", "MCU_CLK")
     out("33", "MCU_MOSI")
     out("34", "MCU_MISO")
@@ -153,7 +160,8 @@ def build(L):
     out("8", "RP_LCD_CS")
     out("9", "SEL_SD")                           # (GPIO6, 7: the switches' selects)
     out("10", "SEL_LCD")
-    out("12", "MIC_SD")
+    out("12", "PSRAM_CS")                        # (GPIO8: the QMI's second chip select, to U11)
+    out("43", "MIC_SD")                          # (GPIO29)
     out("13", "MIC_SCK")
     out("14", "MIC_WS")
     out("15", "CARD_DET")
@@ -187,9 +195,6 @@ def build(L):
     x2, y1 = 332.0, 28.0
     L.put("J2", "1", (x2, y1), "right", mirror=True)
     # (the sockets' pin k is J12's pin 11 - k: they sit turned on the board, wired by place, netlist.py)
-
-    def pin_on(ref, net):
-        return next(n for n, v in L.parts[ref][6].items() if v == net)
 
     def series(ref, x, y, a, b, na=9.0, nb=9.0):
         """a -- ref -- b along y, centred near x; net a labelled at the left end, b at the right"""
@@ -249,8 +254,8 @@ def build(L):
     L.label("3V3_FM1", L.wire(rows[4], (round(rows[4][0] + 2.54, 2), rows[4][1])), "right")
     L.tag(chain(rows[6], rows[6][1], xp, "FM_MOSI", [("R5", None)]), "MCU_MOSI", "right", 2.54)
     L.tag(chain(rows[7], rows[7][1], xp, "FM_CLK", [("R4", None)]), "MCU_CLK", "right", 2.54)
-    e = chain(rows[8], rows[8][1], xp, "LCD_CS", [("R1", None)])
-    L.power("GND", L.stub(e, "right", 2.54), "left")
+    # LCD_CS to GPIO19 through R6 (470R: the RP2354 may drive PC7 back, netlist.py); R1 hangs off U10's input
+    L.tag(chain(rows[8], rows[8][1], xp, "LCD_CS", [("R6", None)]), "RP_FM_CS", "right", 2.54)
     e = chain(rows[9], rows[9][1], xp, "FM_MISO_DC", [("R3", "MCU_MISO"), ("R2", None)])
     L.power("3V3", L.stub(e, "right", 2.54), "left")
     ends("J2", "GND", "GND", "right")
@@ -353,7 +358,12 @@ def build(L):
     L.put("U10", "4", (xt, yu), "right")         # (the right way round: input left, output right, up to S4A)
     L.wire(f"U9.{num['S4A']}", (xt, s4a[1]), (xt, yu))
     L.label("SD_CS_FM", (round(s4a[0] + 1.27, 2), s4a[1]), "right")
-    L.tag("U10.2", "LCD_CS", "left", 5.08)
+    # U10's input: LCD_CS, with R1 (its pull-down, netlist.py) hanging off the line
+    a = L.stub("U10.2", "left", 5.08)
+    L.wire(a, L.at_(a, "left", 5.08))
+    L.label("LCD_CS", L.at_(a, "left", 5.08), "left")
+    L.put("R1", pin_on("R1", "LCD_CS"), a, "up")
+    gnd(f"R1.{'2' if pin_on('R1', 'LCD_CS') == '1' else '1'}")
     supply("U10", "5", "C33", 7.62)
     gnd("U10.3")
     L.frame(412, 118, 560, 234, "Card switch (U9) and the card's CS (U10)")
@@ -538,3 +548,19 @@ def build(L):
     # =================================================================================================================
     socket("J7", 290.0, 310.0, None)
     L.frame(210, 292, 320, 405, "Expansion (J7)")
+
+    # =================================================================================================================
+    # The PSRAM: 8 MB on U3's QSPI lines, beside the internal flash; its own select on GPIO8, held high by R60
+    # =================================================================================================================
+    L.at_xy("U11", 384.0, 340.0)
+    for k in ("6", "5", "2", "3", "7"):
+        L.tag(f"U11.{k}", L.parts["U11"][6][k], "left", 10.16)
+    ce = L.pt("U11.1")
+    node = (round(ce[0] - 5.08, 2), ce[1])
+    L.wire("U11.1", node, (round(node[0] - 5.08, 2), ce[1]))
+    L.label("PSRAM_CS", (round(node[0] - 5.08, 2), ce[1]), "left")
+    L.put("R60", pin_on("R60", "PSRAM_CS"), node, "down")
+    L.rail("3V3", f"R60.{'2' if pin_on('R60', 'PSRAM_CS') == '1' else '1'}", "up")
+    supply("U11", "8", "C60", 7.62)
+    gnd("U11.4")
+    L.frame(330, 292, 420, 370, "PSRAM (U11): 8 MB on the QSPI bus, CS on GPIO8")

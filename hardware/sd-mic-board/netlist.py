@@ -93,6 +93,9 @@ PARTS = [
     # 4.7k, not 47k (2026-12-13): RP2350 erratum E9 (A2 chips) holds a floating input at about 2.2 V against anything
     # weaker than 8.2k. 0.7 mA from the FM-1's pin while it drives LCD_CS high.
     R("R1", "4.7k", "LCD_CS", "GND", "fm1"),
+    # R6 (2026-12-14): GPIO19 reaches LCD_CS (J12-3, the FM-1's PC7) through 470R, so the RP2354 can drive audio back
+    # to the FM-1 on PC7 (S/PDIF, as m-accelerator does with 510R) without a fight if both ever drive it: 7 mA at most.
+    R("R6", "470", "LCD_CS", "RP_FM_CS", "fm1"),
     # GPU mode (switch_plan.md): the RP2354 answers on J12-2 while LCD_CS is LOW, and floats GPIO22 otherwise (the card
     # answers then). R3 limits the current if it ever drives while the FM-1 or the card does. R2 holds the line high.
     R("R2", "47k", "MCU_MISO", "3V3", "fm1"),
@@ -152,16 +155,20 @@ PARTS = [
         "DVDD": "1V1", "GND": "GND",
         "XIN": "XIN", "XOUT": "XOUT", "RUN": "RUN", "SWCLK": "SWCLK", "SWDIO": "SWDIO",
         "USB_DM": "USB_DM", "USB_DP": "USB_DP",
-        # The flash is inside (RP2354): its QSPI lines stay open. QSPI_SS keeps the BOOTSEL pad.
-        "QSPI_SD0": NC, "QSPI_SD1": NC, "QSPI_SD2": NC, "QSPI_SD3": NC, "QSPI_SCLK": NC, "~{QSPI_SS}": "QSPI_SS",
+        # The flash is inside (RP2354), on ~QSPI_SS (which keeps the BOOTSEL pad). The QSPI lines are shared with U11,
+        # the PSRAM, selected by GPIO8 (QMI chip select 1: GPIO0, 8, 19 or 47 only, io_bank0.h XIP_SS_N_1).
+        "QSPI_SD0": "QSPI_SD0", "QSPI_SD1": "QSPI_SD1", "QSPI_SD2": "QSPI_SD2", "QSPI_SD3": "QSPI_SD3",
+        "QSPI_SCLK": "QSPI_SCLK", "~{QSPI_SS}": "QSPI_SS",
         "GPIO0": "UART_TX", "GPIO1": "UART_RX",
         # The switching design (switch_plan.md, 2026-12-13). The LCD on SPI0 (GPIO2 SCK, 3 TX; GPIO4, SPI0's RX pin,
         # as a plain output for D/C; GPIO5 CSn), through U8's B side.
         "GPIO2": "RP_LCD_SCK", "GPIO3": "RP_LCD_MOSI", "GPIO4": "RP_LCD_DC", "GPIO5": "RP_LCD_CS",
         # the switches' selects (4.7k pull-downs: the FM-1's side by default)
         "GPIO6": "SEL_SD", "GPIO7": "SEL_LCD",
-        # The mic, I2S on PIO: data in, then BCLK and WS consecutive (side-set)
-        "GPIO8": "MIC_SD", "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS",
+        # The PSRAM's select (2026-12-14: GPIO8 was MIC_SD, now on GPIO29)
+        "GPIO8": "PSRAM_CS",
+        # The mic, I2S on PIO: BCLK and WS consecutive (side-set), data in on GPIO29 (in_pins is free-standing)
+        "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS",
         "GPIO11": "CARD_DET",
         # The card in SPI mode on SPI1 (GPIO12 RX, 13 CSn, 14 SCK, 15 TX), through U9's B side
         "GPIO12": "RP_SD_MISO", "GPIO13": "RP_SD_CS", "GPIO14": "RP_SD_CLK", "GPIO15": "RP_SD_MOSI",
@@ -169,10 +176,17 @@ PARTS = [
         "GPIO16": "EXP_GPIO16", "GPIO17": "EXP_GPIO17",
         "GPIO18": "LED",
         # The FM-1's bus, watched in every mode (and answered in GPU mode): GPIO19..22 consecutive for one PIO program
-        "GPIO19": "LCD_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC,
+        "GPIO19": "RP_FM_CS", "GPIO20": "MCU_CLK", "GPIO21": "MCU_MOSI", "GPIO22": "MCU_MISO", "GPIO23": NC,
         "GPIO24": "EXP_GPIO24", "GPIO25": "EXP_GPIO25", "GPIO26/ADC0": "SPARE_ADC0", "GPIO27/ADC1": "EXP_ADC1",
-        "GPIO28/ADC2": "EXP_ADC2", "GPIO29/ADC3": NC,
+        "GPIO28/ADC2": "EXP_ADC2", "GPIO29/ADC3": "MIC_SD",
     }),
+    # U11, 8 MB of QSPI PSRAM (2026-12-14, for sampling), on U3's QSPI lines with the internal flash; as the Pico Plus
+    # 2's. 3.3 V part (the -3 in its name), QSPI_IOVDD is 3.3 V. R60 keeps it deselected until firmware sets GPIO8 up.
+    ("U11", "Memory_RAM:APS6404L-3SQRx-SN", "APS6404L-3SQR-SN", "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "C5333729",
+     "mcu", {"1": "PSRAM_CS", "2": "QSPI_SD1", "3": "QSPI_SD2", "4": "GND", "5": "QSPI_SD0", "6": "QSPI_SCLK",
+             "7": "QSPI_SD3", "8": "3V3"}),
+    C("C60", "100nF", "3V3", "GND", "mcu"),
+    R("R60", "10k", "PSRAM_CS", "3V3", "mcu"),
     # Core regulator, as the guide's figure 3 / 4 (layout and inductor orientation matter: see DESIGN.md)
     C("C10", "4.7uF", "3V3", "GND", "mcu", RPI_CW, "C23733"),                    # (C6: VREG_VIN, against VREG_PGND)
     ("L1", "Device:L", "3.3uH AOTA-B201610S3R3-101-T", RPI_L, "C42411119", "mcu", {"1": "1V1", "2": "VREG_LX"}),
@@ -289,7 +303,7 @@ JLC = {
     # roughly a third of its capacitance at 3.3 V bias.
     ("100nF", C0402): "C1525", ("15pF", C0402): "C1548", ("1uF", C0402): "C52923", ("10uF", C0402): "C15525",
     ("47k", R0402): "C25792", ("1k", R0402): "C11702", ("10k", R0402): "C25744", ("100k", R0402): "C25741",
-    ("22", R0402): "C25092", ("150", R0402): "C25082", ("330", R0402): "C25104", ("4.7k", R0402): "C25900",
+    ("22", R0402): "C25092", ("470", R0402): "C25117", ("150", R0402): "C25082", ("330", R0402): "C25104", ("4.7k", R0402): "C25900",
     ("100nF", C0603): "C14663", ("1uF", C0603): "C15849", ("15pF", C0603): "C1644", ("10uF", C0805): "C15850",
     ("4.7uF", C0402): "C23733", ("10k", R0603): "C25804", ("47k", R0603): "C25819", ("100k", R0603): "C25803",
     ("1k", R0603): "C21190", ("330", R0603): "C23138", ("150", R0603): "C22808", ("33", R0603): "C23140",

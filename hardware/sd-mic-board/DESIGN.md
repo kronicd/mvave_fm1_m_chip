@@ -91,7 +91,7 @@ GPIO2–5 until 2026-12-12, on the left: those tracks crossed the whole chip, an
 |---|---|---|
 | 0, 1 | UART_TX, UART_RX | debug console |
 | 6 | EXT_SEL | pad for a wire to a spare 74HC595 output (U3 Q4–Q7 reported unused). Not needed by the plan; kept in case |
-| 8 | MIC_SD | I2S data in from the mic |
+| 8 | PSRAM_CS | U11's select, the QMI's chip select 1 (2026-12-14; was MIC_SD) |
 | 9, 10 | MIC_SCK, MIC_WS | I2S clocks (side-set, consecutive) |
 | 11 | CARD_DET | card switch (47 kΩ pull-up) |
 | 12 | SDIO_CLK_MCU | SD clock (22 Ω series) |
@@ -103,6 +103,7 @@ GPIO2–5 until 2026-12-12, on the left: those tracks crossed the whole chip, an
 | 21 | MCU_MOSI | SPI target: data in |
 | 22 | MCU_MISO | SPI target: data out via R3, floated whenever GPIO19 is low |
 | 26 | SPARE_ADC0 | pad: future line-in level, knob etc. |
+| 29 | MIC_SD | I2S data in from the mic (2026-12-14; was GPIO8) |
 
 The RP2354's 3 PIO blocks have 12 state machines. The SPI target takes one or two, the SD bus two or three, and
 I2S one or two, which leaves room for more.
@@ -112,8 +113,19 @@ I2S one or two, which leaves room for more.
 3.3 V comes from J12 pin 7 through JP1 (bridged; cut it to feed TP4 from an outside regulator) and FB1. The mic
 gets its own bead and caps (FB2, C40, C41).
 
-**Unchecked budget:** RP2354 about 20–40 mA (its switching core regulator is more efficient than the RP2040's LDO), the card 30–100 mA (writes peak higher), the mic about 0.5 mA. That is
-up to about 150 mA on top of the FM-1's own 3.3 V load. If J12-7 comes from the AC7911B's IOVDD regulator (rated
+**Unchecked budget** (2026-12-14, the switching design with the PSRAM), from the datasheets in `docs/parts/`:
+
+| Load | Current at 3.3 V | Source |
+|---|---|---|
+| RP2354 | about 16 mA running `hello_usb` at 150 MHz (52.7 mW); 20–40 mA allowed for both cores, PIO and DMA busy, or a higher clock | RP2350 datasheet, table 1693 |
+| U11, the PSRAM | 7 mA max reading or writing (5.5 typical at 133 MHz), 0.25 mA max idle | APS6404L datasheet, ICC / ISB |
+| U5, the mic | 1.1 mA typical, 1.5 max | ICS-43432 datasheet |
+| D1, the LED | about 1.3 mA when on (1k) | |
+| Pull-ups, U8 / U9 / U10 | under 1 mA (R1 takes 0.7 mA from the FM-1's PC7 while it's high) | |
+| The card | 30–100 mA (writes peak higher); the same load an m-card puts on the rail | |
+
+So the board adds about 25–50 mA to what an m-card draws, and up to about 160 mA in all with the card writing. That
+is on top of the FM-1's own 3.3 V load. If J12-7 comes from the AC7911B's IOVDD regulator (rated
 200 mA in its datasheet), this may be too much. Measure what the rail can give before ordering. If it's short,
 add an LDO fed from the battery (the battery leads are near the board, `MEASUREMENTS.md`) into TP4.
 
@@ -226,7 +238,7 @@ slot is cut in, so there's no cable and no second board.
 | FB2 + C40 1 µF + C41 100 nF | C14709, C15849, C14663 | Its own filtered supply, 3V3_MIC |
 | R40 100 kΩ | C25803 | MIC_SD pull-down, as the datasheet shows (the SD line tri-states between slots) |
 
-GPIO8–10 drive it directly (data, BCLK, WS); the traces are short, so no series resistors. GPIO7 is now free.
+GPIO29 (data) and GPIO9–10 (BCLK, WS) drive it directly; the traces are short, so no series resistors. GPIO7 is now free.
 
 **Getting sound to it.** The ICS-43432's port is on its underside. So:
 1. A port hole through this board under the mic (0.5 mm, the datasheet's minimum: `docs/parts/ICS-43432_datasheet.pdf`, figure 15).

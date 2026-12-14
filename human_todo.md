@@ -9,6 +9,10 @@ with the background for each, is in [`todo.md`](todo.md) (section 6a); this is t
       outline (NECK_W, from the body's top up to NECK_TOP), estimated from a photo of an installed Optimist board:
       only small SMD parts there, the battery connector more than 8 mm below, the head's top-right corner stepped back
       for the USB-C socket. Measure before ordering, and check the board's underside clears the FM-1's parts there.
+- [ ] **Look over the PSRAM's placement before routing (2026-12-14).** U11 (APS6404L, SOP-8) sits just above U3's
+      QSPI edge with C60 and R60 beside it; R6 (470 Ω, LCD_CS to GPIO19) went wherever the placer put it, and some
+      parts round U3 moved. The board is placed, not routed: once it looks right, route with
+      `PASSES=25 hardware/tools/pcb.sh hardware/sd-mic-board` (`switch_plan.md`, "PSRAM and the audio return").
 
 ## 1. Finish the board in KiCad
 

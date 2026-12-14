@@ -14,10 +14,18 @@
 #define PIN_SEL_SD 6       /* U9: the card. High = the RP2354's */
 #define PIN_SEL_LCD 7      /* U8: the panel. High = the RP2354's */
 
-/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both */
-#define PIN_MIC_SD 8
+/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both; the data pin is free-standing (in_pins) */
+#ifdef RASPBERRYPI_PICO2
+#define PIN_MIC_SD 8       /* (a Pico 2 for bring-up: GPIO29 is its VSYS sense, not on the header; no PSRAM there) */
+#else
+#define PIN_MIC_SD 29      /* (GPIO8 until 2026-12-14: GPIO8 is now the PSRAM's select) */
+#endif
 #define PIN_MIC_BCLK 9
 #define PIN_MIC_WS 10
+
+/* U11, 8 MB QSPI PSRAM (APS6404L) on the QSPI lines beside the internal flash: the QMI's chip select 1, GPIO_FUNC_XIP_CS1
+ * (only GPIO0, 8, 19 or 47 can be). R60 holds it high (deselected) until set up. No driver yet. */
+#define PIN_PSRAM_CS 8
 
 #define PIN_CARD_DET 11
 
@@ -31,7 +39,8 @@
 
 /* The FM-1's bus (J12), watched always, answered after a knock. Consecutive for lcd_bus.pio (CS and SCK are numbers
  * there). */
-#define PIN_FM_CS 19       /* the LCD's chip select: LOW = the LCD's select, where the FM-1 reaches the RP2354 */
+#define PIN_FM_CS 19       /* the LCD's chip select, through R6 (470R, so GPIO19 may also drive PC7 back): LOW = the
+                            * LCD's select, where the FM-1 reaches the RP2354 */
 #define PIN_FM_SCK 20
 #define PIN_FM_MOSI 21
 #define PIN_FM_DC 22       /* J12-2 through R3: the FM-1's D/C (heard); a reply's data (driven only in a read) */

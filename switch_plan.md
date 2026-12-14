@@ -22,7 +22,8 @@ What the schematic has now, where it differs from or adds to the plan below:
 - **The card's DO** reaches J12-2 through **R32**, 150 Ω (m-card v1.1's value). R34 (10k) holds the panel's CS high
   while U8 switches.
 - **Pins:** the LCD on SPI0 (GPIO2 SCK, 3 TX, 4 D/C, 5 CSn); the card on SPI1 (GPIO12 RX, 13 CSn, 14 SCK, 15 TX);
-  SEL_SD GPIO6, SEL_LCD GPIO7; the FM-1's bus still watched on GPIO19-22; the mic on GPIO8-10, CARD_DET 11, LED 18.
+  SEL_SD GPIO6, SEL_LCD GPIO7; the FM-1's bus still watched on GPIO19-22 (GPIO19 through R6, 470 Ω); the mic on GPIO9-10 with its data
+  on GPIO29; the PSRAM's select on GPIO8; CARD_DET 11, LED 18.
   Hardware SPI blocks for both, so the LCD can run at the ST7789's full rate without PIO.
 - **The snap-off USB tab:** the USB-A edge plug (J4), its ESD array (U6) and the BOOTSEL / RESET buttons on a tab
   joined by two 3 mm bridges with mouse bites (0.5 mm holes, 0.8 mm pitch) and a copper keep-out over them. Its
@@ -168,7 +169,8 @@ hand-soldered or comes pre-ordered, the order's Extended count stays at 7.
 ## Pins
 
 Keep the FM-1 bus watcher on GPIO19–22 (moved there from GPIO2–5 on 2026-12-12: the left side of the QFN, away from
-J2/J3, left nets unrouted), and the UART on GPIO0–1, the mic on GPIO8–10, CARD_DET on GPIO11.
+J2/J3, left nets unrouted), and the UART on GPIO0–1, the mic's clocks on GPIO9–10 (its data on GPIO29 since 2026-12-14), CARD_DET on GPIO11.
+GPIO8 is the PSRAM's select (below).
 
 | Use | GPIO (candidates) | Notes |
 |---|---|---|
@@ -227,3 +229,21 @@ select lines defaulting to the FM-1). Differences taken here:
 - The watcher stays on GPIO19–22, not GPIO0–3/5 (wrong side of the QFN; takes the UART).
 - Its snap-off expansion tab is left out: more board area in a tight tray, and Economic assembly takes one board,
   not a panel. Spare GPIOs go to test pads.
+
+## PSRAM and the audio return (2026-12-14)
+
+For sampling (record, edit and play back samples, as on an OP-1), the board gets 8 MB of PSRAM beside the RP2354A's
+internal 2 MB flash:
+
+- **U11, APS6404L-3SQR-SN** (AP Memory, SOP-8, LCSC C5333729, Extended, about $4.27; 1,406 in stock on 2026-12-14), the
+  Pico Plus 2's PSRAM. It shares U3's QSPI lines (SD0-3, SCLK) with the internal flash, as the RP2350 datasheet allows
+  for the RP2354, with its own select: **GPIO8**, the QMI's chip select 1 (`GPIO_FUNC_XIP_CS1`; only GPIO0, 8, 19 or
+  47 can take it, per the SDK's `io_bank0.h`). R60 (10k to 3V3) keeps it deselected until firmware sets GPIO8 up;
+  C60 (100 nF) on its VDD. QSPI_IOVDD is already 3.3 V. No firmware driver yet.
+- **MIC_SD moved from GPIO8 to GPIO29.** The I2S receiver takes its data pin on its own (`in_pins`); BCLK and WS
+  stay on GPIO9-10. A Pico 2 build keeps the data on GPIO8 (GPIO29 isn't on its header).
+- **R6, 470 Ω, between LCD_CS (J12-3, the FM-1's PC7) and GPIO19**, so GPIO19 can drive audio back to the FM-1 on
+  PC7 (S/PDIF, as m-accelerator does through 510 Ω) without a fight if the FM-1 drives the pin too: 7 mA at most.
+  GPIO19 still watches LCD_CS as before; R1 (the 4.7k pull-down) stays on the FM-1's side of R6.
+
+Not routed yet: placed for inspection first.
