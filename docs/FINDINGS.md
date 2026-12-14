@@ -87,7 +87,10 @@ Mono 16-bit audio at 44.1 kHz is 88 KB/s, a small slice of a 10 MHz bus.
 This is technically possible and practically bad. Those pins are the SPI clock and data, the SAR ADC is 10-bit,
 and sampling would fight the LCD and SD traffic. Rejected.
 
-### D. Chosen: the MCU pretends to be the SD card (2026-11-30)
+### D. The MCU pretends to be the SD card (chosen 2026-11-30; replaced 2026-12-13)
+
+> Replaced by the switching design on `main` ([`switch_plan.md`](../switch_plan.md)): bus switches leave the card on
+> the FM-1, and the RP2354 is reached on the LCD's select. This option is the `pre-switching` branch's.
 
 A variant of B, and the one being designed (`hardware/sd-mic-board/DESIGN.md`). The MCU sits where m-card puts its
 card and answers as an SD card in SPI mode. Behind it, it owns the real card (4-bit SD) and the mic.
@@ -98,7 +101,7 @@ card and answers as an SD card in SPI mode. Behind it, it owns the real card (4-
 - It works because the FM-1's SD drivers allow 100 ms for a read's data token, 600 ms of write busy and 1 s for
   card start-up (`refs/w0ts_optimist/firmware/src/storage/sd/sd_mmc.c`, `refs/w0ts_fm1-base/device/sd.c`). The
   tight limit is the command reply. Measured since against the four drivers (`firmware/addon/tests/compat`): they
-  take R1 up to 8 bytes late and fail at 9. The firmware meets it (`todo.md`, section 1); a board still has to
+  take R1 up to 8 bytes late and fail at 9. The firmware meets it (the `pre-switching` branch's `todo.md`, section 1); a board still has to
   confirm it.
 - The risk: a bug in the MCU firmware takes the card away from every FM-1 firmware. Test it against m-bootloader,
   m-apps, Optimist and SLOOP.
@@ -123,4 +126,4 @@ board) to limit feedback.
 6. Firmware owner: extend SLOOP, Optimist or fm1-base? Optimist already streams samples from SD, so
    record-to-SD fits there with the least new work. (SLOOP has no SD driver: `firmware/addon/tests/compat/README.md`.)
 7. How long does the FM-1 take from power-on to its firmware's first SD access? Only Optimist's SD build probes the
-   card at boot, once (`todo.md`, section 5); the RP2354 needs about 2–8 ms to answer.
+   card at boot, once (the `pre-switching` branch's `todo.md`, section 5); the RP2354 needs about 2–8 ms to answer.

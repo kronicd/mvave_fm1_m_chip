@@ -9,3 +9,4 @@ erc.rpt
 .history/
 fab/
 lcsc/
+*.before-route

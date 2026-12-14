@@ -326,7 +326,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 5. L1's footprint: Raspberry Pi's (`lib/rpi.pretty`).
 6. Board outline and tray: Optimist's v7 outline, laid out ("Board layout" below). The tray needs a sealed sound
    channel from the mic's port to a hole in the bottom wall (see "The mic"): not designed yet.
-7. A prototype of the SD emulation on a Pico 2 wired to an m-card-style tap: not done yet (`../../todo.md`, section 6).
+7. A prototype of the SD emulation on a Pico 2 wired to an m-card-style tap: not done yet (the `pre-switching` branch's `todo.md`, section 6).
 
 ## Parts and cost (JLCPCB catalog, 2026-12-12)
 
@@ -340,7 +340,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 - **7 Extended part types**: RP2354A, the crystal, L1, the card socket, the two FPC sockets (J2 and J3 are different
   parts now), and the ICS-43432. JLCPCB charges a feeder fee for each type, about $3, once per order: roughly $21,
   whatever the quantity.
-- **Stock (2026-12-12):** L1 (C42411119) 4 (short for 5 boards: `../../todo.md`, section 6a), J3's socket
+- **Stock (2026-12-12):** L1 (C42411119) 4 (short for 5 boards then; 1,362 on 2026-12-14), J3's socket
   (C3446068) 45. J2's socket was the XUNPU FPC-05F-10PH20
   (C2856798), down to 2; it's now the same series' FPC-05F-10PH15 (C2856816, 14,600), 1.5 mm tall rather than 2,
   with its contacts in the same places.
@@ -366,7 +366,7 @@ roughly a third of their capacitance at 3.3 V; go back to 0805 (C15850) if the c
 `layout_pcb.py` writes `sd-mic-board.kicad_pcb` from the schematic, and `../tools/pcb.sh` runs the whole flow: place,
 autoroute with Freerouting, ground pours and stitching vias, then KiCad's DRC with the schematic-parity check
 (`drc.rpt`). Nothing about it has been reviewed or checked against a real FM-1. What DRC still finds is in
-`../../todo.md`, section 6a.
+`../../human_todo.md`, section 1.
 
 - **Outline:** Optimist v7's (78.2 x 25.4 mm body, the head under the jacks, the seat round the cover's pole), with
   the USB-A tongue (12 x 12 mm) out of the right edge. **Unchecked:** whether the tongue fits in the case and tray.

@@ -1,35 +1,20 @@
 # Before ordering the boards
 
-Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. In order. The full list,
-with the background for each, is in [`todo.md`](todo.md) (section 6a); this is the short version.
-
-## 0. The switching design's outline (2026-12-14)
-
-- [ ] **Check the widened neck and head on a real FM-1.** `layout_pcb.py` widens them 6 mm to the right of Optimist's
-      outline (NECK_W, from the body's top up to NECK_TOP), estimated from a photo of an installed Optimist board:
-      only small SMD parts there, the battery connector more than 8 mm below, the head's top-right corner stepped back
-      for the USB-C socket. Measure before ordering, and check the board's underside clears the FM-1's parts there.
-- [ ] **Look over the PSRAM's placement before routing (2026-12-14).** U11 (APS6404L, SOP-8) sits just above U3's
-      QSPI edge with C60 and R60 beside it; R6 (470 Ω, LCD_CS to GPIO19) went wherever the placer put it, and some
-      parts round U3 moved. The board is placed, not routed: once it looks right, route with
-      `PASSES=25 hardware/tools/pcb.sh hardware/sd-mic-board` (`switch_plan.md`, "PSRAM and the audio return").
-      Also new since then: the 15 decoupling caps on U3, U8-U11 come with fixed copper (a short track to their pin, a
-      via to the plane by each pad: `DECAP` in `layout_pcb.py`), and J7 moved 7 mm down, just above the card socket,
-      to make room for them on U3's left side.
+Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. In order. The longer work list is
+[`todo.md`](todo.md).
 
 ## 1. Finish the board in KiCad
 
-Open `hardware/sd-mic-board/sd-mic-board.kicad_pcb`, run Inspect > Design Rules Checker, and fix:
+The board is placed (and hand-edited); it isn't routed yet. How to route it, and how not to export for
+Freerouting, is in [`README.md`](README.md), "PCB".
 
-- [ ] **RUN:** the track stops 0.6 mm short of U3 (the RP2354) pin 26. Join it.
-- [ ] **SDIO_D3:** two short segments by U3 are 0.075 mm wide. Widen them to at least 0.1 mm.
-- [ ] **The mic's VDD track:** 0.10 mm from U5's GND ring (rule 0.127). Nudge it away.
-- [ ] **MIC_SCK:** 0.119 mm from U5's GND ring. Nudge it away.
-- [ ] **J12_6** (bottom layer): 0.124 mm from JP1's pad 2. Nudge it away.
-- [ ] Rerun DRC: no errors left. (The warnings are silk overlaps and the like; J4's unused SH pin in the schematic
-      parity check is expected.) Save.
-
-Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch and loses the hand edits.
+- [ ] Route it: by hand, or `hardware/tools/pcb.sh hardware/sd-mic-board route` (Freerouting on the board as saved;
+      lock any hand routes to keep first). Not plain `pcb.sh`: that rebuilds the board from scratch.
+- [ ] Leave the locked copper alone (the decoupling caps' short tracks and vias, Raspberry Pi's regulator corner), or
+      move it with its parts.
+- [ ] DRC (Inspect > Design Rules Checker, with the schematic check): no errors and nothing unrouted. The warnings
+      that stay are expected: narrow copper between Raspberry Pi's paired vias, silk on the bottom test pads.
+- [ ] Commit the routed board.
 
 ## 2. Check it against the real thing
 
@@ -37,8 +22,12 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
       and hold it against a real USB-A socket: the four pads should line up with the socket's contacts.
 - [ ] **Fit in the FM-1:** the outline is Optimist v7's (the USB tab and the expansion breakout snap off before it
       goes in); check the board in the case and the tray.
-- [ ] **Have a look over the layout:** the placement is automatic. Anything that looks wrong to you (a part where a
-      finger, a cable or the case would hit it) is worth fixing now.
+- [ ] **The widened neck and head:** 6 mm wider than Optimist's on the right (`NECK_W` in `layout_pcb.py`), from
+      the body's top up to the head, estimated from a photo of an installed Optimist board. Measure on a real FM-1,
+      and check the board's underside clears the FM-1's parts there.
+- [ ] **Power from J12-7:** measure what the FM-1's 3.3 V on J12 pin 7 can supply. The board may draw up to about
+      160 mA with the card writing (`hardware/sd-mic-board/DESIGN.md`, "Power"). If it can't, cut JP1 and feed TP4
+      from an LDO off the battery.
 - [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray needs a sealed channel
       from it to a hole in the case's bottom wall (`hardware/sd-mic-board/DESIGN.md`, "The mic"). Not designed yet:
       decide whether this order waits for it.

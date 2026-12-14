@@ -1,10 +1,13 @@
 """The SD + mic board's PCB: writes sd-mic-board.kicad_pcb with KiCad's own Python (pcbnew), from the schematic.
 
-    hardware/tools/pcb.sh hardware/sd-mic-board        (place, autoroute with Freerouting, pour, DRC)
+    hardware/tools/pcb.sh hardware/sd-mic-board        (place, autoroute with Freerouting, pour, DRC: from scratch)
+    hardware/tools/pcb.sh hardware/sd-mic-board route  (autoroute the board as saved, hand edits kept)
 
 or step by step, with KiCad's Python (KIPY below):
 
     $KIPY layout_pcb.py place     # outline, parts, nets, the regulator corner -> sd-mic-board.kicad_pcb, .dsn
+    $KIPY layout_pcb.py dsn       # only the .dsn, from the board as saved (NOT KiCad's own Specctra export: it
+                                  # leaves out the power layers and the keep-outs, write_dsn())
     (Freerouting: sd-mic-board.dsn -> sd-mic-board.ses)
     $KIPY layout_pcb.py finish    # import the routes, ground pours, stitching -> sd-mic-board.kicad_pcb
 
@@ -718,47 +721,7 @@ def place():
         sys.exit(f"place: the corner's copper changed net (a part on it?): {bad[:5]}")
     pcbnew.SaveBoard(PCB, board)
     write_rules()
-    board = pcbnew.LoadBoard(PCB)
-    dsn = os.path.join(HERE, NAME + ".dsn")
-    pcbnew.ExportSpecctraDSN(board, dsn)
-    t = open(dsn).read()
-    for layer, _ in PLANES:                      # (power layers: Freerouting won't route tracks on them)
-        t, k = re.subn(r"(\(layer %s\s*\(type )signal\)" % re.escape(layer), r"\1power)", t)
-        if k != 1:
-            sys.exit(f"place: {layer} not found in the .dsn")
-    cx, cy = T(*FIXED["U3"][:2])
-    keep = []
-    # under the RP2354, inside its pads, on the top: Freerouting's tracks there cut Raspberry Pi's copper into islands
-    h = QFN_KEEPOUT
-    box = [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
-    keep.append(("keepout", "F.Cu", box))
-    # over Raspberry Pi's copied zones (the regulator's LX, 1V1 and 3V3 copper): Freerouting doesn't treat a zone of
-    # another net as an obstacle, and its tracks split the LX zone in two
-    corner = json.load(open(os.path.join(HERE, "lib", "rpi_corner.json")))
-    for zz in corner["zones"]:
-        if zz["layer"] == "F.Cu":
-            for ol in zz["outlines"]:
-                keep.append(("keepout", "F.Cu", [(cx + x, cy + y) for x, y in ol]))
-    # a band along every edge, both outer layers
-    pts = [T(u, v) for u, v in OUTLINE_UV]
-    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
-        ln = math.hypot(bx - ax, by - ay)
-        if ln < 1e-6:
-            continue
-        nx, ny = -(by - ay) / ln * EDGE_BAND, (bx - ax) / ln * EDGE_BAND
-        band = [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)]
-        keep += [("keepout", "F.Cu", band), ("keepout", "B.Cu", band)]
-    # round the mic's GND ring, on the top
-    hole = [p for p in board.FindFootprintByReference("U5").Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH][0].GetPosition()
-    mx, my = pcbnew.ToMM(hole.x), pcbnew.ToMM(hole.y)
-    keep.append(("keepout", "F.Cu", [(mx + MIC_RING * math.cos(a * math.pi / 8), my + MIC_RING * math.sin(a * math.pi / 8))
-                                     for a in range(16)]))
-    text = "".join(f'\n    ({kind} "" (polygon {layer} 0  ' + " ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in poly)
-                   + "))" for kind, layer, poly in keep)
-    t, k = re.subn(r"(\n    \(boundary)", lambda m: text + m.group(1), t, count=1)
-    if k != 1:
-        sys.exit("place: no boundary in the .dsn")
-    open(dsn, "w").write(t)
+    write_dsn()
     print(f"placed {len(placed)} parts -> {PCB}, {NAME}.dsn")
 
 
@@ -934,6 +897,56 @@ def fill(board):
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
 
 
+
+def write_dsn():
+    """the .dsn for Freerouting from the board as saved (placed by place(), or moved and part-routed by hand since):
+    KiCad's own export, plus what it leaves out. The inner layers as power layers (Freerouting only drops vias into
+    them), keep-outs under the RP2354 and over Raspberry Pi's copied zones, a band along every edge, a ring round the
+    mic's sound hole. KiCad's File > Export > Specctra DSN has none of these: use this, `layout_pcb.py dsn`."""
+    board = pcbnew.LoadBoard(PCB)
+    u3 = board.FindFootprintByReference("U3").GetPosition()
+    dsn = os.path.join(HERE, NAME + ".dsn")
+    pcbnew.ExportSpecctraDSN(board, dsn)
+    t = open(dsn).read()
+    for layer, _ in PLANES:                      # (power layers: Freerouting won't route tracks on them)
+        t, k = re.subn(r"(\(layer %s\s*\(type )signal\)" % re.escape(layer), r"\1power)", t)
+        if k != 1:
+            sys.exit(f"dsn: {layer} not found in the .dsn")
+    cx, cy = pcbnew.ToMM(u3.x), pcbnew.ToMM(u3.y)
+    keep = []
+    # under the RP2354, inside its pads, on the top: Freerouting's tracks there cut Raspberry Pi's copper into islands
+    h = QFN_KEEPOUT
+    box = [(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)]
+    keep.append(("keepout", "F.Cu", box))
+    # over Raspberry Pi's copied zones (the regulator's LX, 1V1 and 3V3 copper): Freerouting doesn't treat a zone of
+    # another net as an obstacle, and its tracks split the LX zone in two
+    corner = json.load(open(os.path.join(HERE, "lib", "rpi_corner.json")))
+    for zz in corner["zones"]:
+        if zz["layer"] == "F.Cu":
+            for ol in zz["outlines"]:
+                keep.append(("keepout", "F.Cu", [(cx + x, cy + y) for x, y in ol]))
+    # a band along every edge, both outer layers
+    pts = [T(u, v) for u, v in OUTLINE_UV]
+    for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+        ln = math.hypot(bx - ax, by - ay)
+        if ln < 1e-6:
+            continue
+        nx, ny = -(by - ay) / ln * EDGE_BAND, (bx - ax) / ln * EDGE_BAND
+        band = [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)]
+        keep += [("keepout", "F.Cu", band), ("keepout", "B.Cu", band)]
+    # round the mic's GND ring, on the top
+    hole = [p for p in board.FindFootprintByReference("U5").Pads() if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH][0].GetPosition()
+    mx, my = pcbnew.ToMM(hole.x), pcbnew.ToMM(hole.y)
+    keep.append(("keepout", "F.Cu", [(mx + MIC_RING * math.cos(a * math.pi / 8), my + MIC_RING * math.sin(a * math.pi / 8))
+                                     for a in range(16)]))
+    text = "".join(f'\n    ({kind} "" (polygon {layer} 0  ' + " ".join(f"{round(x * 1000)} {round(-y * 1000)}" for x, y in poly)
+                   + "))" for kind, layer, poly in keep)
+    t, k = re.subn(r"(\n    \(boundary)", lambda m: text + m.group(1), t, count=1)
+    if k != 1:
+        sys.exit("dsn: no boundary in the .dsn")
+    open(dsn, "w").write(t)
+    print(f"dsn: {dsn}")
+
 # ---- finish: routes in, ground pours on both layers, stitching vias -----------------------------------------------
 def finish():
     board = pcbnew.LoadBoard(PCB)
@@ -1002,4 +1015,4 @@ def stitch(board, gnd, pitch=2.5):
 
 
 if __name__ == "__main__":
-    {"place": place, "finish": finish}[sys.argv[1] if len(sys.argv) > 1 else "place"]()
+    {"place": place, "dsn": write_dsn, "finish": finish}[sys.argv[1] if len(sys.argv) > 1 else "place"]()
