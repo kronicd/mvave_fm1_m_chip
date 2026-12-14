@@ -158,12 +158,13 @@ FIXED = {
     "SW2": (UT1 - 6.0, B1A + 4.5, 0),
     "SW1": (UT1 - 6.0, B2B - 4.5, 0),
 }
-# Silkscreen labels on the snap-off boards, (text, u, v), 0.8 mm: the placer keeps parts off them. The buttons' names,
-# and the expansion breakout's header pin by pin (J7's pinout: netlist.py).
+# Silkscreen labels on the snap-off boards, (text, u, v), 0.8 mm: the placer keeps parts off them. The buttons' names.
 LABELS = [("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 3.6), ("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 3.6)]
-LABELS += [(name, FIXED["J9"][0] - 3.0, FIXED["J9"][1] - 2.54 * k)
-           for k, name in enumerate(("GND", "3V3", "A2", "17", "16", "15", "14", "13", "12", "GND"))]
-LABELS += [("EXP", (BK0 + BK1) / 2 - 1.5, BV1 - 1.2)]
+# The expansion breakout's header pin by pin (J7's pinout: netlist.py), and its name: on the BACK, mirrored (since
+# 2026-12-15), where the header's pins are soldered: on the front the line-in jack's footprint (J10) needs the room.
+BACK_LABELS = [(name, FIXED["J9"][0] - 3.0, FIXED["J9"][1] - 2.54 * k)
+               for k, name in enumerate(("GND", "3V3", "A2", "17", "16", "15", "14", "13", "12", "GND"))]
+BACK_LABELS += [("EXP", (BK0 + BK1) / 2 - 1.5, BV1 - 1.2)]
 
 
 def label_box(s, u, v, size=0.8):
@@ -814,6 +815,8 @@ def silk(board):
         board.Add(t)
     for s, u, v in LABELS:
         text(s, u, v)
+    for s, u, v in BACK_LABELS:
+        text(s, u, v, pcbnew.B_SilkS)
     text("FMX addon r1 (switching)", (U0 + U1_) / 2, HEAD_TOP - 1.5, pcbnew.B_SilkS, 0.8, 0)
     for fp in board.GetFootprints():
         if fp.GetReference().startswith(BOTTOM):

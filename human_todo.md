@@ -9,7 +9,7 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 [`README.md`](README.md), "PCB".
 
 - [x] Route it (2026-12-14: Freerouting, with RUN / GPIO16-18 under U3 redone after C16 moved to make room).
-- [x] DRC with the schematic check: no errors, nothing unconnected; 15 expected warnings (narrow copper between
+- [x] DRC with the schematic check: no errors, nothing unconnected; 19 expected warnings (narrow copper between
       Raspberry Pi's paired vias, silk).
 - [x] Commit the routed board.
 - [ ] Look it over in KiCad: the tracks under U3's bottom edge round C16, and USB D+ / D- (they shouldn't run

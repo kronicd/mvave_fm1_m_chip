@@ -589,4 +589,16 @@ def build(L):
         L.tag(f"J9.{k}", L.parts["J9"][6][str(k)], "right", 7.62)
         L.tag(f"J8.{k}", L.parts["J8"][6][str(k)], "left", 7.62)
     L.tag(L.stub("J8.MP", "down", 2.54), "BRK_GND", "right", 5.08)
-    L.frame(430, 244, 560, 300, "Expansion breakout (snap-off): J8 from J7's cable, J9 header holes")
+    # the breakout's line-in, not fitted (netlist.py): J10's tip and ring mixed to mono (R80, R81), AC-coupled (C80)
+    # onto ADC2, biased at 1.65 V (R82, R83)
+    L.at_xy("J10", 446.0, 322.0)
+    L.tag("J10.3", "LINE_T", "right", 5.08)
+    L.tag("J10.2", "LINE_R", "right", 5.08)
+    L.tag("J10.1", "BRK_GND", "right", 5.08)
+    for ref, x, top, bot in (("R80", 474.0, "LINE_T", "LINE_MIX"), ("R81", 484.0, "LINE_R", "LINE_MIX"),
+                             ("C80", 498.0, "LINE_MIX", "BRK_ADC2"), ("R82", 512.0, "BRK_ADC2", "BRK_3V3"),
+                             ("R83", 522.0, "BRK_ADC2", "BRK_GND")):
+        L.put(ref, "1", (x, 318.0), "up")
+        L.tag(f"{ref}.1", top, "up", 2.54)
+        L.tag(f"{ref}.2", bot, "down", 2.54)
+    L.frame(430, 244, 560, 340, "Expansion breakout (snap-off): J8 from J7's cable, J9 header holes; a line-in, not fitted (J10, R80-R83, C80)")

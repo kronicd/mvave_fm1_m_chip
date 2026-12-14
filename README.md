@@ -5,12 +5,15 @@ A board that plugs in between the M-VAVE FM-1's mainboard and its LCD (connector
 - a **microSD slot**, which works with existing m-card firmware unchanged;
 - an **RP2354A coprocessor** (RP2350 with 2 MB flash) with **8 MB of PSRAM**, for things like a sampler;
 - a **microphone** (ICS-43432, I²S);
-- a way for the RP2354 to **drive the LCD** and **send audio back** to the FM-1 (S/PDIF on PC7).
+- a way for the RP2354 to **drive the LCD** and **send audio back** to the FM-1 (S/PDIF on PC7);
+- an **expansion port** on a snap-off breakout board: seven of the RP2354's spare pins on labelled 2.54 mm holes,
+  and room, pads and wiring for a **3.5 mm line-in** (a jack and five passives, not fitted: solder them on if you
+  want one), or anything else you build onto the breakout.
 
 ![The routed board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
 
-The panel as ordered: the main board on the left, which goes in the FM-1; the expansion breakout (top right) and the
-USB tab (bottom right) snap off it. KiCad's 3D render of the routed board (2026-12-15), not a photo.
+The panel as ordered: the main board on the left, which goes in the FM-1; the expansion breakout (top right, with the
+empty footprints for the line-in jack and its five passives) and the USB tab (bottom right) snap off it. KiCad's 3D render of the routed board (2026-12-15), not a photo.
 
 Two bus switches leave the card and the LCD on the FM-1 by default, so the board acts as a plain m-card. Only FM-1
 firmware that knows about the addon "knocks" and hands them over. The design and its reasoning are in
@@ -92,8 +95,9 @@ Then run Freerouting on `sd-mic-board.dsn` yourself, or let `pcb.sh … route` d
 
 KiCad's DRC with the schematic check: `kicad-cli pcb drc --schematic-parity --severity-all --refill-zones
 hardware/sd-mic-board/sd-mic-board.kicad_pcb`. On the routed board it shows no errors and nothing unconnected, and
-15 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (12: on the bottom test pads,
-near edges, overlapping, and J5's pin-1 circle clipped by Q2's pad).
+19 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (16: on the bottom test pads,
+near edges, overlapping, J5's pin-1 circle clipped by Q2's pad, and the line-in jack's outline past the breakout's
+top edge, where its nose sits flush).
 
 ### Ordering from JLCPCB
 

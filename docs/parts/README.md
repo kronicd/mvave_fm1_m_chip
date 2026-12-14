@@ -17,6 +17,7 @@ recorded when the file was fetched, the publisher's site is given instead.
 | `ICS-43434_datasheet_v1.2.pdf` | ICS-43434 I2S MEMS mic (DS-000069 v1.2) | TDK InvenSense | https://invensense.tdk.com/products/ics-43434/ |
 | `SJ3-3506x_datasheet.pdf` | SJ3-3506x 3.5 mm jack | Same Sky (formerly CUI Devices) | https://www.sameskydevices.com/product/resource/sj3-3506x.pdf |
 | `XC6206_Torex_datasheet.pdf` | XC6206 LDO | Torex Semiconductor | torexsemi.com (URL not recorded; LCSC part C5446) |
+| `HC-PJ-313D-B-SMT_datasheet.pdf` | HC-PJ-313D-B-SMT 3.5 mm TRS jack (the breakout's line-in, not fitted) | Shenzhen Hong Cheng Electronics (hcdz2017.com) | JLCPCB / LCSC's file store for C7501802, via `jlc_lookup.py --fetch` |
 | `AO3401A_AOS_datasheet.pdf` | AO3401A P-MOSFET | Alpha and Omega Semiconductor | aosmd.com (URL not recorded; LCSC part C15127) |
 | `2N7002_JSCJ_datasheet.pdf` | 2N7002 N-MOSFET | Jiangsu Changjiang Electronics Technology (JSCJ) | cj-elec.com (URL not recorded; LCSC part C8545, the part on the board) |
 

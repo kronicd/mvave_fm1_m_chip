@@ -77,7 +77,8 @@ def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNP
 
 
 # Parts that are copper on the board, not parts: never in the BOM (the generator also leaves out TP, JP and #FLG).
-BOARD_ONLY = {"J4", "J9"}
+BOARD_ONLY = {"J4", "J9", "J10", "R80", "R81", "R82", "R83", "C80"}   # (copper only, not assembled: J4's pads, J9's
+                                                                     # holes, and the breakout's line-in footprints)
 
 
 PARTS = [
@@ -294,6 +295,16 @@ PARTS = [
      "Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical", "", "brk",
      {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_ADC2", "4": "BRK_GPIO17", "5": "BRK_GPIO16", "6": "BRK_GPIO15",
       "7": "BRK_GPIO14", "8": "BRK_GPIO13", "9": "BRK_GPIO12", "10": "BRK_GND"}),
+    # A line-in on the breakout (2026-12-15), NOT FITTED: footprints and copper only (BOARD_ONLY: out of the BOM and
+    # the placement), for anyone who wants to build it. J10, a 3.5 mm TRS jack, its tip and ring mixed to mono through
+    # R80 / R81 (10k), AC-coupled by C80 (1 uF) onto GPIO28 / ADC2, biased at half of 3.3 V by R82 / R83 (100k each):
+    # the RP2350's ADC (12 bits, about 9 effective; up to 500 ksps) hears line level (about 2 V p-p at most) round
+    # 1.65 V. The high-pass corner is 1 / (2 pi x 1 uF x 50k) = 3.2 Hz. Fitting R82 / R83 puts the bias on J9's A2 too.
+    ("J10", "local:AudioJack3_PJ313D", "HC-PJ-313D-B-SMT", "fmx:AUDIO-TH_HC-PJ-313D-B-SMT", "C7501802", "brk",
+     {"1": "BRK_GND", "2": "LINE_R", "3": "LINE_T"}),
+    R("R80", "10k", "LINE_T", "LINE_MIX", "brk"), R("R81", "10k", "LINE_R", "LINE_MIX", "brk"),
+    C("C80", "1uF", "LINE_MIX", "BRK_ADC2", "brk"),
+    R("R82", "100k", "BRK_ADC2", "BRK_3V3", "brk"), R("R83", "100k", "BRK_ADC2", "BRK_GND", "brk"),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
     C("C50", "1uF", "TAB_VBUS", "TAB_GND", "tab"),
     ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "tab",

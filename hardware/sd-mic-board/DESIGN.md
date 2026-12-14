@@ -251,9 +251,9 @@ c / 4L ≈ 12 kHz: expect a treble peak there, which firmware can EQ out. Untest
 
 Inserting or ejecting the card will be loud. The speaker's position relative to the bottom wall hasn't been checked.
 
-**A line-in jack** is for a later revision. The likely route: an ES8311 codec (C962342) with an analog mic and an SMD
-jack whose switch cuts the mic out (PJ-313D, C7501802). The PCM1821 ADC considered first had no stock. Its symbol and
-the jack's are kept in `../symbols/local/`.
+**A line-in** is on the expansion breakout as footprints only, not fitted (below, "The expansion port"). A proper
+stereo line-in would take a codec: the likely route is an ES8311 (C962342) on the expansion pins as an add-on. The
+PCM1821 ADC considered first had no stock; its symbol is kept in `../symbols/local/`.
 
 ## The expansion port
 
@@ -265,7 +265,22 @@ for a line-in ADC (I²S on any four) and MIDI in and out, as an add-on.
 The **expansion breakout** snaps off the panel: J8, the same socket, takes a cable from J7, and J9 brings the pins out
 on 2.54 mm holes in J7's order, labelled. The cable is the same kind as the USB tab's (straight, type A, lying flat):
 J7 and J8 face each other and number from opposite ends, so J8 is wired by place, its contact m meeting J7's 11 − m.
-A fold that turns the cable over needs a type B cable instead. J9 isn't assembled: solder a header or wires.
+A fold that turns the cable over needs a type B cable instead. J9 isn't assembled: solder a header or wires. Its pin
+labels and the "EXP" name are on the breakout's back, mirrored, where the header's pins are soldered.
+
+**A line-in, not fitted** (2026-12-15): the breakout has the footprints and copper for a mono line-in on GPIO28 / ADC2,
+none of it assembled (out of the BOM and the placement file, as J9), for anyone who wants it:
+
+| Part | What | LCSC (to order yourself) |
+|---|---|---|
+| J10 | 3.5 mm TRS jack, SMD, its opening at the breakout's top edge: 1 sleeve (GND), 2 ring, 3 tip | HC-PJ-313D-B-SMT, C7501802 |
+| R80, R81 10k | Mix the tip and the ring to mono | C25744 |
+| C80 1 µF | Couples the mix onto ADC2 (with R82 / R83: a 3.2 Hz high-pass) | C52923 |
+| R82, R83 100k | Bias ADC2 at 1.65 V, half of 3.3 V | C25741 |
+
+Line level (up to about 2 V peak to peak) swings round 1.65 V within the ADC's 0–3.3 V. The RP2350's ADC gives about
+9 effective bits at up to 500 ksps: a lo-fi line-in, good for sampling, not hi-fi. Fitting R82 / R83 also puts the
+bias on J9's A2. No firmware reads it yet. For anything else on the expansion pins, leave these off.
 
 ## Firmware
 

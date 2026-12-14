@@ -79,6 +79,13 @@ open(os.path.join(OUT, "AudioJack3_IsolatedSwitch.kicad_sym"), "w").write(symbol
     "AudioJack3_IsolatedSwitch", "J", "SJ3-35063AG",
     "3.5 mm TRS jack with an isolated switch (ISO to ISO_SW; N-O per the datasheet)",
     "https://www.sameskydevices.com/product/resource/sj3-3506x.pdf", 5.08, 7.62, jack))
+# Hong Cheng HC-PJ-313D-B-SMT (LCSC C7501802): 3.5 mm TRS, SMD, no switch; each contact on two pads. Its drawing's
+# "电气性能" diagram (docs/parts/HC-PJ-313D-B-SMT_datasheet.pdf): 1 the sleeve (nearest the opening), 2 the ring, 3 the
+# tip (at the back). For the breakout's line-in (not fitted: a footprint for those who want it).
+pj313 = [("passive", "R", 0, "T", "3", False), ("passive", "R", 1, "R", "2", False), ("passive", "R", 2, "S", "1", False)]
+open(os.path.join(OUT, "AudioJack3_PJ313D.kicad_sym"), "w").write(symbol(
+    "AudioJack3_PJ313D", "J", "HC-PJ-313D-B-SMT", "3.5 mm TRS jack, SMD, no switch (1 S, 2 R, 3 T)",
+    "https://www.lcsc.com/product-detail/C7501802.html", 5.08, 5.08, pj313, "fmx:AUDIO-TH_HC-PJ-313D-B-SMT"))
 # TDK InvenSense ICS-43432: I2S MEMS mic, 24-bit, 3 x 4 mm, 7 pads (pad 4, GND, is the ring round the sound hole).
 # docs/parts/ICS-43432_datasheet.pdf, table 6. The same body and pin places as KiCad's ICS-43434, plus CONFIG.
 mic = [

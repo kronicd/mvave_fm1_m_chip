@@ -10,3 +10,9 @@ for contact. Changed: the two mounting tabs (pads 11, 12) are named `MP`, the sc
 
 `TestPoint_Pad_D0.8mm`: KiCad's `TestPoint_Pad_D1.0mm` with a 0.8 mm pad (and its silk and courtyard to
 match), for the board's test pads. KiCad's library stops at 1.0 mm.
+
+`AUDIO-TH_HC-PJ-313D-B-SMT`: JLCPCB / EasyEDA's footprint for the HC-PJ-313D-B-SMT 3.5 mm jack (LCSC C7501802),
+converted by easyeda2kicad: six SMD pads (each of the three contacts on two, on opposite sides of the body, 6.75 mm apart) and two
+1.3 mm locating holes, as the datasheet's recommended layout. The plug's opening is at the footprint's -x end. Changed:
+the two locating holes made unplated (they were plated holes with no net and no ring), and the 3D model's
+path, to `${KIPRJMOD}/lib/fmx.3dshapes/`.
