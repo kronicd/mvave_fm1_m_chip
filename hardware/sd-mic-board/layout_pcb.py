@@ -31,6 +31,8 @@ import sys
 import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from netlist import BOARD_ONLY                   # noqa: E402  (parts that are copper only: J4's pads, J9's holes)
 NAME = os.path.basename(HERE)
 PCB = os.path.join(HERE, NAME + ".kicad_pcb")
 APP = os.environ.get("KICAD", "/Applications/KiCad/KiCad.app")
@@ -62,20 +64,22 @@ V0, V1 = -1.5, POLE[1]                           # the bottom edge, the body's t
 COL_L, HEAD_BOT, HEAD_L, HEAD_TOP = 91.5, 51.5, 82.4, 76.7
 KEEP_OUT, RIGHT_END = 2.0, 24.0                  # the tray's lips: parts 2 mm inside the left edge below V1, and the
                                                  # right edge below RIGHT_END (make_board.py's check)
-# The USB-A tongue (DESIGN.md, "USB for programming"): 12.0 mm wide, 12 mm long, out of the right edge above the tray's
-# right lip, 0.5 mm chamfers at the tip. UNCHECKED against the case: it must fit there, or the tray needs a cut.
 # The snap-off USB tab (2026-12-13): right of the board across a 2 mm slot, joined by two 3 mm bridges with mouse
-# bites; its USB-A tongue out of its right edge. Its socket J5 faces the board's J6 across the slot.
+# bites. Its socket J5 faces the board's J6 across the slot. Its USB-A tongue (DESIGN.md, "USB for programming"):
+# 12.0 mm wide, 12 mm long, 0.5 mm chamfers at the tip, out of the tab's BOTTOM edge since 2026-12-14 (it was out of
+# its right edge, 36 mm right of the board in all: the panel is 47 x 78 mm now, was 61 x 78). The tab stays where it
+# was up the board's edge: J6 above the tray's right lip (RIGHT_END), the tab's top below V1, where the neck widens.
 SLOT_W, BRIDGE_W, MB_D, MB_PITCH = 2.0, 3.0, 0.5, 0.8
 UT0 = U1_ + SLOT_W                               # the tab's left edge
-UT1 = UT0 + 22.0                                 # its right edge
-B1A, B2B = 18.0, 38.0                            # the tab's bottom and top (= the bridges' outer edges); its top below
-                                                 # V1 (40), where the widened neck starts
+UT1 = UT0 + 20.0                                 # its right edge (22 wide until 2026-12-14)
+B1A, B2B = 18.0, 38.0                            # the tab's bottom and top (= the bridges' outer edges)
 B1B, B2A = B1A + BRIDGE_W, B2B - BRIDGE_W        # the slot between the bridges
 TAB_REFS = {"J4", "U6", "SW1", "SW2", "J5", "TP20", "TP21",
             "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"}   # (the USB power path too, since 2026-12-13)
-TONGUE_V, TONGUE_W, TONGUE_L, CHAMFER = (B1A + B2B) / 2, 12.0, 12.0, 0.5
-TIP = UT1 + TONGUE_L
+TONGUE_W, TONGUE_L, CHAMFER = 12.0, 12.0, 0.5
+TONGUE_U = (UT0 + UT1) / 2                       # (its middle, across)
+TIP = B1A - TONGUE_L                             # (its tip, v: 6, inside the board's own height)
+TU0, TU1 = TONGUE_U - TONGUE_W / 2, TONGUE_U + TONGUE_W / 2
 
 SEAT_END = math.degrees(math.acos((U0 - POLE[0]) / POLE_R))
 
@@ -86,17 +90,24 @@ def notch(a0, a1, n=24):
              POLE[1] - POLE_R * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
 
 
-TV0, TV1 = TONGUE_V - TONGUE_W / 2, TONGUE_V + TONGUE_W / 2
 # The neck and the head widened to the right (2026-12-13): NECK_W more than Optimist's, from the body's top (V1) to
 # NECK_TOP, where the head's right edge steps back to clear the FM-1's USB-C socket. ESTIMATED from a photo of an
 # installed Optimist board (the body's 25.4 mm as the scale): small SMD parts only there, the battery connector more
 # than 8 mm below V1. CHECK on a real FM-1 before ordering (human_todo.md).
 NECK_W, NECK_TOP = 6.0, 72.0
+# The expansion breakout (2026-12-14): a second snap-off board, above the USB tab and right of the neck, joined to the
+# tab's top edge by two bridges. J8 takes the cable from J7 (contact n to contact n), J9 is a 1 x 10 2.54 mm header's
+# holes, labelled. Its own nets (BRK_*), as the tab's.
+BK0, BK1 = U1_ + NECK_W + SLOT_W, UT1           # its left edge (2 mm clear of the widened neck) and right edge
+BV0, BV1 = B2B + SLOT_W, B2B + SLOT_W + 30.0     # its bottom and top
+BRK_REFS = {"J8", "J9"}
 _HEAD = [(U1_, V1), (U1_ + NECK_W, V1), (U1_ + NECK_W, NECK_TOP), (U1_, NECK_TOP), (U1_, HEAD_TOP), (HEAD_L, HEAD_TOP),
          (HEAD_L, HEAD_BOT), (COL_L, HEAD_BOT), (COL_L, V1), *notch(0, SEAT_END)]
-OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, B1A), (UT1, B1A), (UT1, TV0), (TIP - CHAMFER, TV0), (TIP, TV0 + CHAMFER),
-              (TIP, TV1 - CHAMFER), (TIP - CHAMFER, TV1), (UT1, TV1), (UT1, B2B), (U1_, B2B), *_HEAD]
+OUTLINE_UV = [(U0, V0), (U1_, V0), (U1_, B1A), (TU0, B1A), (TU0, TIP + CHAMFER), (TU0 + CHAMFER, TIP),
+              (TU1 - CHAMFER, TIP), (TU1, TIP + CHAMFER), (TU1, B1A), (UT1, B1A), (UT1, BV1), (BK0, BV1), (BK0, B2B),
+              (U1_, B2B), *_HEAD]
 SLOT_UV = [(U1_, B1B), (UT0, B1B), (UT0, B2A), (U1_, B2A)]   # (a cut-out: the gap between the bridges)
+BRK_SLOT_UV = [(BK0 + BRIDGE_W, B2B), (BK1 - BRIDGE_W, B2B), (BK1 - BRIDGE_W, BV0), (BK0 + BRIDGE_W, BV0)]
 MAIN_UV = [(U0, V0), (U1_, V0), *_HEAD]
 
 # ---- fixed parts: (u, v, rotation in KiCad degrees) ----------------------------------------------------------------
@@ -108,11 +119,16 @@ FIXED = {
     "J2": (88.0, 58.5, 180),                     # (bottom contact, turned, its opening to the top edge)
     "J3": (88.0, 71.7, 180),                     # (top contact, turned, v7's height)
     "U3": (85.0, 24.0, 0),
-    "J4": (TIP, TONGUE_V, 0),                    # (the footprint's origin is the tongue's tip)
+    "J4": (TONGUE_U, TIP, 270),                  # (the footprint's origin is the tongue's tip; its tongue points +x,
+                                                 # turned to point down, out of the tab's bottom edge)
     # the cable across the slot after the tab is snapped off: J6 on the board's right edge, J5 on the tab's left,
     # their openings facing (a short 10-way FFC, contact n to contact n)
-    "J6": (U1_ - 3.6, TONGUE_V, 90),             # (TRIAL: as close to the edge as its body allows)
-    "J5": (UT0 + 5.5, TONGUE_V, 270),
+    "J6": (U1_ - 3.6, (B1A + B2B) / 2, 90),      # (TRIAL: as close to the edge as its body allows)
+    "J5": (UT0 + 5.5, (B1A + B2B) / 2, 270),
+    # the expansion breakout: J8 (its opening to the breakout's left edge) and J9's header holes up its right side,
+    # pin 1 at the top
+    "J8": (BK0 + 3.9, BV0 + 6.5, 270),
+    "J9": (BK1 - 2.5, BV1 - 2.5, 0),
     # the expansion socket in the lower left, its opening to the right, away from the battery (2026-12-14: it faced
     # the left edge until then). Its back against the tray's left lip (KEEP_OUT), just above the card socket: 7 mm
     # lower than it was, so the RP2354's left-side pins (1-11) have room for their decoupling caps
@@ -129,6 +145,19 @@ FIXED = {
     "SW2": (UT1 - 6.0, B1A + 4.5, 0),
     "SW1": (UT1 - 6.0, B2B - 4.5, 0),
 }
+# Silkscreen labels on the snap-off boards, (text, u, v), 0.8 mm: the placer keeps parts off them. The buttons' names,
+# and the expansion breakout's header pin by pin (J7's pinout: netlist.py).
+LABELS = [("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 3.6), ("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 3.6)]
+LABELS += [(name, FIXED["J9"][0] - 3.0, FIXED["J9"][1] - 2.54 * k)
+           for k, name in enumerate(("GND", "3V3", "16", "17", "24", "25", "A0", "A1", "A2", "GND"))]
+LABELS += [("EXP", (BK0 + BK1) / 2 - 1.5, BV1 - 1.2)]
+
+
+def label_box(s, u, v, size=0.8):
+    w = len(s) * size * 0.8 + 0.3
+    return (u - w / 2, v - size / 2 - 0.2, u + w / 2, v + size / 2 + 0.2)
+
+
 # The parts that only connect to GND and 3V3 (or 1V1): which pad to sit by
 ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": "U3.38", "C18": "U3.44",
           "C19": "U3.45", "C20": "U3.53", "C21": "U3.6", "C22": "U3.23", "C23": "U3.39", "C3": "J1.4",
@@ -229,8 +258,8 @@ def seg_dist(p, a, b):
 def in_board(box, margin=0.35, ref=None):
     """box = (u0, v0, u1, v1) inside the main board, or inside the USB tab for the tab's parts, margin from the edges"""
     u0, v0, u1, v1 = box
-    if ref in TAB_REFS:
-        r = (UT0, B1A, UT1, B2B)
+    if ref in TAB_REFS or ref in BRK_REFS:
+        r = (UT0, B1A, UT1, B2B) if ref in TAB_REFS else (BK0, BV0, BK1, BV1)
         return r[0] + margin <= u0 and u1 <= r[2] - margin and r[1] + margin <= v0 and v1 <= r[3] - margin
     if u1 > U1_ - margin and v0 < V1:           # (the body; above it the widened neck goes further: the outline decides)
         return False
@@ -296,7 +325,7 @@ def place():
             ns.SetNetclassPatternAssignment(name, "Power")
 
     # outline
-    for poly in (OUTLINE_UV, SLOT_UV):
+    for poly in (OUTLINE_UV, SLOT_UV, BRK_SLOT_UV):
         pts = [T(*p) for p in poly]
         for a, b in zip(pts, pts[1:] + pts[:1]):
             s = pcbnew.PCB_SHAPE(board)
@@ -324,6 +353,9 @@ def place():
         fp.SetValue(c["value"])
         fp.SetPath(pcbnew.KIID_PATH("/" + c["uuid"]))
         fp.SetField("LCSC", c["lcsc"])                  # (also when empty: the schematic has the field)
+        if ref in BOARD_ONLY:                            # (copper, not a part: out of the BOM and the placement, as
+            fp.SetAttributes(fp.GetAttributes() | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+                                                         # the schematic has it)
         for f in fp.GetFields():
             if f.GetName() in ("Datasheet", "Description"):
                 f.SetText("")                            # (Raspberry Pi's point at their own drive)
@@ -399,6 +431,9 @@ def place():
     QFN_GAP = 0.6
     boxes = {r: box_uv(f, 0.15 + (QFN_GAP if r == "U3" else 0)) for r, f in placed.items()}
     sides = {r: "F" for r in placed}
+    for i, (s, u, v) in enumerate(LABELS):
+        boxes[f"_label{i}"] = label_box(s, u, v)
+        sides[f"_label{i}"] = "F"
     # Raspberry Pi's copper (locked tracks and vias, copy_corner) is in the way too: a part dropped on a 1V1 via
     # shorted it to the part's GND pad, and KiCad's connectivity then renamed the via's net to GND. Tracks block
     # their own layer, vias both.
@@ -641,7 +676,7 @@ def place():
     k.SetLayerSet(pcbnew.LSET.AllCuMask())
     o = k.Outline()
     o.NewOutline()
-    for u, v in [(UT1, TV0), (TIP, TV0), (TIP, TV1), (UT1, TV1)]:
+    for u, v in [(TU0, B1A), (TU1, B1A), (TU1, TIP), (TU0, TIP)]:
         x, y = T(u, v)
         o.Append(MM(x), MM(y))
     board.Add(k)
@@ -804,8 +839,8 @@ def silk(board):
         if layer == pcbnew.B_SilkS:
             t.SetMirrored(True)
         board.Add(t)
-    text("BOOT", FIXED["SW1"][0], FIXED["SW1"][1] + 3.6)
-    text("RESET", FIXED["SW2"][0], FIXED["SW2"][1] - 3.6)
+    for s, u, v in LABELS:
+        text(s, u, v)
     text("FMX addon r1 (switching)", (U0 + U1_) / 2, HEAD_TOP - 1.5, pcbnew.B_SilkS, 0.8, 0)
     for fp in board.GetFootprints():
         if fp.GetReference().startswith(BOTTOM):
@@ -836,44 +871,54 @@ def add_pour(board, layer, net, outline=None):
 
 
 def mouse_bites(board):
-    """the tab's break lines: a row of 0.5 mm unplated holes across each bridge, just off the board's edge (the
-    stubs stay on the tab), and no copper of any kind over the bridges and the slot"""
-    for i, (va, vb) in enumerate(((B1A, B1B), (B2A, B2B))):
-        fp = pcbnew.FOOTPRINT(board)
-        fp.SetReference(f"MB{i + 1}")
-        fp.SetValue("mouse bites")
-        fp.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
-        fp.Reference().SetVisible(False)
-        fp.Value().SetVisible(False)
-        x0, y0 = T(U1_ + MB_D / 2 + 0.05, (va + vb) / 2)
-        fp.SetPosition(pcbnew.VECTOR2I(MM(x0), MM(y0)))
-        n = int((vb - va - MB_D) / MB_PITCH) + 1
-        start = (va + vb) / 2 - (n - 1) * MB_PITCH / 2
-        for k in range(n):
-            pad = pcbnew.PAD(fp)
-            pad.SetAttribute(pcbnew.PAD_ATTRIB_NPTH)
-            pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
-            pad.SetSize(pcbnew.VECTOR2I(MM(MB_D), MM(MB_D)))
-            pad.SetDrillSize(pcbnew.VECTOR2I(MM(MB_D), MM(MB_D)))
-            pad.SetLayerSet(pad.UnplatedHoleMask())
-            x, y = T(U1_ + MB_D / 2 + 0.05, start + k * MB_PITCH)
-            pad.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
-            fp.Add(pad)
-        board.Add(fp)
-    k = pcbnew.ZONE(board)
-    k.SetIsRuleArea(True)
-    k.SetDoNotAllowZoneFills(True)
-    k.SetDoNotAllowTracks(True)
-    k.SetDoNotAllowVias(True)
-    k.SetDoNotAllowPads(False)                    # (the mouse bites' own holes sit in it)
-    k.SetDoNotAllowFootprints(False)
-    k.SetLayerSet(pcbnew.LSET.AllCuMask())
-    o = k.Outline()
-    o.NewOutline()
-    for u, v in [(U1_ - 0.3, B1A), (UT0 + 0.3, B1A), (UT0 + 0.3, B2B), (U1_ - 0.3, B2B)]:
-        x, y = T(u, v)
-        o.Append(MM(x), MM(y))
-    board.Add(k)
+    """the snap-off boards' break lines: a row of 0.5 mm unplated holes across each bridge, just off the edge that
+    should come out clean (the main board's, the breakout's: the stubs stay on the USB tab), and no copper of any
+    kind over the bridges and the slot"""
+    off = MB_D / 2 + 0.05
+    joints = [  # (holes along v at this u, or along u at this v; the two bridges' spans; the keep-out's corners)
+        ("v", U1_ + off, ((B1A, B1B), (B2A, B2B)), (U1_ - 0.3, B1A, UT0 + 0.3, B2B)),
+        ("u", BV0 - off, ((BK0, BK0 + BRIDGE_W), (BK1 - BRIDGE_W, BK1)), (BK0, B2B - 0.3, BK1, BV0 + 0.3)),
+    ]
+    n_fp = 0
+    for axis, at, spans, (ka, kb, kc, kd) in joints:
+        for a, b in spans:
+            n_fp += 1
+            fp = pcbnew.FOOTPRINT(board)
+            fp.SetReference(f"MB{n_fp}")
+            fp.SetValue("mouse bites")
+            fp.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+            fp.Reference().SetVisible(False)
+            fp.Value().SetVisible(False)
+            mid = (a + b) / 2
+            x0, y0 = T(at, mid) if axis == "v" else T(mid, at)
+            fp.SetPosition(pcbnew.VECTOR2I(MM(x0), MM(y0)))
+            n = int((b - a - MB_D) / MB_PITCH) + 1
+            start = mid - (n - 1) * MB_PITCH / 2
+            for k in range(n):
+                pad = pcbnew.PAD(fp)
+                pad.SetAttribute(pcbnew.PAD_ATTRIB_NPTH)
+                pad.SetShape(pcbnew.PAD_SHAPE_CIRCLE)
+                pad.SetSize(pcbnew.VECTOR2I(MM(MB_D), MM(MB_D)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(MM(MB_D), MM(MB_D)))
+                pad.SetLayerSet(pad.UnplatedHoleMask())
+                x, y = T(at, start + k * MB_PITCH) if axis == "v" else T(start + k * MB_PITCH, at)
+                pad.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+                fp.Add(pad)
+            board.Add(fp)
+        k = pcbnew.ZONE(board)
+        k.SetIsRuleArea(True)
+        k.SetDoNotAllowZoneFills(True)
+        k.SetDoNotAllowTracks(True)
+        k.SetDoNotAllowVias(True)
+        k.SetDoNotAllowPads(False)                # (the mouse bites' own holes sit in it)
+        k.SetDoNotAllowFootprints(False)
+        k.SetLayerSet(pcbnew.LSET.AllCuMask())
+        o = k.Outline()
+        o.NewOutline()
+        for u, v in [(ka, kb), (kc, kb), (kc, kd), (ka, kd)]:
+            x, y = T(u, v)
+            o.Append(MM(x), MM(y))
+        board.Add(k)
 
 
 def fill(board):

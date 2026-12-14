@@ -68,7 +68,8 @@ do hand edits last, because a rerun overwrites them:
 
 The layout (DESIGN.md, "Board layout"):
 
-- Optimist v7's outline, with a 12 × 12 mm USB-A tongue out of the right edge for programming. Four layers (signals
+- Optimist v7's outline, with two snap-off boards (2026-12-14, `switch_plan.md`): the USB tab (a 12 × 12 mm USB-A
+  tongue, the BOOTSEL and RESET buttons, cabled to J6) and the expansion breakout (J7's pins on 2.54 mm holes). Four layers (signals
   outside, a GND plane on In1 and a 3V3 plane on In2), 1.6 mm
   thick for JLCPCB's Economic assembly (0.8–1.6 mm only), all parts on the top. A USB-A socket expects 2.0–2.4 mm,
   so the tongue needs a 0.5 mm shim (plastic or Kapton) on its back.

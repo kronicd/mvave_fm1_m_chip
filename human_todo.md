@@ -35,8 +35,8 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
 
 - [ ] **USB-A tongue:** print the top copper at 1:1 (or `hardware/tools/fab.sh` with `FORCE=1` and the Gerber viewer)
       and hold it against a real USB-A socket: the four pads should line up with the socket's contacts.
-- [ ] **Fit in the FM-1:** the outline is Optimist v7's; check that the USB tongue on the right edge has room in the
-      case and the tray.
+- [ ] **Fit in the FM-1:** the outline is Optimist v7's (the USB tab and the expansion breakout snap off before it
+      goes in); check the board in the case and the tray.
 - [ ] **Have a look over the layout:** the placement is automatic. Anything that looks wrong to you (a part where a
       finger, a cable or the case would hit it) is worth fixing now.
 - [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray needs a sealed channel

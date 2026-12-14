@@ -77,7 +77,7 @@ def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNP
 
 
 # Parts that are copper on the board, not parts: never in the BOM (the generator also leaves out TP, JP and #FLG).
-BOARD_ONLY = {"J4"}
+BOARD_ONLY = {"J4", "J9"}
 
 
 PARTS = [
@@ -254,6 +254,17 @@ PARTS = [
     ("J7", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion)", FPC10_BOT, "C2856816",
      "mcu", {"1": "GND", "2": "3V3", "3": "EXP_GPIO16", "4": "EXP_GPIO17", "5": "EXP_GPIO24", "6": "EXP_GPIO25",
              "7": "SPARE_ADC0", "8": "EXP_ADC1", "9": "EXP_ADC2", "10": "GND", "MP": "GND"}),
+    # The expansion breakout (2026-12-14): a second snap-off board (layout_pcb.py, BK0..). J8 takes a 10-way 0.5 mm FFC
+    # from J7, contact n to contact n; J9 is a 1 x 10 2.54 mm header's holes (no part: solder a header or wires), pin n
+    # on contact n, labelled on the silkscreen. Its own nets, BRK_*, like the USB tab's: the cable isn't on the board.
+    ("J8", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion breakout)", FPC10_BOT,
+     "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_GPIO16", "4": "BRK_GPIO17", "5": "BRK_GPIO24",
+                         "6": "BRK_GPIO25", "7": "BRK_ADC0", "8": "BRK_ADC1", "9": "BRK_ADC2", "10": "BRK_GND",
+                         "MP": "BRK_GND"}),
+    ("J9", "Connector_Generic:Conn_01x10", "Header 1x10 2.54mm (expansion breakout)",
+     "Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical", "", "brk",
+     {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_GPIO16", "4": "BRK_GPIO17", "5": "BRK_GPIO24", "6": "BRK_GPIO25",
+      "7": "BRK_ADC0", "8": "BRK_ADC1", "9": "BRK_ADC2", "10": "BRK_GND"}),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
     C("C50", "1uF", "TAB_VBUS", "TAB_GND", "tab"),
     ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "tab",

@@ -228,8 +228,9 @@ select lines defaulting to the FM-1). Differences taken here:
 - Switching takes up to 350 ns (TMUX1574 tTRAN), not "~3 ns"; the LCD_CS pull-up covers it.
 - 4.7k SEL pull-downs, not 10k (RP2350-E9 needs 8.2k or less).
 - The watcher stays on GPIO19–22, not GPIO0–3/5 (wrong side of the QFN; takes the UART).
-- Its snap-off expansion tab is left out: more board area in a tight tray, and Economic assembly takes one board,
-  not a panel. Spare GPIOs go to test pads.
+- Its snap-off expansion tab was left out at first: more board area in a tight tray, and Economic assembly was
+  thought to take one board, not a panel. Spare GPIOs went to J7 instead. (2026-12-14: JLCPCB's Economic PCBA does
+  take "a panel with mouse bites", and J7's cable now goes to a snap-off breakout, below.)
 
 ## PSRAM and the audio return (2026-12-14)
 
@@ -248,3 +249,17 @@ internal 2 MB flash:
   GPIO19 still watches LCD_CS as before; R1 (the 4.7k pull-down) stays on the FM-1's side of R6.
 
 Not routed yet: placed for inspection first.
+
+## A tighter panel and the expansion breakout (2026-12-14)
+
+- **The USB tab's tongue points down,** out of the tab's bottom edge, rather than out of its right edge: the whole
+  panel is 47.4 x 78.2 mm, was 61.4 x 78.2 (23% less area). The tab is 20 x 20 mm (was 22 x 20) at the same height
+  up the board's right edge, so J6 stays above the tray's right lip.
+- **The expansion breakout:** a 14 x 30 mm snap-off board above the USB tab, right of the neck (2 mm clear),
+  joined to the tab's top edge by two mouse-bite bridges (the holes on the breakout's side, so its edge breaks
+  clean). J8 (the same 10-way 0.5 mm socket as J7) takes J7's cable, contact n to contact n; J9 is a 1 x 10 2.54 mm
+  header's holes, pin n on contact n, labelled GND, 3V3, 16, 17, 24, 25, A0, A1, A2, GND. J9 isn't assembled: solder
+  a header or wires. Its nets are its own (BRK_*), like the tab's.
+- Price: JLCPCB's 4-layer prices step at 50 x 50 mm and 100 x 100 mm; the board is over 50 mm tall either way, so a
+  small order costs about the same; the smaller panel helps where the price goes by area (bigger runs).
+

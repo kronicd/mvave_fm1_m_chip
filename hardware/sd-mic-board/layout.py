@@ -564,3 +564,17 @@ def build(L):
     supply("U11", "8", "C60", 7.62)
     gnd("U11.4")
     L.frame(330, 292, 420, 370, "PSRAM (U11): 8 MB on the QSPI bus, CS on GPIO8")
+
+    # =================================================================================================================
+    # The expansion breakout (a snap-off board): J8, the cable from J7, straight across to J9's header holes
+    # =================================================================================================================
+    L.put("J8", "1", (520.0, 262.0), "left")
+    L.put("J9", "1", (470.0, 262.0), "right", mirror=True)
+    for k in range(1, 11):
+        a, b = L.pt(f"J9.{k}"), L.pt(f"J8.{k}")
+        mid = (round((a[0] + b[0]) / 2, 2), a[1])
+        L.wire(f"J9.{k}", mid)
+        L.wire(mid, f"J8.{k}")
+        L.label(L.parts["J8"][6][str(k)], mid, "right")
+    L.tag(L.stub("J8.MP", "down", 2.54), "BRK_GND", "right", 5.08)
+    L.frame(430, 244, 560, 300, "Expansion breakout (snap-off): J8 from J7's cable, J9 header holes")
