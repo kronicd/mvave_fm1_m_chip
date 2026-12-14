@@ -492,7 +492,7 @@ def build(L):
     x17 = round(n4[0] + 8, 2)
     L.put("R17", "2", (x17, 240.0), "up")
     L.wire(n4, "R17.2")
-    L.tag("R17.2", "TAB_3V3", "right", 7.62)      # (to J5 pin 2: the board's 3.3 V through the cable)
+    L.tag("R17.2", "TAB_3V3", "right", 7.62)      # (to J5 pin 9: the board's 3.3 V through the cable)
     g = L.pt("Q1.1")
     L.put("Q2", "3", (g[0], round(g[1] + 16, 2)), "up")
     L.wire("Q1.1", "Q2.3")
@@ -531,10 +531,11 @@ def build(L):
     flag("#FLG10", (round(vn[0] - 10.16, 2), yg), "down")
     # J5, the tab's end of the cable: the buttons and the SWD pads straight off its lines, staggered so nothing
     # crosses (BOOTSEL and RUN to the tab's ground through the buttons)
-    socket("J5", 186.0, 306.0, None, skip=(6, 7, 8, 9))
-    rows = fan("J5", [6, 7, 8, 9], "left", gap=10.16, first=10.16)
+    # (J5 is wired by place for the cable from J6, netlist.py: SWDIO on 2, SWCLK 3, RUN 4, BOOTSEL 5)
+    socket("J5", 186.0, 306.0, None, skip=(2, 3, 4, 5))
+    rows = fan("J5", [2, 3, 4, 5], "left", gap=10.16, first=10.16)
     xr = round(min(r[0] for r in rows.values()) - 12.7, 2)
-    for k, ref in ((6, "SW1"), (7, "SW2"), (8, "TP20"), (9, "TP21")):
+    for k, ref in ((2, "TP21"), (3, "TP20"), (4, "SW2"), (5, "SW1")):
         at = rows[k]
         L.label(L.parts["J5"][6][str(k)], (round(at[0] - 1.27, 2), at[1]), "left")
         L.put(ref, "1", (xr, at[1]), "right")
@@ -566,15 +567,13 @@ def build(L):
     L.frame(330, 292, 420, 370, "PSRAM (U11): 8 MB on the QSPI bus, CS on GPIO8")
 
     # =================================================================================================================
-    # The expansion breakout (a snap-off board): J8, the cable from J7, straight across to J9's header holes
+    # The expansion breakout (a snap-off board): J8, the cable from J7, to J9's header holes. J8 is wired by place for
+    # the cable (netlist.py: its contact m is J7's 11 - m), so each pin has its own label rather than a crossing wire
     # =================================================================================================================
     L.put("J8", "1", (520.0, 262.0), "left")
     L.put("J9", "1", (470.0, 262.0), "right", mirror=True)
     for k in range(1, 11):
-        a, b = L.pt(f"J9.{k}"), L.pt(f"J8.{k}")
-        mid = (round((a[0] + b[0]) / 2, 2), a[1])
-        L.wire(f"J9.{k}", mid)
-        L.wire(mid, f"J8.{k}")
-        L.label(L.parts["J8"][6][str(k)], mid, "right")
+        L.tag(f"J9.{k}", L.parts["J9"][6][str(k)], "right", 7.62)
+        L.tag(f"J8.{k}", L.parts["J8"][6][str(k)], "left", 7.62)
     L.tag(L.stub("J8.MP", "down", 2.54), "BRK_GND", "right", 5.08)
     L.frame(430, 244, 560, 300, "Expansion breakout (snap-off): J8 from J7's cable, J9 header holes")

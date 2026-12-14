@@ -32,7 +32,7 @@ firmware that knows about the addon "knocks" and hands them over. The design and
 ## Getting started
 
 ```sh
-git clone --recursive git@github.com:kronicd/mvave_fm1_m_chip.git    # (the JLCPCB tool is a submodule)
+git clone --recursive https://github.com/kronicd/mvave_fm1_m_chip.git   # (the JLCPCB tool is a public submodule)
 cd mvave_fm1_m_chip
 sh .toolchain/fetch.sh          # the firmware toolchain: Arm GCC, Pico SDK, picotool, ... into .toolchain/
 sh .toolchain/fetch.sh pcb      # the PCB tools: Freerouting and Java, easyeda2kicad
@@ -92,8 +92,8 @@ Then run Freerouting on `sd-mic-board.dsn` yourself, or let `pcb.sh … route` d
 
 KiCad's DRC with the schematic check: `kicad-cli pcb drc --schematic-parity --severity-all --refill-zones
 hardware/sd-mic-board/sd-mic-board.kicad_pcb`. On the routed board it shows no errors and nothing unconnected, and
-14 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (11: on the bottom test pads,
-near edges, overlapping).
+15 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (12: on the bottom test pads,
+near edges, overlapping, and J5's pin-1 circle clipped by Q2's pad).
 
 ### Ordering from JLCPCB
 
@@ -114,10 +114,12 @@ Part prices and stock: `python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost 
 - **The main board**, on Optimist v7's outline (it fits where Optimist's SD board does), widened 6 mm at the neck
   and head. Four layers: signals on top and bottom, GND on In1, 3V3 on In2. All parts on the top.
 - **The USB tab** (snaps off): a USB-A plug made of the board's own edge, the BOOTSEL and RESET buttons, and the 5 V
-  to 3.3 V supply for programming. Connect it to J6 on the main board with a short 10-way 0.5 mm flat cable to
-  program or debug the board inside the FM-1. The plug needs a 0.5 mm shim on its back to sit snugly in a socket.
-- **The expansion breakout** (snaps off): J8 takes a cable from J7 on the main board and brings out GPIO12–17 and
-  GPIO28 (ADC2) on 2.54 mm holes, labelled.
+  to 3.3 V supply for programming. Connect it to J6 on the main board with a short, straight 10-way 0.5 mm flat
+  cable, same-side contacts (type A), lying flat, to program or debug the board inside the FM-1. Not with the FM-1
+  switched off: USB would then try to power the FM-1 too (DESIGN.md, "Which way to power it while programming").
+  The plug needs a 0.5 mm shim on its back to sit snugly in a socket.
+- **The expansion breakout** (snaps off): J8 takes a cable from J7 on the main board (the same kind as the USB
+  tab's) and brings out GPIO12–17 and GPIO28 (ADC2) on 2.54 mm holes, labelled.
 
 ## Firmware
 

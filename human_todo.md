@@ -9,7 +9,7 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 [`README.md`](README.md), "PCB".
 
 - [x] Route it (2026-12-14: Freerouting, with RUN / GPIO16-18 under U3 redone after C16 moved to make room).
-- [x] DRC with the schematic check: no errors, nothing unconnected; 14 expected warnings (narrow copper between
+- [x] DRC with the schematic check: no errors, nothing unconnected; 15 expected warnings (narrow copper between
       Raspberry Pi's paired vias, silk).
 - [x] Commit the routed board.
 - [ ] Look it over in KiCad: the tracks under U3's bottom edge round C16, and USB D+ / D- (they shouldn't run
@@ -25,8 +25,12 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       the body's top up to the head, estimated from a photo of an installed Optimist board. Measure on a real FM-1,
       and check the board's underside clears the FM-1's parts there.
 - [ ] **Power from J12-7:** measure what the FM-1's 3.3 V on J12 pin 7 can supply. The board may draw up to about
-      160 mA with the card writing (`hardware/sd-mic-board/DESIGN.md`, "Power"). If it can't, cut JP1 and feed TP4
-      from an LDO off the battery.
+      160 mA with the card writing (`hardware/sd-mic-board/DESIGN.md`, "Power", which has the procedure: scope
+      J12-7 while an m-card writes, then again with about 60–80 mA of extra load). If it can't, cut JP1 and feed
+      TP4 from an LDO off the battery.
+- [ ] **The two FFC cables** (tab J5 to J6, breakout J8 to J7): buy straight 10-way 0.5 mm cables with same-side
+      contacts (type A). Before plugging one in, check with a meter that J6 pin 2 (3V3) beeps to J5 pin 9 and J6
+      pin 9 (SWDIO) to J5 pin 2.
 - [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray carries it on to a hole
       in the case's bottom wall (`hardware/sd-mic-board/DESIGN.md`, "The mic"). Print `hardware/tray/sd-mic-tray.stl`
       (`openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad`) at 0.1 mm layers, check the
@@ -55,10 +59,14 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [ ] In the assembly preview, check each part's rotation, especially U3 (the RP2354), J1 (the card socket), J2 and
       J3 (the FPC sockets) and U5 (the mic). `fab.sh` already turns 9 parts for JLCPCB's footprints
       (`jlc_cpl.json`, and `jlc_cpl_fix.json` by hand): check those landed right, above all **L1: its white
-      polarity dot at the 1V1 end, C11's side** (Raspberry Pi's regulator depends on it), and **D1: its cathode
-      mark on the GND side**.
+      polarity dot at the 1V1 end, C11's side** (Raspberry Pi's regulator depends on it), **D1: its cathode
+      mark on the GND side**, and **U6** (the SRV05-4 ESD array on the tab): `jlc_cpl.py` couldn't check its pin
+      names, so check its pin 1 against the silkscreen.
 - [ ] When the boards come: a 0.5 mm shim (plastic or Kapton) on the back of the USB tongue, for a snug fit in a
       socket.
+- [ ] On the first board: USB enumeration with the 22 Ω R12 / R13 (fit 27 Ω if it's marginal); scope the PSRAM's
+      CE# and CLK against VDD on a cold boot (CE# within 200 mV of VDD, R60); program it with the board out of the
+      FM-1 or the FM-1 on, never USB with the FM-1 off (DESIGN.md, "USB for programming").
 
 ## Optional, any time
 

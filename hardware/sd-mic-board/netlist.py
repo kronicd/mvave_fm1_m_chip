@@ -118,7 +118,10 @@ PARTS = [
         "D4": "LCD_MOSI_P", "S4B": "RP_LCD_MOSI", "S4A": "FM_MOSI", "~{EN}": "GND", "VDD": "3V3"}),
     C("C34", "100nF", "3V3", "GND", "switch"),
     R("R35", "4.7k", "SEL_LCD", "GND", "switch"),
-    R("R34", "10k", "LCD_CS_P", "3V3", "switch"),      # (keeps the panel deselected while U8 switches)
+    R("R34", "100k", "LCD_CS_P", "3V3", "switch"),     # (keeps the panel deselected while U8 switches. 100k: in the
+                                                       # default mode it meets R1's 4.7k pull-down through U8, and
+                                                       # 10k left LCD_CS at 1.06 V with the FM-1's pin floating; 100k
+                                                       # gives 0.15 V. Review, 2026-12-14)
     # U9, the card switch: D = the card in SPI mode (CLK, DI = CMD, DO = DAT0, CS = DAT3), A = the FM-1 as m-card
     # wires it, B = the RP2354's SPI1 (GPIO24-27). The card stays in SPI mode for both hosts (no power cycle).
     ("U9", "Analog_Switch:TMUX1574RSV", "TMUX1574RSVR", UQFN16, TMUX1574, "switch", {
@@ -191,7 +194,10 @@ PARTS = [
      "mcu", {"1": "PSRAM_CS", "2": "QSPI_SD1", "3": "QSPI_SD2", "4": "GND", "5": "QSPI_SD0", "6": "QSPI_SCLK",
              "7": "QSPI_SD3", "8": "3V3"}),
     C("C60", "100nF", "3V3", "GND", "mcu"),
-    R("R60", "10k", "PSRAM_CS", "3V3", "mcu"),
+    R("R60", "2.2k", "PSRAM_CS", "3V3", "mcu"),       # (2.2k: GPIO8 comes out of reset with its pull-down on (36k
+                                                       # minimum), and the APS6404L wants CE# within 200 mV of VDD
+                                                       # from power-up until 150 us after: 3.11 V at worst, 10k gave
+                                                       # 2.58 V. 1.8k is Extended only. m-accelerator review, 2026-12-14)
     # Core regulator, as the guide's figure 3 / 4 (layout and inductor orientation matter: see DESIGN.md)
     C("C10", "4.7uF", "3V3", "GND", "mcu", RPI_CW, "C23733"),                    # (C6: VREG_VIN, against VREG_PGND)
     ("L1", "Device:L", "3.3uH AOTA-B201610S3R3-101-T", RPI_L, "C42411119", "mcu", {"1": "1V1", "2": "VREG_LX"}),
@@ -243,9 +249,13 @@ PARTS = [
     # hold BOOTSEL, tap RESET, and the bootrom shows up as a USB drive
     SW("SW1", "TAB_BOOTSEL", "TAB_GND", "BOOTSEL", "tab"),
     SW("SW2", "TAB_RUN", "TAB_GND", "RESET", "tab"),
+    # J5 faces J6 across the slot (J6's opening to the right, J5's to the left) with a straight FFC, same-side contacts
+    # (type A), lying flat: a flat cable keeps each lane's place, and the two sockets number their contacts from
+    # opposite ends, so J6's contact n meets J5's contact 11 - n. J5 is wired by place for that (2026-12-14: it was
+    # contact n to contact n, which would have put 3V3 on SWDIO).
     ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (USB tab)", FPC10_BOT, "C2856816",
-     "tab", {"1": "TAB_GND", "2": "TAB_3V3", "3": "TAB_DM", "4": "TAB_DP", "5": "TAB_GND", "6": "TAB_BOOTSEL",
-             "7": "TAB_RUN", "8": "TAB_SWCLK", "9": "TAB_SWDIO", "10": "TAB_GND", "MP": "TAB_GND"}),
+     "tab", {"1": "TAB_GND", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_GND",
+             "7": "TAB_DP", "8": "TAB_DM", "9": "TAB_3V3", "10": "TAB_GND", "MP": "TAB_GND"}),
     T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
@@ -261,11 +271,14 @@ PARTS = [
      "mcu", {"1": "GND", "2": "3V3", "3": "EXP_ADC2", "4": "EXP_GPIO17", "5": "EXP_GPIO16", "6": "EXP_GPIO15",
              "7": "EXP_GPIO14", "8": "EXP_GPIO13", "9": "EXP_GPIO12", "10": "GND", "MP": "GND"}),
     # The expansion breakout (2026-12-14): a second snap-off board (layout_pcb.py, BK0..). J8 takes a 10-way 0.5 mm FFC
-    # from J7, contact n to contact n; J9 is a 1 x 10 2.54 mm header's holes (no part: solder a header or wires), pin n
-    # on contact n, labelled on the silkscreen. Its own nets, BRK_*, like the USB tab's: the cable isn't on the board.
+    # from J7: like J5 / J6, the two face each other (J7's opening to the right, J8's to the left) and number from
+    # opposite ends, so with a straight type A cable lying flat J7's contact n meets J8's contact 11 - n, and J8 is
+    # wired by place for that (a fold in the cable turns its contacts over: then it needs a type B cable). J9 is a
+    # 1 x 10 2.54 mm header's holes (no part: solder a header or wires), labelled on the silkscreen in J7's order. Its
+    # own nets, BRK_*, like the USB tab's: the cable isn't on the board.
     ("J8", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion breakout)", FPC10_BOT,
-     "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_3V3", "3": "BRK_ADC2", "4": "BRK_GPIO17", "5": "BRK_GPIO16",
-                         "6": "BRK_GPIO15", "7": "BRK_GPIO14", "8": "BRK_GPIO13", "9": "BRK_GPIO12", "10": "BRK_GND",
+     "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_GPIO12", "3": "BRK_GPIO13", "4": "BRK_GPIO14", "5": "BRK_GPIO15",
+                         "6": "BRK_GPIO16", "7": "BRK_GPIO17", "8": "BRK_ADC2", "9": "BRK_3V3", "10": "BRK_GND",
                          "MP": "BRK_GND"}),
     ("J9", "Connector_Generic:Conn_01x10", "Header 1x10 2.54mm (expansion breakout)",
      "Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical", "", "brk",
@@ -323,7 +336,7 @@ JLC = {
     # roughly a third of its capacitance at 3.3 V bias.
     ("100nF", C0402): "C1525", ("15pF", C0402): "C1548", ("1uF", C0402): "C52923", ("10uF", C0402): "C15525",
     ("47k", R0402): "C25792", ("1k", R0402): "C11702", ("10k", R0402): "C25744", ("100k", R0402): "C25741",
-    ("22", R0402): "C25092", ("470", R0402): "C25117", ("150", R0402): "C25082", ("330", R0402): "C25104", ("4.7k", R0402): "C25900",
+    ("22", R0402): "C25092", ("470", R0402): "C25117", ("150", R0402): "C25082", ("330", R0402): "C25104", ("4.7k", R0402): "C25900", ("2.2k", R0402): "C25879",
     ("100nF", C0603): "C14663", ("1uF", C0603): "C15849", ("15pF", C0603): "C1644", ("10uF", C0805): "C15850",
     ("4.7uF", C0402): "C23733", ("10k", R0603): "C25804", ("47k", R0603): "C25819", ("100k", R0603): "C25803",
     ("1k", R0603): "C21190", ("330", R0603): "C23138", ("150", R0603): "C22808", ("33", R0603): "C23140",

@@ -59,7 +59,7 @@ unknown, 10 GND. Pins 6, 8 and 9 pass straight through, with test pads TP1–TP3
 | R3 150 Ω + R2 47k | GPIO22's replies onto J12-2 (m-card v1.1's 150 Ω, which reads at 12 MHz on an FM-1). R3 limits the current if both sides ever drive the line. R2 holds it high |
 | R32 150 Ω | The card's data out onto J12-2, through U9 (m-card's value) |
 | U10 74LVC1G04 | The card's CS = NOT LCD_CS: the card is selected while the LCD isn't, as on m-card. A gate rather than a transistor and pull-up, because the card must let go of the bus the moment the FM-1 selects the LCD, and a pull-up takes hundreds of ns |
-| R34 10k | Holds the LCD's CS high (deselected) while U8 switches |
+| R34 100k | Holds the LCD's CS high (deselected) while U8 switches. 100k, not 10k: in the default mode it meets R1's 4.7k pull-down through U8, and 10k left LCD_CS at 1.06 V (undefined for the inverter and the panel) whenever the FM-1's pin floats; 100k gives 0.15 V |
 
 **How the FM-1 reaches the RP2354** (the knock, the ops, the replies: `firmware/common/fmx_proto.h`). While LCD_CS
 is low the FM-1 is talking to the LCD; the RP2354 hears it too. The knock is an ST7789 NOP followed by the data
@@ -112,7 +112,10 @@ RPI-RP2350A-MINIMAL_R4-S1 board (MIT, `../../CREDITS.md`).
 **PSRAM: U11, APS6404L-3SQR-SN** (AP Memory, 8 MB, SOP-8, C5333729), as on the Pimoroni Pico Plus 2. It shares the
 QSPI lines with the internal flash (the RP2350 datasheet allows a second device on the RP2354), selected by
 **GPIO8**, the QMI's chip select 1 (only GPIO0, 8, 19 or 47 can be: the SDK's `io_bank0.h`). R60 holds it
-deselected until firmware sets GPIO8 up. At 3.3 V it's rated to 109 MHz. No firmware driver yet.
+deselected until firmware sets GPIO8 up. R60 is 2.2k because GPIO8 comes out of reset with its pull-down on (36k
+minimum, RP2350 datasheet), and the APS6404L wants CE# within 200 mV of VDD from power-up until 150 µs after VDD is
+stable: 2.2k gives 3.11 V at worst (10k gave 2.58 V). 1.8k would give more margin but is an Extended part. Scope CE#
+and CLK against VDD on a cold boot of the first board. At 3.3 V it's rated to 109 MHz. No firmware driver yet.
 
 | GPIO | Use |
 |---|---|
@@ -154,14 +157,25 @@ much J12-7 can supply is unknown.** If it comes from the FM-1's SoC's own 3.3 V 
 runs the FM-1 itself, this may be too much. Measure it before ordering; if it's short, cut JP1 and feed TP4 from an
 LDO off the battery.
 
+**Checking J12-7's headroom** (before ordering, on a real FM-1): with an m-card in and the FM-1 writing to it (saving a
+patch or a sample), scope J12-7 against GND at the FM-1 end: note the dips and their depth. Then add a resistive load
+of about 60–80 mA (47–56 Ω, for what this board adds to an m-card) from J12-7 to GND while it writes again. If J12-7
+stays above about 3.1 V (the RP2354's USB needs 3.135 V on USB_OTP_VDD, but only on USB; the rest runs down to 3.0 V),
+there's headroom.
+
 ## USB for programming
 
 The **USB tab** snaps off the panel. It has a USB-A plug made of the board's own edge (J4: four pads on a 12 mm
 tongue, no connector part), the BOOTSEL and RESET buttons, and the supply for programming. A 10-way 0.5 mm flat cable
-from the tab's J5 to the board's J6 (contact n to contact n) connects it again, so the board can be programmed and
-debugged while it's in the FM-1 and running. J5 / J6 pins: 1 GND, 2 3V3, 3 D−, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN,
-8 SWCLK, 9 SWDIO, 10 GND. Check the cable type (same-side or opposite-side contacts) against the sockets before
-buying one. The tab also has SWD pads (TP20, TP21).
+from the tab's J5 to the board's J6 connects it again, so the board can be programmed and debugged while it's in
+the FM-1 and running. J6's pins: 1 GND, 2 3V3, 3 D−, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 GND.
+
+**The cable:** a straight 10-way 0.5 mm FFC with same-side contacts (type A), lying flat, contacts down at both
+ends (both sockets are bottom-contact). J5 and J6 face each other in line and number their contacts from opposite
+ends, so a flat cable joins J6's contact n to J5's contact 11 − n; J5 is wired by place for that (its pins: 1 GND,
+2 SWDIO, 3 SWCLK, 4 RUN, 5 BOOTSEL, 6 GND, 7 D+, 8 D−, 9 3V3, 10 GND), so each line meets itself. Don't use an
+opposite-side (type B) cable, and don't twist it. (Until 2026-12-14 J5 was numbered like J6, which with a real cable
+would have put 3V3 on SWDIO; the review caught it.) The tab also has SWD pads (TP20, TP21).
 
 To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
 
@@ -170,7 +184,7 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
   the board is 1.6 mm (JLCPCB's Economic assembly takes 0.8–1.6 mm only), so the tongue needs a 0.5 mm shim
   (plastic or Kapton) on its back. LeadFree HASL is fine for occasional use; ENIG if the contacts wear.
 - **ESD:** U6, an SRV05-4 array on D+, D− and VBUS, by the pads.
-- **D+ and D−** go through R12, R13 (27 Ω) on the main board, as the design guide asks.
+- **D+ and D−** go through R12, R13 on the main board: 22 Ω (Basic parts) where the design guide asks for 27 Ω, which only comes as an Extended part in 0402. USB full speed wants 28–44 Ω in all with the driver; check enumeration on the first board, and fit 27 Ω on the same pads if it's marginal.
 - **5 V to 3.3 V:** U7, an XC6206P332MR-G (C5446, Basic), 200 mA. Enough because USB only powers the board for
   programming and debugging: the RP2354 draws 20–40 mA then.
 - **Not back-feeding the FM-1:** U7's output joins the board's 3.3 V through an ideal diode, Q1 (AO3401A) switched by
@@ -179,8 +193,17 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
   drop 0.3–0.45 V and leave the RP2350's USB below its 3.135 V minimum; Q2's gate straight from VBUS (not a divider)
   keeps Q1 on with a 2.5 V-threshold 2N7002 at 4.75 V USB.
 
-With the cable in while the FM-1 is on, both supplies feed the 3.3 V rail; the regulator may carry part of the FM-1's
-load (up to its 200 mA). Fine for debugging; don't leave it that way.
+**Which way to power it while programming** (JP1 bridged, as built). Q1 is an ideal diode for the regulator's
+sake only: with USB in it's on both ways, so U7's output reaches J12-7 through FB1 and JP1.
+
+| Setup | What happens | OK? |
+|---|---|---|
+| Board out of the FM-1 (J2's cable unplugged), USB in | U7 powers the board alone (20–40 mA, up to about 160 mA with a card writing) | Yes: the way to flash it |
+| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the 3.3 V rail; U7 may carry part of the FM-1's load, up to its 200 mA, and the FM-1's regulator the rest | Yes, for debugging while it runs; don't leave it that way |
+| Board in the FM-1, FM-1 **off**, USB in | U7 tries to power the whole FM-1's 3.3 V rail (its SoC's I/O, the LCD) through J12-7: more than its 200 mA / 250 mW (1.7 V × 150 mA is 255 mW), so its foldback limit or its heat drops the rail and the RP2354 browns out, and the FM-1's chips get a back-powered rail. | **No.** Turn the FM-1 on, or take the board out, or cut JP1 first (then USB powers the board alone; the switches still connect it to the FM-1's lines, which only leak through the pull-ups, under 1 mA) |
+
+`sim/usb_power.sh` checks the regulator side (the rail on USB, no current back into U7 without it), not these
+cases: they depend on the FM-1's own load, which nobody has measured.
 
 ## The mic
 
@@ -215,8 +238,10 @@ J7 brings out spare GPIOs on a 10-way 0.5 mm socket: 1 GND, 2 3V3, 3 GPIO28/ADC2
 16 / 17 can be UART0 or I²C0, GPIO14 / 15 I²C1 or UART0, GPIO12–15 also SPI1; GPIO28 is ADC2 or UART0's TX. Enough
 for a line-in ADC (I²S on any four) and MIDI in and out, as an add-on.
 
-The **expansion breakout** snaps off the panel: J8, the same socket, takes a cable from J7 (contact n to contact n),
-and J9 brings the pins out on 2.54 mm holes in the same order, labelled. J9 isn't assembled: solder a header or wires.
+The **expansion breakout** snaps off the panel: J8, the same socket, takes a cable from J7, and J9 brings the pins out
+on 2.54 mm holes in J7's order, labelled. The cable is the same kind as the USB tab's (straight, type A, lying flat):
+J7 and J8 face each other and number from opposite ends, so J8 is wired by place, its contact m meeting J7's 11 − m.
+A fold that turns the cable over needs a type B cable instead. J9 isn't assembled: solder a header or wires.
 
 ## Firmware
 
