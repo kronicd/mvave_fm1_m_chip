@@ -113,8 +113,9 @@ FIXED = {
     # their openings facing (a short 10-way FFC, contact n to contact n)
     "J6": (U1_ - 3.6, TONGUE_V, 90),             # (TRIAL: as close to the edge as its body allows)
     "J5": (UT0 + 5.5, TONGUE_V, 270),
-    # TRIAL: the expansion socket in the lower left, where the buttons were, its opening to the left edge
-    "J7": (U0 + 5.6, 26.0, 270),
+    # the expansion socket in the lower left, its opening to the right, away from the battery (2026-12-14: it faced
+    # the left edge until then). Its back against the tray's left lip (KEEP_OUT)
+    "J7": (U0 + 4.1, 26.0, 90),
     # U8, the LCD switch, in the widened head beside J2 / J3 (2026-12-13): its FM-1 and panel sides a few mm long, and
     # it, its pull-ups and its cap out of the crowded body. (The lines through the neck are the same either way: the
     # FM-1's four down, and the RP2354's four LCD lines plus SEL_LCD up, or U8's four panel lines up.)
