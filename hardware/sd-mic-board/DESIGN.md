@@ -182,7 +182,7 @@ needs its own regulator, 5 V in, 3.3 V out. The RP2350's own switching regulator
 The part: **XC6206P332MR-G, Torex, SOT-23-3, LCSC C5446, a Basic part** (no feeder fee; 681k in stock, $0.13,
 2026-12-02). 200 mA, 6 V max input, low dropout (about 0.25 V at 100 mA, so 5 V USB has plenty of headroom), 1 µF
 ceramic in and out (check Torex's datasheet for the exact values and layout). Chosen from JLCPCB's catalog
-(`hardware/tools/jlc_lookup.py`): of about 800 regulators searched, only three 3.3 V ones are Basic, and none is
+(`hardware/tools/jlcpcb_tool/jlc_lookup.py`): of about 800 regulators searched, only three 3.3 V ones are Basic, and none is
 Preferred Extended:
 
 | LCSC | Part | Package | Current | Why not |
@@ -330,7 +330,7 @@ Start-up: answer `CMD0` at once. Return "still idle" to `ACMD41` until the real 
 
 ## Parts and cost (JLCPCB catalog, 2026-12-12)
 
-`python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5 10` re-prices it from the live catalog.
+`python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5 10` re-prices it from the live catalog.
 
 - **Parts: about $11.50 per board** at 5 boards ($57.48), $10.34 at 10. The ICS-43432 ($8.49) and the RP2354A ($1.25)
   are most of it. (The ICS-43434, $4.25, is Standard assembly only at JLCPCB: Economic assembly saves far more.)
@@ -422,7 +422,7 @@ MIT. See `../../CREDITS.md`.
 | File | |
 |---|---|
 | `netlist.py` | Parts and nets: edit this |
-| `../tools/jlc_lookup.py` | JLCPCB catalog lookups and `--cost` for a BOM |
+| `../tools/jlcpcb_tool/` | JLCPCB catalog lookups and `--cost` for a BOM (`jlc_lookup.py`), placement corrections (`jlc_cpl.py`): a submodule, github.com/kronicd/jlcpcb_tool |
 | `../tools/make_schematic.py` | `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` writes the schematic, `nets.txt` and `bom.csv`. It stops if a pin is unassigned, a net has one pin, or a net has two power drivers |
 | `sd-mic-board.kicad_sch` / `.kicad_pro` | Generated. Don't hand-edit (rerun the script) |
 | `nets.txt`, `bom.csv` | Generated |

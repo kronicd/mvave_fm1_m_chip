@@ -298,7 +298,7 @@ PARTS = [
 ]
 
 # JLCPCB / LCSC numbers for the passives, by (value, footprint); Basic parts wherever there is one
-# (hardware/tools/jlc_lookup.py, 2026-11-30). Applied to any part left without a number above.
+# (hardware/tools/jlcpcb_tool/jlc_lookup.py, 2026-11-30). Applied to any part left without a number above.
 JLC = {
     # 0402, every value JLCPCB has as Basic (150 ohm: Preferred Extended), 2026-12-12. 10 uF 6.3 V X5R in 0402 keeps
     # roughly a third of its capacitance at 3.3 V bias.

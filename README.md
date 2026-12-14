@@ -33,7 +33,7 @@ hard part, and the options for it.
 | `docs/fm1-board/photos/` | FM-1 PCB photos: `ip2k_*` from ip2k/lunar-modulator, `aroum_*` from aroum/fm1-custom-fw |
 | `docs/fm1-board/j12/` | J12 (LCD connector) annotated photos and case measurements, from w0ts/optimist |
 | `hardware/sd-mic-board/` | The board: RP2354 as the SD card, the real card, the ICS-43432 mic. `DESIGN.md`, `netlist.py`, generated schematic, nets, BOM; `layout_pcb.py` and the generated `.kicad_pcb`; `lib/` its footprints |
-| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), PCB place / autoroute / DRC (`pcb.sh`), JLCPCB files (`fab.sh`), JLCPCB lookup / costing (`jlc_lookup.py`), KiCad symbols and our own |
+| `hardware/tools/`, `hardware/symbols/` | Schematic generator (`make_schematic.py <board dir>`), KiCad ERC (`erc.sh`), PCB place / autoroute / DRC (`pcb.sh`), JLCPCB files (`fab.sh`), JLCPCB lookup / costing and placement corrections (`jlcpcb_tool/`, a submodule: github.com/kronicd/jlcpcb_tool), KiCad symbols and our own |
 | `CREDITS.md` | Designs, footprints, 3D models and documents from others: Raspberry Pi's RP2350A minimal board (RPI-RP2350A-MINIMAL_R4-S1), Optimist, m-card, EasyEDA / LCSC models, and the sources of the datasheets and JieLi PDFs in `docs/` |
 | `firmware/addon/` | The RP2354 firmware (switching design): m-card by default; on a knock, the mic, the display, the card switch; a USB / UART debug console. See its README |
 | `firmware/common/` | The protocol (`fmx_proto.h` v2, on the LCD's select) and the FM-1 side's client (`fmx_client.c`). See its README |
@@ -41,6 +41,9 @@ hard part, and the options for it.
 | `.toolchain/` | `fetch.sh` sets up the build and test tools here, for macOS x86_64 and Linux x86_64: Arm GCC, Pico SDK, picotool, pioasm, epio, a Python venv (the rest is ignored by git) |
 | `docs/parts/` | Datasheets: RP2350 / RP2354, ICS-43432 mic (and the ICS-43434 it replaced), PCM182x ADC, SJ3-3506x jack, XC6206, AO3401A, 2N7002; for `switch_plan.md`, the TMUX1574 switch and the ST7789V (the FM-1's LCD controller). Each file's publisher and source: `docs/parts/README.md` |
 | `refs/` | Shallow copies of the community repos (no `.git`). See `refs/README.md` |
+
+`hardware/tools/jlcpcb_tool/` is a git submodule: clone with `git clone --recursive`, or run
+`git submodule update --init` in an existing clone.
 
 The RP2354's corner of the board (the chip's footprint, its core regulator's parts and copper) is copied from
 Raspberry Pi's RPI-RP2350A-MINIMAL_R4-S1 design (MIT); see [`CREDITS.md`](CREDITS.md).

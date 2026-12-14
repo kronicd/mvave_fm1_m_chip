@@ -45,7 +45,7 @@ Don't run `hardware/tools/pcb.sh` after this: it rebuilds the board from scratch
 
 ## 3. Make the files and order
 
-- [ ] Check stock: `python3 hardware/tools/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5`. It flags any part
+- [ ] Check stock: `python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5`. It flags any part
       short for the run, and any part Economic assembly can't place.
 - [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119): **0** at JLCPCB on 2026-12-13. Where to get it, in order:
       1. **Pre-order** it on its part page (minimum 31, $0.2849 each; a parts coupon may cover it). It goes into My

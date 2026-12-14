@@ -1,0 +1,3 @@
+[submodule "hardware/tools/jlcpcb_tool"]
+	path = hardware/tools/jlcpcb_tool
+	url = git@github.com:kronicd/jlcpcb_tool.git
