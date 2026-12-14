@@ -122,7 +122,9 @@ board) to limit feedback.
 2. What part is U9 (the DAC), and does it have an ADC? It's 10 leads, marking unread [reported: ip2k].
 3. Are U3's Q4–Q7 really unconnected?
 4. Where in the case can a mic hole go without picking up the speaker or key noise?
-5. What can J12 pin 7 (3.3 V) supply? The addon may draw up to about 150 mA.
+5. What can J12 pin 7 (3.3 V) supply? The addon may draw up to about 150 mA. Most likely the SoC's internal I/O
+   regulator, which JieLi rates for about 100 mA of outside load (`hardware/sd-mic-board/DESIGN.md`, "Power"). The
+   whole FM-1 draws up to about 200 mA from its battery while playing (measured, 2026-12-15).
 6. Firmware owner: extend SLOOP, Optimist or fm1-base? Optimist already streams samples from SD, so
    record-to-SD fits there with the least new work. (SLOOP has no SD driver: `firmware/addon/tests/compat/README.md`.)
 7. How long does the FM-1 take from power-on to its firmware's first SD access? Only Optimist's SD build probes the

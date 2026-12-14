@@ -177,9 +177,35 @@ The mic has its own bead and caps (FB2, C40, C41). There is no 5 V on the board.
 | The card | 30–100 mA, more while writing; the same as on an m-card | |
 
 So the board adds about 25–50 mA to what an m-card draws, and up to about 160 mA in all with the card writing. **How
-much J12-7 can supply is unknown.** If it comes from the FM-1's SoC's own 3.3 V regulator (rated 200 mA), which also
-runs the FM-1 itself, this may be too much. Measure it before ordering; if it's short, cut JP1 and feed TP4 from an
+much J12-7 can supply is unknown.** Measure it before ordering (below); if it's short, cut JP1 and feed TP4 from an
 LDO off the battery.
+
+**Where J12-7's 3.3 V comes from** (no FM-1 schematic has been published; what's known, 2026-12-15):
+
+- Most likely the AC7911's own I/O rail (IOVDD), from its internal linear regulator off the battery. The community
+  wiki's teardown of two units (`DX7 MB V07`) finds no separate 3.3 V regulator: U12 (ACC3610S, with a 0.1 Ω sense
+  resistor by the USB-C port) looks like the battery charger, the two power inductors fit the SoC's DC-DC and the
+  speaker amp's boost, and U6 (SOT-23-6, marked `CHYu`) is unidentified
+  ([fm1-dev wiki, Teardown](https://github.com/fm1-dev/wiki/blob/master/docs/Teardown.md)).
+- JieLi's hardware design guide (`docs/soc-ac791n/_text/hardware-design-guide_20220212.txt`, IOVDD) has that rail
+  from the internal LDO, able to power outside parts when their load is small: **about 100 mA**. The power-supply notes
+  (`power-supply-notes_V1.0.txt`) rate the LDO itself at about 250 mA, and advise an external 3.3 V DC-DC for long
+  running, for the heat. The datasheet's table gives IOVDD 2.1–3.5 V, tested at 200 mA.
+- Its voltage: M-VAVE's firmware sets the I/O rail to 3.2 V by a reading of its code, 3.5 V by a probe of a running
+  unit ([fm1-dev wiki, Clocks and Power](https://github.com/fm1-dev/wiki/blob/master/docs/Clocks-and-Power.md)).
+  At 3.2 V the board's rail is about 3.18 V after FB1 and Q3: above the RP2354's USB minimum (3.135 V), not by much.
+- That 100 mA or so is shared with what the FM-1 itself runs from IOVDD: the SoC's pins, the LCD, the 74HC595s,
+  perhaps the key LEDs, and an m-card, which works there, writes included. This board adds 25–50 mA to that. It may
+  fit; it's the design's biggest unknown.
+- Near empty, an internal linear regulator can't hold 3.2 V once the battery itself falls towards it. The RP2354,
+  the PSRAM and the card run down to about 2.7–3.0 V, so the board should last as long as the FM-1 does; USB
+  debugging (3.135 V) may stop first.
+
+**Battery life.** The FM-1 draws up to about **200 mA from its battery while playing** (measured at the battery with a
+multimeter, 2026-12-15): about 10 hours on its 2,000 mAh cell. That includes the speaker amp, the DAC and the SoC's
+core, which don't run from IOVDD, so it doesn't say how much of J12-7 is spare. A linear regulator draws from the
+battery what it delivers, so this board's 25–50 mA comes out of the battery as 25–50 mA more: about 225–250 mA in
+all, roughly 8–9 hours, less while the card writes.
 
 **Checking J12-7's headroom** (before ordering, on a real FM-1): with an m-card in and the FM-1 writing to it (saving a
 patch or a sample), scope J12-7 against GND at the FM-1 end: note the dips and their depth. Then add a resistive load
