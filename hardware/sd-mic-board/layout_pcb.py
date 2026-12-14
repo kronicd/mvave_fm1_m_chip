@@ -114,8 +114,9 @@ FIXED = {
     "J6": (U1_ - 3.6, TONGUE_V, 90),             # (TRIAL: as close to the edge as its body allows)
     "J5": (UT0 + 5.5, TONGUE_V, 270),
     # the expansion socket in the lower left, its opening to the right, away from the battery (2026-12-14: it faced
-    # the left edge until then). Its back against the tray's left lip (KEEP_OUT)
-    "J7": (U0 + 4.1, 26.0, 90),
+    # the left edge until then). Its back against the tray's left lip (KEEP_OUT), just above the card socket: 7 mm
+    # lower than it was, so the RP2354's left-side pins (1-11) have room for their decoupling caps
+    "J7": (U0 + 4.1, 18.7, 90),
     # U8, the LCD switch, in the widened head beside J2 / J3 (2026-12-13): its FM-1 and panel sides a few mm long, and
     # it, its pull-ups and its cap out of the crowded body. (The lines through the neck are the same either way: the
     # FM-1's four down, and the RP2354's four LCD lines plus SEL_LCD up, or U8's four panel lines up.)
@@ -138,7 +139,15 @@ ANCHOR = {"C13": "U3.1", "C14": "U3.11", "C15": "U3.20", "C16": "U3.30", "C17": 
           # U8's own parts beside it in the head: the decoupling cap on VDD, SEL's pull-down, the panel CS's pull-up
           "C34": "U8.14", "R35": "U8.15", "R34": "U8.2",
           # the PSRAM's cap on its VDD, its CS pull-up on CE#
-          "C60": "U11.8", "R60": "U11.1"}
+          "C60": "U11.8", "R60": "U11.1",
+          # the switches' and the inverter's caps on their VDD
+          "C32": "U9.14", "C33": "U10.5"}
+# Decoupling caps, pre-routed (2026-12-14): Freerouting only knows nets, so it would join a cap and its pin through
+# the planes, each with its own via. Each cap here is placed just outside its pin, its supply pad towards it, and
+# gets fixed copper: a short track from that pad to the pin, and a via to the plane by each of its pads (GND, and
+# 3V3 where the pin's net is a plane). Locked, so the placer and Freerouting go round it.
+DECAP = {c: p for c, p in ANCHOR.items() if c.startswith("C") and p.split(".")[0] in ("U3", "U8", "U9", "U10", "U11")}
+DECAP_OUT = 1.6                                  # (where the search for a cap's spot starts: this far out from its pin)
 BIG = {"/GND", "GND", "/3V3", "3V3"}             # (nets too spread out to place by)
 BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, the top stays the only assembled side)
 
@@ -381,7 +390,7 @@ def place():
 
     # the rest: decoupling first (closest to their pins), then anything with a placed neighbour, until all are down
     todo = [r for r in fps if r not in placed]
-    first = ["R40", "FB2", "C40", "C41", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C21", "C22", "C23", "C24", "C25", "R11",
+    first = ["R40", "FB2", "C40", "C41", "C21", "C22", "C23", "C13", "C14", "C15", "C16", "C17", "C18", "C19", "C20", "C24", "C25", "R11",
              "U11", "C60", "R60", "U6", "R12", "R13", "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"]
     order = sorted(todo, key=lambda r: (first.index(r) if r in first else len(first), r))
     # 0.6 mm more round the RP2354 only (its footprint has no courtyard, so its box is just the pads): room for its
@@ -409,6 +418,150 @@ def place():
             sides[f"_cu{i}"] = "B" if t.GetLayer() == pcbnew.B_Cu else "F"
     hard_bottom = ["U3", "J1", "J4"]             # (through-board things a bottom pad must keep off: the QFN's
                                                  # thermal vias, the card socket's pegs, the tongue's top contacts)
+    plane_nets = {n for _, n in PLANES}
+
+    def axis_out(pad, ic):
+        """the unit vector (board x, y) from the IC's centre out through this pad, on the nearer axis"""
+        c = placed[ic].GetPosition()
+        dx, dy = pad.GetPosition().x - c.x, pad.GetPosition().y - c.y
+        return (1 if dx > 0 else -1, 0) if abs(dx) >= abs(dy) else (0, 1 if dy > 0 else -1)
+
+    def half_ext(pad, d):
+        bb = pad.GetBoundingBox()
+        return pcbnew.ToMM(bb.GetWidth() if d[0] else bb.GetHeight()) / 2
+
+    def decap_plan(cap, pin):
+        """the fixed copper for cap at its current spot: [(kind, points or centre, net)], or None if it doesn't fit"""
+        net = pin.GetNetCode()
+        sup = next((p for p in cap.Pads() if p.GetNetCode() == net), None)
+        gnd = next((p for p in cap.Pads() if p.GetNumber() != sup.GetNumber()), None) if sup else None
+        if sup is None or gnd is None:
+            return None
+        here = pin.GetPosition()
+        near = [p for f in list(placed.values()) + [cap] for p in f.Pads()
+                if (p.GetPosition() - here).EuclideanNorm() < MM(8)]
+        tracks = [t for t in board.GetTracks() if (t.GetPosition() - here).EuclideanNorm() < MM(8)]
+        cl = MM(CLEAR)
+        planned = []                             # (shape, net code, is_via, centre)
+
+        def ok(shape, code, via=False, centre=None, own=None):
+            mine = (own.GetParentFootprint().GetReference(), own.GetNumber()) if own is not None else None
+            for p in near:
+                if mine and (p.GetParentFootprint().GetReference(), p.GetNumber()) == mine:
+                    continue             # (the via's own pad: SWIG gives a new wrapper each time, so not `is`)
+                if p.GetNetCode() == code and code and not via:
+                    continue
+                for layer in ((pcbnew.F_Cu, pcbnew.B_Cu) if via else (pcbnew.F_Cu,)):
+                    if p.IsOnLayer(layer) and p.GetEffectiveShape(layer).Collide(shape, cl):
+                        LAST[0] = f"pad {p.GetParentFootprint().GetReference()}.{p.GetNumber()} {p.GetNetname()}"
+                        return False
+            for t in tracks:
+                is_via = t.GetClass() == "PCB_VIA"
+                if via and is_via and (t.GetPosition() - centre).EuclideanNorm() < MM(VIA_D / 2 + 0.3 + CLEAR):
+                    LAST[0] = "hole " + t.GetNetname()
+                    return False                 # (hole to hole, any net)
+                if t.GetNetCode() == code:
+                    continue
+                for layer in ((pcbnew.F_Cu, pcbnew.B_Cu) if via else (pcbnew.F_Cu,)):
+                    if t.IsOnLayer(layer) and t.GetEffectiveShape(layer).Collide(shape, cl):
+                        LAST[0] = "copper " + t.GetNetname()
+                        return False
+            for s, n, v, c in planned:
+                if via and v and (c - centre).EuclideanNorm() < MM(VIA_D + CLEAR):
+                    LAST[0] = "planned via"
+                    return False
+                if n != code and s.Collide(shape, cl):
+                    LAST[0] = "planned copper"
+                    return False
+            return True
+
+        def seg(a, b):
+            return pcbnew.SHAPE_SEGMENT(a, b, MM(TRACK))
+
+        # the track: straight, or out of the pin first, then straight or with one bend
+        d = axis_out(pin, DECAP[cap.GetReference()].split(".")[0])
+        e = here + pcbnew.VECTOR2I(MM(d[0] * (half_ext(pin, d) + 0.3)), MM(d[1] * (half_ext(pin, d) + 0.3)))
+        sc = sup.GetPosition()
+        paths = [[here, sc], [here, e, sc], [here, e, pcbnew.VECTOR2I(e.x, sc.y), sc],
+                 [here, e, pcbnew.VECTOR2I(sc.x, e.y), sc]]
+        path = None
+        for pts in paths:
+            pts = [p for i, p in enumerate(pts) if i == 0 or p != pts[i - 1]]
+            if all(ok(seg(a, b), net) for a, b in zip(pts, pts[1:])):
+                path = pts
+                break
+        if path is None:
+            WHY[cap.GetReference()] = "track: " + LAST[0]
+            return None
+        for a, b in zip(path, path[1:]):
+            planned.append((seg(a, b), net, False, None))
+        out = [("track", path, net)]
+        # the vias: GND always, the supply too where its net is a plane; outward first
+        names = {net: pin.GetNetname().lstrip("/"), gnd.GetNetCode(): gnd.GetNetname().lstrip("/")}
+        dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+        for pad in (gnd, sup):
+            code = pad.GetNetCode()
+            if names[code] not in plane_nets:
+                continue
+            pc = pad.GetPosition()
+            ranked = sorted(dirs, key=lambda k: -((pc.x + k[0] * MM(1) - here.x) ** 2 + (pc.y + k[1] * MM(1) - here.y) ** 2))
+            got = None
+            for k in ranked:
+                r = half_ext(pad, k) + 0.12 + VIA_D / 2
+                vc = pc + pcbnew.VECTOR2I(MM(k[0] * r), MM(k[1] * r))
+                u, v = U(pcbnew.ToMM(vc.x), pcbnew.ToMM(vc.y))
+                g = VIA_D / 2
+                if not in_board((u - g, v - g, u + g, v + g), margin=0.35):
+                    continue
+                vs = pcbnew.SHAPE_SEGMENT(vc, vc, MM(VIA_D))     # (a via as a dot: SWIG's SHAPE_CIRCLE only collides with a SEG)
+                if ok(vs, code, via=True, centre=vc, own=pad) and ok(seg(pc, vc), code):
+                    got = vc
+                    break
+            if got is None:
+                WHY[cap.GetReference()] = "via " + names[code] + ": " + LAST[0]
+                return None
+            planned.append((pcbnew.SHAPE_SEGMENT(got, got, MM(VIA_D)), code, True, got))
+            planned.append((seg(pc, got), code, False, None))
+            out.append(("via", (pc, got), code))
+        return out
+
+    def decap_lay(plan):
+        """the plan as locked copper on the board; their boxes for the placer"""
+        for kind, pts, code in plan:
+            ni = board.GetNetInfo().GetNetItem(code)
+            segs = list(zip(pts, pts[1:])) if kind == "track" else [pts]
+            for a, b in segs:
+                tr = pcbnew.PCB_TRACK(board)
+                tr.SetStart(a)
+                tr.SetEnd(b)
+                tr.SetWidth(MM(TRACK))
+                tr.SetLayer(pcbnew.F_Cu)
+                tr.SetNet(ni)
+                tr.SetLocked(True)
+                board.Add(tr)
+                (u1, v1), (u2, v2) = (U(pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)) for p in (a, b))
+                g = 0.15 + TRACK / 2
+                key = f"_dc{len(boxes)}"
+                boxes[key] = (min(u1, u2) - g, min(v1, v2) - g, max(u1, u2) + g, max(v1, v2) + g)
+                sides[key] = "F"
+            if kind == "via":
+                vi = pcbnew.PCB_VIA(board)
+                vi.SetPosition(pts[1])
+                vi.SetWidth(MM(VIA_D))
+                vi.SetDrill(MM(VIA_DRILL))
+                vi.SetNet(ni)
+                vi.SetLocked(True)
+                board.Add(vi)
+                u, v = U(pcbnew.ToMM(pts[1].x), pcbnew.ToMM(pts[1].y))
+                g = 0.15 + VIA_D / 2
+                for side in ("F", "B"):
+                    key = f"_dc{len(boxes)}"
+                    boxes[key] = (u - g, v - g, u + g, v + g)
+                    sides[key] = side
+
+    decap_skipped = []
+    WHY = {}
+    LAST = [""]
     guard = 0
     while order:
         guard += 1
@@ -417,19 +570,27 @@ def place():
         ref = next((r for r in order if anchor(r) is not None), order[0])
         order.remove(ref)
         a = anchor(ref) or ((U0 + U1_) / 2, (V0 + HEAD_TOP) / 2)
+        pin = None
+        if ref in DECAP and DECAP[ref].split(".")[0] in placed:
+            ic, num = DECAP[ref].split(".")
+            pin = placed[ic].FindPadByNumber(num)
+            d = axis_out(pin, ic)
+            a = (a[0] + d[0] * DECAP_OUT, a[1] - d[1] * DECAP_OUT)      # (board y down, v up)
         bottom = ref.startswith(BOTTOM)
         fp = fps[ref]
         if bottom:
             board.Add(fp)
             fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
         spot = None
-        best = None
+        plan = None
+        rots = (0, 90, 180, 270) if pin is not None else (0, 90)
         for rad in [x * 0.3 for x in range(0, 230)]:      # (out to 69 mm: the whole board from anywhere)
             n = max(1, int(2 * math.pi * rad / 0.3))
             for k in range(n):
                 u = a[0] + rad * math.cos(2 * math.pi * k / n)
                 v = a[1] + rad * math.sin(2 * math.pi * k / n)
-                for rot in (0, 90):
+                fits = []
+                for rot in rots:
                     x, y = T(u, v)
                     fp.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
                     fp.SetOrientationDegrees(rot)
@@ -437,9 +598,19 @@ def place():
                     others = [boxes[r] for r in boxes if (sides[r] == ("B" if bottom else "F")) or
                               (bottom and r in hard_bottom)]
                     if in_board(b, ref=ref) and not any(overlap(b, o) for o in others):
-                        spot = (u, v, rot)
-                        break
-                if spot:
+                        if pin is None:
+                            fits.append((0, rot, None))
+                            break
+                        if rad > 3.0:            # (too far for a decoupling cap: place it plain, report it)
+                            fits.append((0, rot, None))
+                            break
+                        p = decap_plan(fp, pin)
+                        if p:
+                            s = next(q for q in fp.Pads() if q.GetNetCode() == pin.GetNetCode())
+                            fits.append(((s.GetPosition() - pin.GetPosition()).EuclideanNorm(), rot, p))
+                if fits:
+                    _, rot, plan = min(fits, key=lambda f: f[0])
+                    spot = (u, v, rot)
                     break
             if spot:
                 break
@@ -450,6 +621,14 @@ def place():
         placed[ref] = fp
         boxes[ref] = box_uv(fp, 0.15)
         sides[ref] = "B" if bottom else "F"
+        if pin is not None:
+            if plan:
+                decap_lay(plan)
+            else:
+                decap_skipped.append(ref)
+    if decap_skipped:
+        print("decoupling caps placed without their fixed copper (no room near the pin):",
+              ", ".join(f"{r} ({WHY.get(r, '?')})" for r in decap_skipped))
 
     # no vias or pours on the tongue, only the contact pads and their tracks (it goes into a socket, and gets touched)
     k = pcbnew.ZONE(board)

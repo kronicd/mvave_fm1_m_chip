@@ -13,6 +13,9 @@ with the background for each, is in [`todo.md`](todo.md) (section 6a); this is t
       QSPI edge with C60 and R60 beside it; R6 (470 Ω, LCD_CS to GPIO19) went wherever the placer put it, and some
       parts round U3 moved. The board is placed, not routed: once it looks right, route with
       `PASSES=25 hardware/tools/pcb.sh hardware/sd-mic-board` (`switch_plan.md`, "PSRAM and the audio return").
+      Also new since then: the 15 decoupling caps on U3, U8-U11 come with fixed copper (a short track to their pin, a
+      via to the plane by each pad: `DECAP` in `layout_pcb.py`), and J7 moved 7 mm down, just above the card socket,
+      to make room for them on U3's left side.
 
 ## 1. Finish the board in KiCad
 
