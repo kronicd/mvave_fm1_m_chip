@@ -89,10 +89,10 @@ and sampling would fight the LCD and SD traffic. Rejected.
 
 ### D. The MCU pretends to be the SD card (chosen 2026-11-30; replaced 2026-12-13)
 
-> Replaced by the switching design on `main` ([`switch_plan.md`](../switch_plan.md)): bus switches leave the card on
+> Replaced by the switching design on `main` ([`DESIGN.md`](../hardware/sd-mic-board/DESIGN.md)): bus switches leave the card on
 > the FM-1, and the RP2354 is reached on the LCD's select. This option is the `pre-switching` branch's.
 
-A variant of B, and the one being designed (`hardware/sd-mic-board/DESIGN.md`). The MCU sits where m-card puts its
+A variant of B. The MCU sits where m-card puts its
 card and answers as an SD card in SPI mode. Behind it, it owns the real card (4-bit SD) and the mic.
 
 - Old firmware sees a plain SD card, because the MCU passes block reads and writes through.

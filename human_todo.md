@@ -45,7 +45,8 @@ Freerouting, is in [`README.md`](README.md), "PCB".
       3. Global Sourcing for L1 in the BOM step.
       4. Leave L1 off the assembly and hand-solder it (Digi-Key / Mouser), polarity dot to the silkscreen.
       Don't swap it for another inductor (Raspberry Pi's design guide).
-- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068) had 45 on 2026-12-13: enough, but could run out. Pre-order from 63
+- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **20** at JLCPCB on 2026-12-14 (45 the day before): enough
+      for 5 boards, but running out. Pre-order from 63
       ($0.1401 each) if it drops below what the run needs.
 - [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
       `hardware/sd-mic-board/fab/`).

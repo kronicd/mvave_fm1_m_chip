@@ -1,6 +1,6 @@
 # Addon firmware (RP2354), switching design
 
-Firmware for the board's RP2354A (`hardware/sd-mic-board/`, [`switch_plan.md`](../../switch_plan.md)).
+Firmware for the board's RP2354A (`hardware/sd-mic-board/`, [`DESIGN.md`](../../hardware/sd-mic-board/DESIGN.md)).
 
 **By default the board is an m-card.** Two bus switches (U8: the LCD, U9: the card) start on the FM-1's side, so the
 card and the panel are wired to the FM-1 as on m-card, and stock firmware never notices the addon. This firmware only

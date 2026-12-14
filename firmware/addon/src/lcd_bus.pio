@@ -1,4 +1,4 @@
-; The FM-1's LCD bus, from the RP2354's side (switching design, switch_plan.md). SPI mode 0, MSB first.
+; The FM-1's LCD bus, from the RP2354's side (switching design, hardware/sd-mic-board/DESIGN.md). SPI mode 0, MSB first.
 ;
 ; lcd_rx    hears every byte the FM-1 sends while LCD_CS (GPIO19) is low, with its D/C (J12-2, GPIO22): one 9-bit
 ;           word each (bits 8..2 = data bits 7..1, bit 1 = D/C, bit 0 = bit 0; lcdproto.h), and one marker

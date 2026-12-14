@@ -18,7 +18,7 @@ project(fmx_addon C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-# The switching design (switch_plan.md): the RP2354 only listens on the FM-1's LCD bus until FM-1 firmware knocks.
+# The switching design (hardware/sd-mic-board/DESIGN.md): the RP2354 only listens on the FM-1's LCD bus until FM-1 firmware knocks.
 # (The SD card emulator, the 4-bit card driver and carlk3's library are the pre-switching design's: that branch.)
 add_executable(fmx_addon
     src/main.c

@@ -1,4 +1,4 @@
-/* FMX v2: the addon's protocol in the switching design (switch_plan.md). Shared by the addon's RP2354 firmware and
+/* FMX v2: the addon's protocol in the switching design (hardware/sd-mic-board/DESIGN.md). Shared by the addon's RP2354 firmware and
  * any FM-1 firmware that wants the extras. Plain C99, no dependencies; all multi-byte fields little endian.
  *
  * The board, by default, is m-card: the card is wired to the FM-1 (its CS = NOT LCD_CS) and the LCD to J12, through

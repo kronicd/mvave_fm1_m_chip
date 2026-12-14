@@ -1,4 +1,4 @@
-/* The addon's RP2354 firmware, switching design (switch_plan.md).
+/* The addon's RP2354 firmware, switching design (hardware/sd-mic-board/DESIGN.md).
  *
  * By default the board is an m-card: both switches on the FM-1's side, the card and the LCD the FM-1's own, and this
  * firmware only listens on the LCD's select (lcd_bus.c). FM-1 firmware that knocks (fmx_proto.h) can then read the

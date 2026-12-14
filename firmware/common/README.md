@@ -1,6 +1,6 @@
 # firmware/common: the FM-1 side
 
-Code for FM-1 firmware that wants the addon's extras (switching design, [`../../switch_plan.md`](../../switch_plan.md)).
+Code for FM-1 firmware that wants the addon's extras ([`DESIGN.md`](../../hardware/sd-mic-board/DESIGN.md)).
 Plain C99, no dependencies beyond the firmware's own LCD driver; assumes a little-endian CPU (the FM-1's pi32v2 is).
 
 The board is an m-card until the firmware knocks: the card is the FM-1's own at all times, through its normal SD

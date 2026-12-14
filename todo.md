@@ -1,6 +1,6 @@
 # TODO
 
-The work list for the switching design on `main` ([`switch_plan.md`](switch_plan.md)). What needs a person before
+The work list for the switching design on `main` ([`DESIGN.md`](hardware/sd-mic-board/DESIGN.md)). What needs a person before
 ordering (hands, a real FM-1, the JLCPCB account) is the short list in [`human_todo.md`](human_todo.md). The earlier
 design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the SPI-target PIO) is on the
 `pre-switching` branch.

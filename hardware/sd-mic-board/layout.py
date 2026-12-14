@@ -305,7 +305,7 @@ def build(L):
     L.frame(296, 146, 405, 252, "SD card")
 
     # =================================================================================================================
-    # The switches (switch_plan.md): U8 the LCD's, U9 the card's; A side = the FM-1, B side = the RP2354
+    # The switches (DESIGN.md): U8 the LCD's, U9 the card's; A side = the FM-1, B side = the RP2354
     # =================================================================================================================
     def supply(ref, vdd, cap, n=15.24):
         """VDD up to 3.3 V, the decoupling cap hanging off that wire beside it, clear above the part"""

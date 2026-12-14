@@ -9,7 +9,7 @@ A board that plugs in between the M-VAVE FM-1's mainboard and its LCD (connector
 
 Two bus switches leave the card and the LCD on the FM-1 by default, so the board acts as a plain m-card. Only FM-1
 firmware that knows about the addon "knocks" and hands them over. The design and its reasoning are in
-[`switch_plan.md`](switch_plan.md).
+[`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md).
 
 ## !!!SLOP WARNING!!!
 
@@ -129,8 +129,7 @@ No FM-1 firmware uses the addon yet. Any FM-1 firmware with an LCD driver can, t
 
 | Path | What |
 |---|---|
-| [`switch_plan.md`](switch_plan.md) | The current design: why the switches, the pin map, the snap-off boards, the PSRAM |
-| [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md) | Part choices and the power, USB and mic notes. Older sections describe the `pre-switching` design (it says which) |
+| [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md) | The design: how it works and why, the parts, the pin map, power, USB, the mic, the layout, ordering |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | What's known about the FM-1's hardware (community reverse engineering: there is no public schematic) |
 | `docs/fm1-board/` | Photos of the FM-1's board, and J12's pinout and case measurements |
 | `docs/soc-ac791n/` | Documents for the FM-1's SoC, the JieLi AC7911B |

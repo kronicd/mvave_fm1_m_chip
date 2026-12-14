@@ -1,4 +1,4 @@
-/* The RP2354's pins: hardware/sd-mic-board/netlist.py (U3), the switching design (switch_plan.md). */
+/* The RP2354's pins: hardware/sd-mic-board/netlist.py (U3), the switching design (hardware/sd-mic-board/DESIGN.md). */
 #pragma once
 
 #define PIN_UART_TX 0      /* debug console (also on USB, through the tab's cable), 115200 */

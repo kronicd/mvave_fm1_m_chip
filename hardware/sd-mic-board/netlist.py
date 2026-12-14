@@ -48,14 +48,14 @@ J12 = {"1": "GND", "2": "FM_MISO_DC", "3": "LCD_CS", "4": "FM_CLK", "5": "FM_MOS
 # Both sockets sit turned (180 degrees) with their openings to the head's top edge, so the part's own pin n is J12's
 # pin 11 - n: wired by place, as Optimist's J2_AT / J3_AT. J12 pin n lands on the socket's n-th contact from the left.
 J12_BY_PLACE = {**{str(11 - int(k)): v for k, v in J12.items() if k != "MP"}, "MP": "GND"}
-# The switching design (switch_plan.md, 2026-12-13): the LCD's four SPI lines reach J3 through U8, the LCD switch, so
+# The switching design (DESIGN.md, 2026-12-13): the LCD's four SPI lines reach J3 through U8, the LCD switch, so
 # J3 carries the panel side of them (LCD_*_P); J12 pins 1, 6-10 still pass straight through.
 LCD_SIDE = {"FM_MISO_DC": "LCD_DC_P", "LCD_CS": "LCD_CS_P", "FM_CLK": "LCD_SCK_P", "FM_MOSI": "LCD_MOSI_P"}
 J3_BY_PLACE = {k: LCD_SIDE.get(v, v) for k, v in J12_BY_PLACE.items()}
 UQFN16 = "fmx:UQFN-16_1.8x2.6mm_P0.4mm"     # (KiCad's footprint, copied to lib/fmx.pretty to carry a 3D model: KiCad has none)
 TMUX1574 = "C2673120"                     # (TI TMUX1574RSVR, UQFN-16 1.8 x 2.6 mm: 600 at JLCPCB, 2026-12-13. Was the
                                           # TSSOP-16 TMUX1574PWR, C2673443: 32 mm^2 with its leads, this 4.7. The
-                                          # TECH PUBLIC TPTMUX1574RSVR, C56302543, has another pinout: switch_plan.md)
+                                          # TECH PUBLIC TPTMUX1574RSVR, C56302543, has another pinout: DESIGN.md)
 
 
 def R(ref, value, a, b, group, lcsc="", fp=None):
@@ -90,21 +90,21 @@ PARTS = [
     T("TP2", "J12_8", "J12-8", "fm1"),
     T("TP3", "J12_9", "J12-9", "fm1"),
     # LCD_CS high = LCD not selected = the FM-1 is talking to the card. R1 pulls it low (LCD selected, card not)
-    # while the FM-1 resets. The RP2354 watches it on GPIO19 in every mode (switch_plan.md).
+    # while the FM-1 resets. The RP2354 watches it on GPIO19 in every mode (DESIGN.md).
     # 4.7k, not 47k (2026-12-13): RP2350 erratum E9 (A2 chips) holds a floating input at about 2.2 V against anything
     # weaker than 8.2k. 0.7 mA from the FM-1's pin while it drives LCD_CS high.
     R("R1", "4.7k", "LCD_CS", "GND", "fm1"),
     # R6 (2026-12-14): GPIO19 reaches LCD_CS (J12-3, the FM-1's PC7) through 470R, so the RP2354 can drive audio back
     # to the FM-1 on PC7 (S/PDIF, as m-accelerator does with 510R) without a fight if both ever drive it: 7 mA at most.
     R("R6", "470", "LCD_CS", "RP_FM_CS", "fm1"),
-    # GPU mode (switch_plan.md): the RP2354 answers on J12-2 while LCD_CS is LOW, and floats GPIO22 otherwise (the card
+    # GPU mode (DESIGN.md): the RP2354 answers on J12-2 while LCD_CS is LOW, and floats GPIO22 otherwise (the card
     # answers then). R3 limits the current if it ever drives while the FM-1 or the card does. R2 holds the line high.
     R("R2", "47k", "MCU_MISO", "3V3", "fm1"),
     R("R3", "150", "MCU_MISO", "FM_MISO_DC", "fm1"),        # (m-card v1.1's R1: 12 MHz on an FM-1)
     R("R4", "330", "FM_CLK", "MCU_CLK", "fm1"),             # (Optimist v7's R5 / R6 values)
     R("R5", "330", "FM_MOSI", "MCU_MOSI", "fm1"),
 
-    # --- The switches (switch_plan.md): two TMUX1574 (4-channel 2:1). Each joins its common side (D, the card or the
+    # --- The switches (DESIGN.md): two TMUX1574 (4-channel 2:1). Each joins its common side (D, the card or the
     # LCD) to the A side (the FM-1) with SEL low, or the B side (the RP2354) with SEL high. ~EN is tied low (its
     # turn-on is 12-35 us; SEL switches in 160-350 ns). SEL has a 4.7k pull-down: the chip's own is 6 MOhm, and RP2350
     # erratum E9 holds a floating pin at about 2.2 V against anything weaker than 8.2k. So a blank or crashed RP2354
@@ -163,7 +163,7 @@ PARTS = [
         "QSPI_SD0": "QSPI_SD0", "QSPI_SD1": "QSPI_SD1", "QSPI_SD2": "QSPI_SD2", "QSPI_SD3": "QSPI_SD3",
         "QSPI_SCLK": "QSPI_SCLK", "~{QSPI_SS}": "QSPI_SS",
         "GPIO0": "UART_TX", "GPIO1": "UART_RX",
-        # The switching design (switch_plan.md, 2026-12-13). The LCD on SPI0 (GPIO2 SCK, 3 TX; GPIO4, SPI0's RX pin,
+        # The switching design (DESIGN.md, 2026-12-13). The LCD on SPI0 (GPIO2 SCK, 3 TX; GPIO4, SPI0's RX pin,
         # as a plain output for D/C; GPIO5 CSn), through U8's B side.
         "GPIO2": "RP_LCD_SCK", "GPIO3": "RP_LCD_MOSI", "GPIO4": "RP_LCD_DC", "GPIO5": "RP_LCD_CS",
         # the switches' selects (4.7k pull-downs: the FM-1's side by default)
