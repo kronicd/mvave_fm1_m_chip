@@ -131,7 +131,9 @@ PARTS = [
     R("R32", "150", "SD_DO_FM", "FM_MISO_DC", "switch"),   # (the card's DO onto J12-2, m-card v1.1's 150R)
     # U10: the card's CS is NOT LCD_CS (selected while the LCD isn't), m-card's inverter. A gate, not a 2N7002 and a
     # pull-up: the card must let go of the bus the moment the FM-1 selects the LCD, and a pull-up rises in hundreds of ns.
-    ("U10", "74xGxx:74LVC1G04", "74LVC1G04", SOT235, "C49365647", "switch",
+    # (UMW's SN74LVC1G04DBVR, C434067, since 2026-12-14: JSM's, C49365647, has no footprint at EasyEDA, so
+    # jlcpcb_tool's jlc_cpl.py couldn't work out JLCPCB's rotation for it)
+    ("U10", "74xGxx:74LVC1G04", "74LVC1G04", SOT235, "C434067", "switch",
      {"1": NC, "2": "LCD_CS", "3": "GND", "4": "SD_CS_FM", "5": "3V3"}),
     C("C33", "100nF", "3V3", "GND", "switch"),
 

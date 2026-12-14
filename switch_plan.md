@@ -16,7 +16,8 @@ What the schematic has now, where it differs from or adds to the plan below:
   stock), ~EN tied low, SEL pulled down by 4.7k (R35, R33), a 100 nF each. (The TSSOP TMUX1574PWR, C2673443, until
   2026-12-13: 32 mm² against 4.7. Not the TECH PUBLIC TPTMUX1574RSVR, C56302543: despite its name its pinout is
   different, with no ~EN and no SEL pull-down, and its datasheet contradicts itself.) A side = the FM-1, B side = the RP2354, D = the panel (J3) or the card (J1).
-- **The card's CS** comes from **U10, a 74LVC1G04** (SN74LVC1G04DBVR-JSM, C49365647), not a 2N7002 and a pull-up:
+- **The card's CS** comes from **U10, a 74LVC1G04** (UMW's SN74LVC1G04DBVR, C434067; JSM's, C49365647, until 2026-12-14: EasyEDA has no
+  footprint for it, which JLCPCB's placement corrections need), not a 2N7002 and a pull-up:
   the card has to let go of the shared bus as soon as the FM-1 selects the LCD, and a pull-up rises in hundreds of
   ns. One more Extended part type (about $3 an order).
 - **The card's DO** reaches J12-2 through **R32**, 150 Ω (m-card v1.1's value). R34 (10k) holds the panel's CS high

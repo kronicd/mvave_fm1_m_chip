@@ -8,3 +8,4 @@ erc.rpt
 ~*.lck
 .history/
 fab/
+lcsc/

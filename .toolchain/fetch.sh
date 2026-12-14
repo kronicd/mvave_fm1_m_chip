@@ -12,7 +12,8 @@ set -e
 cd "$(dirname "$0")"
 TC=$(pwd)
 
-# `sh .toolchain/fetch.sh pcb`: only the PCB tools (hardware/tools/pcb.sh): Freerouting and a Java runtime for it
+# `sh .toolchain/fetch.sh pcb`: only the PCB tools: Freerouting and a Java runtime for it (hardware/tools/pcb.sh), and
+# easyeda2kicad in a venv, .toolchain/py/ (hardware/tools/fab.sh, through jlcpcb_tool's jlc_lookup.py --fetch)
 if [ "${1:-}" = pcb ]; then
     FR=${FREEROUTING_URL:-https://github.com/freerouting/freerouting/releases/download/v2.6.0/freerouting-2.6.0.jar}
     case "$(uname -s)-$(uname -m)" in
@@ -26,7 +27,10 @@ if [ "${1:-}" = pcb ]; then
     echo "== java 25 (for freerouting)"
     ls -d freerouting/jre* >/dev/null 2>&1 || { curl -sfL "https://api.adoptium.net/v3/binary/latest/25/ga/$JRE_OS/$JRE_ARCH/jre/hotspot/normal/eclipse" -o jre.tgz \
         && tar xzf jre.tgz -C freerouting && rm jre.tgz && for d in freerouting/jdk-*; do mv "$d" "freerouting/jre-$(basename "$d")"; done; }
-    echo "DONE: hardware/tools/pcb.sh hardware/sd-mic-board"
+    echo "== python venv: easyeda2kicad (hardware/tools/fab.sh: LCSC's footprints, for the placement corrections)"
+    [ -x py/bin/python ] || python3 -m venv py
+    py/bin/python -c "import easyeda2kicad" 2>/dev/null || py/bin/pip install -q easyeda2kicad
+    echo "DONE: hardware/tools/pcb.sh hardware/sd-mic-board, hardware/tools/fab.sh hardware/sd-mic-board"
     exit 0
 fi
 HOST="$(uname -s)-$(uname -m)"

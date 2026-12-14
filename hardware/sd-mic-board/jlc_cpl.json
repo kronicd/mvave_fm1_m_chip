@@ -1,0 +1,39 @@
+{
+ "_about": "JLCPCB's placement corrections per KiCad footprint: tools/jlc_cpl.py",
+ "SOT-23": {
+  "rotation": 180,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C15127, C8545"
+ },
+ "SOT-23-5": {
+  "rotation": 180,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C434067"
+ },
+ "SOIC-8_3.9x4.9mm_P1.27mm": {
+  "rotation": 270,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C5333729"
+ },
+ "SOT-23-6": {
+  "rotation": 270,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C7420376"
+ },
+ "SOT-23-3": {
+  "rotation": 180,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C5446"
+ },
+ "UQFN-16_1.8x2.6mm_P0.4mm": {
+  "rotation": 270,
+  "dx": 0,
+  "dy": 0,
+  "lcsc": "C2673120"
+ }
+}
