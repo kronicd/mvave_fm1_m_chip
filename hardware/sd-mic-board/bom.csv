@@ -4,7 +4,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "15pF","C24,C25","Capacitor_SMD:C_0402_1005Metric","C1548",2
 "10uF","C3,C30","Capacitor_SMD:C_0402_1005Metric","C15525",2
 "100nF","C34,C32,C33,C60,C13,C14,C15,C16,C17,C18,C19,C20,C21,C22,C23,C26,C31,C41","Capacitor_SMD:C_0402_1005Metric","C1525",18
-"1uF","C50,C51,C40","Capacitor_SMD:C_0402_1005Metric","C52923",3
+"1uF","C80,C50,C51,C40","Capacitor_SMD:C_0402_1005Metric","C52923",4
 "LED","D1","LED_SMD:LED_0603_1608Metric","C2286",1
 "120R@100MHz 2A","FB1,FB2","Inductor_SMD:L_0603_1608Metric","C14709",2
 "TF-01A push-push","J1","sdboard:TF-SMD_TF-01A","C91145",1
@@ -21,10 +21,10 @@ Comment,Designator,Footprint,LCSC,Qty
 "1k","R10,R11,R14","Resistor_SMD:R_0402_1005Metric","C11702",3
 "22","R12,R13","Resistor_SMD:R_0402_1005Metric","C25092",2
 "33","R15","rpi:generic_resc1005x35","C25105",1
-"10k","R16,R18,R21,R22,R23,R24,R25","Resistor_SMD:R_0402_1005Metric","C25744",7
+"10k","R16,R80,R81,R18,R21,R22,R23,R24,R25","Resistor_SMD:R_0402_1005Metric","C25744",9
 "47k","R2,R26","Resistor_SMD:R_0402_1005Metric","C25792",2
 "150","R3,R32","Resistor_SMD:R_0402_1005Metric","C25082",2
-"100k","R34,R70,R17,R19,R40","Resistor_SMD:R_0402_1005Metric","C25741",5
+"100k","R34,R70,R82,R83,R17,R19,R40","Resistor_SMD:R_0402_1005Metric","C25741",7
 "330","R4,R5","Resistor_SMD:R_0402_1005Metric","C25104",2
 "470","R6","Resistor_SMD:R_0402_1005Metric","C25117",1
 "2.2k","R60","Resistor_SMD:R_0402_1005Metric","C25879",1
