@@ -65,8 +65,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [ ] When the boards come: a 0.5 mm shim (plastic or Kapton) on the back of the USB tongue, for a snug fit in a
       socket.
 - [ ] On the first board: USB enumeration with the 22 Ω R12 / R13 (fit 27 Ω if it's marginal); scope the PSRAM's
-      CE# and CLK against VDD on a cold boot (CE# within 200 mV of VDD, R60); program it with the board out of the
-      FM-1 or the FM-1 on, never USB with the FM-1 off (DESIGN.md, "USB for programming").
+      CE# and CLK against VDD on a cold boot (CE# within 200 mV of VDD, R60); with the FM-1 off and USB in, check
+      J12-7 stays at 0 V (Q3, the ideal diode, DESIGN.md "Power").
 
 ## Optional, any time
 

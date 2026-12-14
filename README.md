@@ -115,8 +115,8 @@ Part prices and stock: `python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost 
   and head. Four layers: signals on top and bottom, GND on In1, 3V3 on In2. All parts on the top.
 - **The USB tab** (snaps off): a USB-A plug made of the board's own edge, the BOOTSEL and RESET buttons, and the 5 V
   to 3.3 V supply for programming. Connect it to J6 on the main board with a short, straight 10-way 0.5 mm flat
-  cable, same-side contacts (type A), lying flat, to program or debug the board inside the FM-1. Not with the FM-1
-  switched off: USB would then try to power the FM-1 too (DESIGN.md, "Which way to power it while programming").
+  cable, same-side contacts (type A), lying flat, to program or debug the board inside the FM-1, with the FM-1 on
+  or off: an ideal diode on the board (Q3) keeps USB's 3.3 V off the FM-1's (DESIGN.md, "Power").
   The plug needs a 0.5 mm shim on its back to sit snugly in a socket.
 - **The expansion breakout** (snaps off): J8 takes a cable from J7 on the main board (the same kind as the USB
   tab's) and brings out GPIO12–17 and GPIO28 (ADC2) on 2.54 mm holes, labelled.

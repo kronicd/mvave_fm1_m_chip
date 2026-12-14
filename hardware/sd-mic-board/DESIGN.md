@@ -138,7 +138,17 @@ keeps the card on GPIO12–15 and card detect on GPIO8, because a Pico 2 has no 
 
 ## Power
 
-3.3 V comes from J12 pin 7, through JP1 (a bridged solder jumper) and FB1. Cut JP1 to feed TP4 from somewhere else.
+3.3 V comes from J12 pin 7, through JP1 (a bridged solder jumper), FB1 and an ideal diode, Q3. Cut JP1 to feed TP4
+from somewhere else.
+
+**The ideal diode (Q3, Q4, R70, 2026-12-15),** below J2 in the head: the FM-1's 3.3 V reaches the board but nothing on
+the board reaches J12-7, so the USB tab's supply can't try to power a switched-off FM-1. It's the tab's Q1 / Q2 again,
+all Basic parts: Q3 (AO3401A) from FB1's output (3V3_FB, its drain) onto 3V3 (its source), its body diode pointing
+FM-1 to board; Q4 (2N7002), its gate on 3V3_FB, pulls Q3's gate low whenever the FM-1's 3.3 V is there, so Q3 is
+fully on (about 10 mV at 160 mA); without it R70 (100k) holds Q3 off and its body diode blocks the board's rail. A
+Schottky would drop 0.3–0.45 V and leave the RP2350's USB below its 3.135 V. `sim/fm1_diode.sh` checks it in ngspice:
+3.289 V at 160 mA from the FM-1, about 10 pA back into J12-7 with the FM-1 off and USB in. The LCD's own 3.3 V (J3
+pin 4) stays straight on J12-7.
 The mic has its own bead and caps (FB2, C40, C41). There is no 5 V on the board.
 
 **Budget (from the datasheets in `docs/parts/`, not measured):**
@@ -193,17 +203,17 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
   drop 0.3–0.45 V and leave the RP2350's USB below its 3.135 V minimum; Q2's gate straight from VBUS (not a divider)
   keeps Q1 on with a 2.5 V-threshold 2N7002 at 4.75 V USB.
 
-**Which way to power it while programming** (JP1 bridged, as built). Q1 is an ideal diode for the regulator's
-sake only: with USB in it's on both ways, so U7's output reaches J12-7 through FB1 and JP1.
+**Which way to power it while programming** (JP1 bridged, as built). Q1 keeps the FM-1's 3.3 V out of U7; Q3 (see
+"Power") keeps U7's out of the FM-1.
 
 | Setup | What happens | OK? |
 |---|---|---|
 | Board out of the FM-1 (J2's cable unplugged), USB in | U7 powers the board alone (20–40 mA, up to about 160 mA with a card writing) | Yes: the way to flash it |
-| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the 3.3 V rail; U7 may carry part of the FM-1's load, up to its 200 mA, and the FM-1's regulator the rest | Yes, for debugging while it runs; don't leave it that way |
-| Board in the FM-1, FM-1 **off**, USB in | U7 tries to power the whole FM-1's 3.3 V rail (its SoC's I/O, the LCD) through J12-7: more than its 200 mA / 250 mW (1.7 V × 150 mA is 255 mW), so its foldback limit or its heat drops the rail and the RP2354 browns out, and the FM-1's chips get a back-powered rail. | **No.** Turn the FM-1 on, or take the board out, or cut JP1 first (then USB powers the board alone; the switches still connect it to the FM-1's lines, which only leak through the pull-ups, under 1 mA) |
+| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the board's 3.3 V rail, each through its ideal diode; U7 carries only part of the board's own load, not the FM-1's | Yes, for debugging while it runs |
+| Board in the FM-1, FM-1 **off**, USB in | U7 powers the board alone: Q3 blocks it from J12-7. The switches still join the board to the FM-1's lines, so the board's pull-ups leak into the unpowered FM-1's pins, under 1 mA in all | Yes. (Before Q3, U7 would have tried to power the whole FM-1 through J12-7.) |
 
-`sim/usb_power.sh` checks the regulator side (the rail on USB, no current back into U7 without it), not these
-cases: they depend on the FM-1's own load, which nobody has measured.
+`sim/usb_power.sh` checks the regulator side (the rail on USB, no current back into U7 without it), and
+`sim/fm1_diode.sh` the FM-1 side.
 
 ## The mic
 
@@ -352,5 +362,5 @@ hardware is GPL-3.0. Raspberry Pi's minimal-board parts are MIT. See `../../CRED
 | `sd-mic-board.kicad_pcb` | The board, hand-edited since placement |
 | `jlc_cpl.json`, `jlc_cpl_fix.json` | Placement corrections for JLCPCB (by the tool, by hand) |
 | `lib/` | Footprints: `rpi.pretty` (Raspberry Pi, MIT), `sdboard.pretty` (Optimist, GPL-3.0), `fmx.pretty` and `usbplug.pretty` (ours and EasyEDA's); `rpi_corner.json` (the copied regulator corner) |
-| `sim/` | The USB power path in ngspice |
+| `sim/` | The two power paths in ngspice: the USB tab's (`usb_power.sh`) and the FM-1's ideal diode (`fm1_diode.sh`) |
 | `../symbols/` | KiCad's symbols as copies (flattened where KiCad's `extends` another), and ours in `local/` |

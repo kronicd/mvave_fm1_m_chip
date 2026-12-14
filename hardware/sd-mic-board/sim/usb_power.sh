@@ -16,7 +16,7 @@ R18 VBUS Q2G 10k
 R19 Q2G 0 100k"
 fail=0
 for vt in 1.0 2.5; do                        # the 2N7002's threshold, its datasheet's range
-    sed -i "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
+    sed -i.bak "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
     for vbus in 4.75 5.0 5.25; do            # USB's VBUS range
         printf '* x\n.include pmos.lib\nVbus VBUS 0 %s\nVldo LDOIN 0 3.3\nRldo LDOIN USBOUT 0.01\nRload RAIL 0 82.5\n%s\n.op\n.control\nop\nprint v(rail)\n.endc\n.end\n' "$vbus" "$NET" > "$W/c.cir"
         rail=$(cd "$W" && ngspice -b c.cir 2>/dev/null | awk '/^v\(rail\)/ {print $3}')

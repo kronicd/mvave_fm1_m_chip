@@ -145,7 +145,17 @@ PARTS = [
      "Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm", "", "power", {"1": "3V3_FM1", "2": "3V3_IN"}),
     T("TP4", "3V3_IN", "3V3 ext in", "power"),
     ("FB1", "Device:FerriteBead_Small", "120R@100MHz 2A", "Inductor_SMD:L_0603_1608Metric", "", "power",
-     {"1": "3V3_IN", "2": "3V3"}),
+     {"1": "3V3_IN", "2": "3V3_FB"}),
+    # An ideal diode from the FM-1's 3.3 V onto the board's (2026-12-15), as the USB tab's Q1 / Q2: so the tab's USB
+    # supply can't reach J12-7 and try to power a switched-off FM-1 through it. Q3's body diode points FM-1 -> board;
+    # with the FM-1's 3.3 V present Q4 pulls Q3's gate low and Q3 conducts fully (about 10 mV at 160 mA). With it
+    # absent R70 holds Q3 off, and its body diode blocks the board's rail. All Basic parts. (No pull-down on Q4's
+    # gate: 3V3_FB only floats with JP1 cut and nothing on TP4, and then Q3 can only join the rail to nothing.)
+    ("Q3", "Transistor_FET:AO3401A", "AO3401A", "Package_TO_SOT_SMD:SOT-23", "C15127", "power",
+     {"1": "Q3_G", "2": "3V3", "3": "3V3_FB"}),                       # (G, S on the board's rail, D on the FM-1's)
+    R("R70", "100k", "Q3_G", "3V3", "power"),
+    ("Q4", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "power",
+     {"1": "3V3_FB", "2": "GND", "3": "Q3_G"}),                       # (G senses the FM-1's 3.3 V, S, D)
     C("C3", "10uF", "3V3", "GND", "power"),
     T("TP5", "GND", "GND", "power"),
     ("#FLG01", "power:PWR_FLAG", "PWR_FLAG", "", "", "power", {"1": "GND"}),
