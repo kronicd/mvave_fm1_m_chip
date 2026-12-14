@@ -10,13 +10,26 @@
  *
  *   Knock:   command 00h (NOP), then the data bytes FMX_KNOCK. Until it has seen this, the RP2354 ignores everything.
  *   Ops:     command FMX_OP_*, then its data bytes (FMX_OP_ARGS of them). CS may go high between the command and its
- *            data, as fm1-base's lcd_cmd / lcd_data do. The ST7789 has no command in F0h..F7h.
+ *            data, as fm1-base's lcd_cmd / lcd_data do. The ST7789 has no command in F0h..F8h.
  *   Reads:   an op that answers (ID, MIC_READ) is followed, within FMX_READ_DELAY_US, by one read selection: LCD_CS
  *            low, one byte the RP2354 doesn't drive (felucca-bsp's fm1_sd_open sends the panel's NOP there), then with
  *            PC8 (the panel's D/C, J12-2) as SPI1's input, the reply: FMX_SYNC, then the reply's bytes. While reading,
  *            the FM-1 sends 0xFF (so that a panel on the bus sees only bytes it ignores). No other LCD selection may
  *            come between an op and its read. The reply's first bit comes from the line's pull-up, which is why
  *            FMX_SYNC's top bit is 1.
+ *
+ * Speed:  the knock, the ops and their data are sent at a SPI clock of at most FMX_WRITE_HZ_MAX (10 MHz), the read at
+ *            most FMX_READ_HZ_MAX (10 MHz): not at the panel's 60 MHz (lcd_rx polls: lcd_bus.pio). Whatever the FM-1
+ *            sends faster is only ever garbled, which is harmless: an exact knock at the slow clock is what counts.
+ * Lease:   the knock lasts FMX_LEASE_MS after the last valid op. If none comes (the FM-1 reset or crashed) the RP2354
+ *            gives the panel and the card back (between transfers), stops the mic and forgets the knock: the FM-1
+ *            is an m-card again. FMX_OP_KEEPALIVE does nothing else; send an op at least every FMX_KEEPALIVE_MS.
+ *            A knock always starts from m-card: it gives back whatever an earlier FM-1 had taken.
+ * Replies: a reply nobody reads within FMX_REPLY_TIMEOUT_MS of its op is dropped (so is one whose read began before
+ *            the RP2354 was ready: the FM-1 reads 0xFF, the sync byte is missing, it asks again).
+ * Switches: change only between transfers (LCD_CS high): an op that takes or gives the display or the card takes
+ *            effect when its selection ends. An op that needs the display (FMX_OP_FILL) goes in a later selection
+ *            than the FMX_OP_DISPLAY that turns it on.
  *
  * The display (FMX_OP_DISPLAY 1): the RP2354 takes the panel (switch U8). From then on, LCD commands below F0h and
  * their data (and FAh, FCh, FEh) are passed on to the panel as the FM-1 sends them, so the firmware's own LCD driver
@@ -32,6 +45,15 @@
 #define FMX_PROTO_VERSION 2u
 #define FMX_SYNC 0xA5u
 #define FMX_READ_DELAY_US 50u               /* the FM-1 waits this long between an op and its read */
+#define FMX_REPLY_TIMEOUT_MS 3u             /* the RP2354 drops a reply not read within this long of the op */
+#define FMX_LEASE_MS 1000u                  /* the knock lasts this long after the last valid op (FMX_OP_KEEPALIVE) */
+#define FMX_KEEPALIVE_MS 250u               /* clients send an op at least this often: 4 per lease, so one may be lost */
+/* The SPI clock for what the RP2354 must hear (the knock and every op, command and data): at most this. lcd_rx
+ * (lcd_bus.pio) polls at 4 cycles of 150 MHz; the panel's own 60 MHz is far too fast for it (that traffic is only
+ * ever garbled, harmlessly). The read has its own limit, the same today: lcd_tx's first bit comes up to 5 cycles after
+ * a clock falls. Both are at 10 MHz with a margin of 4 cycles a bit; each phase of the clock at least 40 ns. */
+#define FMX_WRITE_HZ_MAX 10000000u
+#define FMX_READ_HZ_MAX 10000000u
 
 enum {
     FMX_OP_ID = 0xF0,          /* reply: fmx_id_t */
@@ -43,12 +65,13 @@ enum {
     FMX_OP_DISPLAY = 0xF5,     /* arg: 1 the panel to the RP2354, 0 back to the FM-1 */
     FMX_OP_FILL = 0xF6,        /* args: x0, y0, x1, y1 (u16, inclusive), colour (RGB565): needs the display */
     FMX_OP_CARD = 0xF7,        /* arg: 1 the card to the RP2354, 0 back to the FM-1 */
+    FMX_OP_KEEPALIVE = 0xF8,   /* no args, no reply: renews the lease */
 };
 #define FMX_OP_FIRST FMX_OP_ID
-#define FMX_OP_LAST FMX_OP_CARD
+#define FMX_OP_LAST FMX_OP_KEEPALIVE
 
-/* the data bytes each op takes, F0h.. F7h */
-#define FMX_OP_ARGS {0u, 1u, 0u, 2u, 1u, 1u, 10u, 1u}
+/* the data bytes each op takes, F0h.. F8h */
+#define FMX_OP_ARGS {0u, 1u, 0u, 2u, 1u, 1u, 10u, 1u, 0u}
 
 typedef struct {
     uint32_t magic;            /* FMX_MAGIC */

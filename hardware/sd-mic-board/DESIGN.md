@@ -63,13 +63,27 @@ unknown, 10 GND. Pins 6, 8 and 9 pass straight through, with test pads TP1–TP3
 
 **How the FM-1 reaches the RP2354** (the knock, the ops, the replies: `firmware/common/fmx_proto.h`). While LCD_CS
 is low the FM-1 is talking to the LCD; the RP2354 hears it too. The knock is an ST7789 NOP followed by the data
-"FMX2"; the ops are commands F0h–F7h, which no ST7789 command uses, so the panel ignores all of it. A reply comes back
-on J12-2 in a read selection: the RP2354 lets the first byte go by (the FM-1 drives D/C for it), then drives J12-2
-until CS rises, so the two never drive it at once. With LCD_CS high, the card answers on J12-2 instead, as on m-card.
+"FMX2"; the ops are commands F0h–F8h, which no ST7789 command uses, so the panel ignores all of it. The RP2354's
+receiver polls rather than waits, so it follows an SPI clock of up to 10 MHz (15 PIO cycles a bit at 150 MHz; it
+breaks below 11): the FM-1 sends the knock and every op at 10 MHz or less, not at the panel's 60 MHz (which the
+RP2354 only garbles, harmlessly). A reply comes back on J12-2 in a read selection, also clocked at 10 MHz or less:
+the RP2354 lets the first byte go by (the FM-1 drives D/C for it), then drives J12-2. A second PIO state machine
+floats J12-2 within two PIO cycles of every LCD_CS rise, in hardware, so the two never drive it at once. With LCD_CS
+high, the card answers on J12-2 instead, as on m-card.
+
+**The knock is a lease.** It lasts 1 s after the last valid op; FM-1 firmware sends an op (a mic read, or the
+no-op keepalive F8h) at least every 250 ms. If none comes (the FM-1 reset or crashed), the RP2354 gives the panel
+and the card back, stops the mic and forgets the knock, so the FM-1 is an m-card again within a second. The switches
+change only between transfers (LCD_CS high): an op or the lease only says which side they should be on, and the
+change happens at the next gap. A reply nobody reads within 3 ms is dropped.
 
 **Keeping m-card firmware working.** A blank, resetting or bootloader-mode RP2354 has all its pins as inputs, and
 the switches' selects are pulled to the FM-1's side, so the board behaves as an m-card. Only buggy RP2354 firmware
-could disturb the FM-1's bus, and the series resistors limit the current then.
+could disturb the FM-1's bus, and the series resistors limit the current then. The firmware also runs a 500 ms
+watchdog: if its main loop stops, the chip resets, the selects fall back to their pull-downs and the board is an
+m-card again. It takes GPIO19–22 into PIO with their internal pulls off (GPIO22's reset pull-down would otherwise
+pull J12-2 down against R2; a blank chip still has it on: measure J12-2's idle level on the first board, blank and
+running, and consider R2 at 4.7–10k if it's low).
 
 ## The switches (U8, U9)
 
@@ -126,7 +140,7 @@ and CLK against VDD on a cold boot of the first board. At 3.3 V it's rated to 10
 | 9, 10, 11 | The mic: BCLK and WS (PIO side-set, so consecutive), data |
 | 12–17, 28 | The expansion socket J7 (28 is ADC2) |
 | 18 | LED (D1) |
-| 19–22 | The FM-1's bus: LCD_CS (via R6), CLK (R4), MOSI (R5), J12-2 replies (R3). Consecutive for one PIO program |
+| 19–22 | The FM-1's bus: LCD_CS (via R6), CLK (R4), MOSI (R5), J12-2 replies (R3). Consecutive: the receiver reads CLK, MOSI and D/C with one `mov pins` (in_base = GPIO20). PIO0 is the receiver; PIO1 the reply sender and the CS watcher (GPIO22's function is PIO1) |
 | 23 | Free |
 | 24–27 | The card on SPI1 through U9: MISO, CS, CLK, MOSI |
 | 29 | Card detect |
@@ -257,7 +271,7 @@ A fold that turns the cable over needs a type B cable instead. J9 isn't assemble
 
 | | |
 |---|---|
-| RP2354 | `firmware/addon/` (its README): m-card mode, the knock and the ops, the mic, display mode, the switches, a debug console on USB and UART |
+| RP2354 | `firmware/addon/` (its README): m-card mode, the knock (a 1 s lease) and the ops, the mic, display mode, the switches (changed between transfers only), a watchdog, a debug console on USB and UART (its switch keys are a build option) |
 | FM-1 side | `firmware/common/`: the protocol (`fmx_proto.h`) and a client for FM-1 firmware (`fmx_client.c`), with an example |
 
 Not written yet: the PSRAM driver, S/PDIF out on GPIO19, anything that uses the card on the RP2354's side.
@@ -341,8 +355,11 @@ companion-program model are still to agree (`../../todo.md`).
 
 1. How much current J12-7 can supply ("Power").
 2. The neck's real width ("Board layout").
-3. The FM-1's real LCD clock (reported as both about 12 MHz and 60 MHz): how much of stock firmware's LCD traffic
-   the RP2354 can follow.
+3. The FM-1's real LCD clock (reported as both about 12 MHz and 60 MHz). The addon doesn't depend on it: the knock
+   and the ops go out at a slow clock the FM-1 sets for them (10 MHz or less), and the panel's own traffic is only
+   garbled in the receiver. Still to check on the first board: the receiver's and the reply sender's margins at
+   10 MHz through R3–R6 (the first driven reply bit comes up to 5 PIO cycles, 33 ns, after SCK falls, so each phase
+   of the read clock needs 40 ns or more).
 4. J12 pins 6, 8, 9: still unprobed.
 5. The mic's sound channel (`../tray/sd-mic-tray.scad`): unprinted and untested.
 

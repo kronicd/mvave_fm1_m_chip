@@ -85,20 +85,27 @@ static unsigned m_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, boo
 static void m_led(void *c, unsigned m) { (void)c; hwm.led = m; }
 static bool m_card_in(void *c) { (void)c; return hwm.card_in; }
 
+static bool cs_low;
+static bool m_bus_idle(void *c) { (void)c; return !cs_low; }
+
 static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_display, m_set_card, m_mic_start,
-                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, 0};
+                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, m_bus_idle, 0};
 static lp_t eng;
+static uint32_t clock_ms;      /* the time lp_tick is given */
+static void tick(uint32_t ms) { clock_ms += ms; lp_tick(&eng, clock_ms); }
 
 /* ---- the bus between them ------------------------------------------------------------------------------------ */
-static bool cs_low;
-static unsigned stray_reads;   /* read selections with no reply waiting (the FM-1 then sees the pull-up) */
+static unsigned stray_reads;
+static bool slow_clock;                    /* fmx_io_t.slow: the SPI clock the RP2354 can follow */
+static unsigned fast_writes, slow_writes;  /* LCD writes at the panel's clock, and at the slow one */   /* read selections with no reply waiting (the FM-1 then sees the pull-up) */
 
 static void bus_select(void) { cs_low = true; }
 static void bus_deselect(void)
 {
-    if (cs_low)
+    bool was = cs_low;
+    cs_low = false;                        /* (CS is high when lp_deselect hears of it) */
+    if (was)
         lp_deselect(&eng);
-    cs_low = false;
 }
 static void bus_byte(bool dc, uint8_t b)
 {
@@ -110,6 +117,10 @@ static void bus_byte(bool dc, uint8_t b)
 static void io_cmd(void *c, uint8_t b)
 {
     (void)c;
+    if (slow_clock)
+        slow_writes++;
+    else
+        fast_writes++;
     bus_select();
     bus_byte(false, b);
     bus_deselect();
@@ -117,6 +128,10 @@ static void io_cmd(void *c, uint8_t b)
 static void io_data(void *c, const uint8_t *p, unsigned n)
 {
     (void)c;
+    if (slow_clock)
+        slow_writes++;
+    else
+        fast_writes++;
     bus_select();
     for (unsigned i = 0; i < n; i++)
         bus_byte(true, p[i]);
@@ -130,6 +145,8 @@ static void io_read(void *c, uint8_t *p, unsigned n)
     const uint8_t *r = lp_reply(&eng, &len);   /* what lcd_bus.c armed lcd_tx with */
     bus_select();
     bus_byte(false, 0x00);                     /* fm1_sd_open's NOP: lcd_tx lets it go by */
+    if (r)
+        lp_reply_started(&eng);                /* lcd_bus.c: the read selection has begun */
     for (unsigned i = 0; i < n; i++) {
         uint8_t v = 0xFF;                      /* the pull-up, with nothing driving */
         if (r && i < len)
@@ -147,7 +164,13 @@ static void io_read(void *c, uint8_t *p, unsigned n)
         stray_reads++;
 }
 static void io_delay(void *c, unsigned us) { (void)c; (void)us; }
-static const fmx_io_t io = {io_cmd, io_data, io_read, io_delay, 0};
+static void io_slow(void *c, bool on)
+{
+    (void)c;
+    assert(!cs_low);                           /* between transfers */
+    slow_clock = on;
+}
+static const fmx_io_t io = {io_cmd, io_data, io_read, io_delay, io_slow, 0};
 
 /* ---- FatFs, one file in memory ------------------------------------------------------------------------------- */
 static uint8_t file[1 << 20];
@@ -190,6 +213,10 @@ static void reset(void)
     hwm.card_in = true;
     lp_init(&eng, &mhw);
     stray_reads = 0;
+    cs_low = slow_clock = false;
+    fast_writes = slow_writes = 0;
+    clock_ms = 5000;
+    lp_tick(&eng, clock_ms);
 }
 
 static int keep_going_feed(void)
@@ -335,6 +362,139 @@ int main(void)
         io_data(0, &one, 1);
         CHECK(eng.st.bad_args == 1 && hwm.fills == 0 && hwm.led == 1, "cut short: bad %u fills %u led %u",
               (unsigned)eng.st.bad_args, hwm.fills, hwm.led);
+    }
+
+    /* 7. the knock and every op go out at the slow clock (the panel's own is too fast for lcd_rx) */
+    reset();
+    {
+        fmx_id_t id;
+        CHECK(fmx_open(&io, &id), "fmx_open");
+        fmx_mic_start(&io, 1);
+        fmx_led(&io, 1);
+        fmx_keepalive(&io);
+        fmx_display(&io, true);
+        fmx_fill(&io, 0, 0, 9, 9, 1);
+        fmx_mic_stop(&io);
+        CHECK(fmx_id(&io, &id), "fmx_id");
+        CHECK(fast_writes == 0 && slow_writes > 0 && !slow_clock, "slow writes %u, fast %u, left slow: %d", slow_writes,
+              fast_writes, slow_clock);
+    }
+
+    /* 8. the lease: ops renew it, a quiet FM-1 loses the display, the card and the knock (at a gap, not mid-transfer) */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_display(&io, true);
+        fmx_card(&io, true);
+        fmx_mic_start(&io, 0);
+        CHECK(hwm.display && hwm.card && hwm.mic_on, "all handed over");
+        tick(FMX_LEASE_MS - 100);
+        CHECK(eng.knocked, "knocked before the lease runs out");
+        fmx_keepalive(&io);                    /* renewed */
+        tick(FMX_LEASE_MS - 100);
+        CHECK(eng.knocked && hwm.display && hwm.card, "the keepalive renewed the lease");
+        fmx_led(&io, 2);                       /* any valid op does */
+        tick(FMX_LEASE_MS - 1);
+        CHECK(eng.knocked, "an op renewed the lease");
+        tick(2);
+        CHECK(!eng.knocked && !hwm.display && !hwm.card && !hwm.mic_on, "the lease lapsed: knocked %d display %d card %d mic %d",
+              eng.knocked, hwm.display, hwm.card, hwm.mic_on);
+        CHECK(eng.st.lease_expiries == 1, "counted");
+        fmx_id_t id;
+        CHECK(!fmx_id(&io, &id), "ops are ignored after the lapse");
+        CHECK(fmx_open(&io, &id) && eng.knocked, "a fresh knock works again");
+        CHECK(!hwm.display && !hwm.card, "and starts from m-card");
+
+        /* panel traffic alone doesn't keep a lease alive (a rebooting FM-1 sends plenty) */
+        fmx_display(&io, true);
+        for (int i = 0; i < 20; i++) {
+            io_cmd(0, 0x2C);
+            tick(100);
+        }
+        CHECK(!eng.knocked && !hwm.display, "panel traffic isn't a keepalive");
+
+        /* a lapse during a transfer waits for its end */
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_card(&io, true);
+        CHECK(hwm.card, "card");
+        bus_select();
+        bus_byte(false, 0x2C);                 /* the FM-1 is in the middle of a selection... */
+        tick(FMX_LEASE_MS + 10);
+        CHECK(!eng.knocked && hwm.card, "the knock lapses at once, the card switch waits for CS");
+        bus_deselect();
+        CHECK(!hwm.card, "the card goes back at the deselect");
+    }
+
+    /* 9. a reply nobody reads times out; a fresh knock gets through a waiting reply */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        unsigned n;
+        io_cmd(0, FMX_OP_ID);                  /* an op that answers, and no read follows */
+        CHECK(lp_reply(&eng, &n) != 0, "a reply waits");
+        tick(FMX_REPLY_TIMEOUT_MS);
+        CHECK(lp_reply(&eng, &n) != 0, "not yet");
+        tick(1);
+        CHECK(lp_reply(&eng, &n) == 0 && eng.st.reply_timeouts == 1, "timed out");
+        fmx_id_t id;
+        CHECK(fmx_id(&io, &id), "the next op and read work");
+
+        io_cmd(0, FMX_OP_ID);
+        lp_reply_started(&eng);                /* its read has begun: no timeout while it goes on */
+        tick(FMX_REPLY_TIMEOUT_MS * 10);
+        CHECK(lp_reply(&eng, &n) != 0, "a read in progress doesn't time out");
+        lp_reply_sent(&eng);
+
+        io_cmd(0, FMX_OP_ID);                  /* a reply waits, the client restarted: it knocks again */
+        io_cmd(0, 0x00);
+        io_data(0, (const uint8_t *)FMX_KNOCK, 4);
+        CHECK(lp_reply(&eng, &n) == 0 && eng.st.knocks == 2, "a new knock got through and ended the reply");
+        CHECK(fmx_id(&io, &id), "and the ID works");
+    }
+
+    /* 10. a switch changes only between transfers */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        bus_select();                          /* the op and its data in one selection, CS left low */
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 1);
+        CHECK(eng.display && !hwm.display, "asked for, not switched while CS is low");
+        tick(5);
+        CHECK(!hwm.display, "a tick doesn't switch it either");
+        bus_deselect();
+        CHECK(hwm.display && eng.sw_display, "switched at the deselect");
+
+        bus_select();
+        bus_byte(false, FMX_OP_CARD);
+        bus_byte(true, 1);
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 0);
+        CHECK(hwm.display && !hwm.card, "both pending");
+        bus_deselect();
+        CHECK(!hwm.display && hwm.card, "both applied together at the deselect");
+
+        /* the deselect's CS already low again (a fast cmd / data pair): it waits for the next gap */
+        bus_select();
+        bus_byte(false, FMX_OP_CARD);
+        bus_byte(true, 0);
+        cs_low = true;                         /* (the FM-1's next selection began before the ring was read) */
+        lp_deselect(&eng);
+        CHECK(hwm.card, "not while CS is low again");
+        cs_low = false;
+        tick(1);
+        CHECK(!hwm.card, "at the next tick with CS high");
+    }
+
+    /* 11. a knock starts from m-card: what an earlier FM-1 left is given back */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_display(&io, true);
+        fmx_card(&io, true);
+        CHECK(hwm.display && hwm.card, "handed over");
+        CHECK(fmx_open(&io, 0), "knock again (the FM-1 restarted)");
+        CHECK(!eng.display && !eng.card && !hwm.display && !hwm.card, "all given back");
     }
 
     printf(fails ? "test_lcdproto: %d FAILED\n" : "test_lcdproto: all passed\n", fails);

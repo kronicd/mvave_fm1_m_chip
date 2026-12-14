@@ -1,5 +1,5 @@
 /* The ICS-43432: PIO2 makes the I2S clocks and shifts the samples in; one DMA channel copies them, endlessly, into a
- * 64 KiB ring (8192 stereo frames, ~186 ms). mic_poll() turns the DMA's write pointer into a running count. */
+ * 32 KiB ring (4096 stereo frames, ~93 ms). mic_poll() turns the DMA's write pointer into a running count. */
 #include "mic.h"
 
 #include "hardware/clocks.h"
@@ -10,8 +10,10 @@
 
 #define MIC_PIO pio2
 #define MIC_SM 0u
-#define RING_WORDS 16384u                  /* 64 KiB: the DMA write ring is 2^16 bytes */
+#define RING_BITS 15u                      /* the DMA write ring is 2^15 bytes = 32 KiB (RING_SIZE is 4 bits: 15 at most) */
+#define RING_WORDS (1u << (RING_BITS - 2u))   /* 8192 words, 4096 frames */
 #define RING_FRAMES (RING_WORDS / 2u)
+static_assert(RING_BITS > 0 && RING_BITS <= 15, "RING_SIZE is 4 bits: 1..15 (0 is off)");
 
 static uint32_t ring[RING_WORDS] __attribute__((aligned(RING_WORDS * 4u)));
 static int dma_ch = -1;
@@ -60,7 +62,7 @@ void mic_start(unsigned gain_shift)
     channel_config_set_transfer_data_size(&d, DMA_SIZE_32);
     channel_config_set_read_increment(&d, false);
     channel_config_set_write_increment(&d, true);
-    channel_config_set_ring(&d, true, 16);                    /* wrap the write address every 64 KiB */
+    channel_config_set_ring(&d, true, RING_BITS);             /* wrap the write address at the ring's size */
     channel_config_set_dreq(&d, pio_get_dreq(MIC_PIO, MIC_SM, false));
     /* TRANS_COUNT MODE 0xF: endless (RP2350), the count never runs out */
     dma_channel_configure((uint)dma_ch, &d, ring, &MIC_PIO->rxf[MIC_SM], 0xF0000001u, true);

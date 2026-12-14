@@ -1,16 +1,27 @@
 ; The FM-1's LCD bus, from the RP2354's side (switching design, hardware/sd-mic-board/DESIGN.md). SPI mode 0, MSB first.
 ;
-; lcd_rx    hears every byte the FM-1 sends while LCD_CS (GPIO19) is low, with its D/C (J12-2, GPIO22): one 9-bit
-;           word each (bits 8..2 = data bits 7..1, bit 1 = D/C, bit 0 = bit 0; lcdproto.h), and one marker
-;           (0xFFFFFFFF) each time CS goes high. in_base = MOSI (GPIO21), so in pin 1 is D/C. jmp_pin = LCD_CS.
-;           It only listens: in the default (m-card) mode it hears the stock firmware's panel traffic and ignores
-;           it, and at the stock 60 MHz it may garble it, which is harmless: only an exact knock wakes the addon.
-; lcd_tx    sends a reply in a read selection: it lets the selection's first byte go by undriven (the FM-1 drives
-;           D/C for it: fm1_sd_open's NOP), then drives J12-2 from the next byte's first rising edge on, until CS
-;           goes high; then floats it and raises IRQ 0. The reply's first bit is never driven (the pull-up gives the
-;           FM-1 a 1), so the first byte in the TX FIFO is FMX_SYNC (top bit 1) and its top bit is skipped.
-;           out_base = set_base = GPIO22. jmp_pin = LCD_CS. TX FIFO: bytes written 8-bit (replicated, so bits 31..24
-;           hold the byte), shift left, autopull at 8.
+; lcd_rx    (PIO0) hears every byte the FM-1 sends while LCD_CS (GPIO19) is low, with its D/C (J12-2, GPIO22): one
+;           9-bit word each (bits 8..2 = data bits 7..1, bit 1 = D/C, bit 0 = bit 0; lcdproto.h), and one marker
+;           (0xFFFFFFFF) each time CS goes high, with or without a clock after the last byte. It polls (jmp pin = CS,
+;           mov osr, pins = SCK, MOSI, D/C in one snapshot) instead of waiting, so CS is looked at all the time.
+;           in_base = SCK (GPIO20), jmp_pin = LCD_CS, shift out right, shift in left, no autopush. 4 cycles a poll.
+;           Maximum SCK rate, at the 150 MHz system clock (tests/pio/lcd_bus.c sweeps it in epio): every byte is right
+;           when SCK's high and low phases add up to 11 cycles or more (the shapes 4+7, 5+6, 6+5, 7+4 and everything
+;           longer; 3 or fewer in either phase fails), i.e. 13.6 MHz at best. The contract, with margin, is at least
+;           15 cycles a bit with each phase 6 or more: SCK <= 10 MHz (fmx_proto.h: FMX_WRITE_HZ_MAX). The stock
+;           firmware's 60 MHz panel traffic (2.5 cycles a bit) garbles, which is harmless: only an exact knock wakes
+;           the addon, and lcd_rx is back in step at the next selection.
+; lcd_tx    (PIO1, SM0) sends a reply in a read selection: it waits for the next selection (CS high, then low), lets
+;           its first byte go by undriven (the FM-1 drives D/C for it: fm1_sd_open's NOP), then drives J12-2 from the
+;           next byte's first rising edge on. The reply's first bit is never driven (the pull-up gives the FM-1 a 1),
+;           so the first byte in the TX FIFO is FMX_SYNC (top bit 1) and its top bit is skipped. A selection of that
+;           one byte alone (CS rises instead of a next clock) starts over without driving anything. It polls (5 cycles
+;           in `gap`) for the one clock, so the first driven bit comes up to 5 cycles after SCK falls: the read clock
+;           needs each phase at least 6 cycles (tests/pio/lcd_bus.c), i.e. SCK <= 10 MHz (FMX_READ_HZ_MAX, FMX_SPI_BAUD).
+;           out_base = set_base = GPIO22, in_base = SCK, jmp_pin = LCD_CS. TX FIFO: bytes written 8-bit (replicated, so
+;           bits 31..24 hold the byte), shift left, autopull at 8.
+; lcd_cs_watch (PIO1, SM1, the higher number: it wins a same-cycle write) floats GPIO22 within 2 cycles of every CS
+;           rise, whatever lcd_tx is doing, with no software in it. It runs from reset on. set_base = GPIO22.
 ;
 ; Pins are numbers here (pins.h must agree): CS = GPIO19, SCK = GPIO20.
 
@@ -20,48 +31,70 @@
 .program lcd_rx
 .wrap_target
 public start:
-    jmp pin, deselected     ; CS high: the card has the bus (or nobody)
-    set x, 6
-bit:
-    wait 1 gpio SCK_GPIO    ; mode 0: sample on the rising edge
-    in pins, 1
-    wait 0 gpio SCK_GPIO
-    jmp pin, abort          ; CS went high mid-byte
-    jmp x-- bit
-    wait 1 gpio SCK_GPIO
-    in pins, 2              ; the last bit and D/C (the ST7789 takes D/C with bit 0)
+    set y, 6                ; bits 7..1 of the byte, then bit 0 with D/C
+rise:
+    jmp pin, abort          ; CS high (or went high mid-byte)
+    mov osr, pins           ; bit 0 = SCK, bit 1 = MOSI, bit 2 = D/C (in_base = SCK)
+    out x, 1                ; x = SCK; the OSR keeps MOSI, D/C
+    jmp !x, rise            ; mode 0: sample on the rising edge
+    in osr, 1               ; MOSI
+fall:
+    jmp pin, abort
+    mov osr, pins
+    out x, 1
+    jmp x--, fall           ; SCK still high
+    jmp y--, rise
+last:
+    jmp pin, abort
+    mov osr, pins
+    out x, 1
+    jmp !x, last
+    in osr, 2               ; the last bit and D/C (the ST7789 takes D/C with bit 0)
     push block
-    wait 0 gpio SCK_GPIO
+lastfall:
+    jmp pin, abort          ; the byte is out; CS rising now (no more clocks) is seen here, and before the next byte
+    mov osr, pins
+    out x, 1
+    jmp x--, lastfall
 .wrap
 abort:
-    mov isr, null           ; (and its shift count)
-deselected:
-    mov isr, ~null
-    push block              ; the marker
-    wait 0 gpio CS_GPIO
+    mov isr, ~null          ; the marker (and the shift count: a byte cut short is dropped)
+    push block
+    wait 0 gpio CS_GPIO     ; until the next selection
     jmp start
 
 .program lcd_tx
 public start:
-    wait 0 gpio CS_GPIO
+    wait 1 gpio CS_GPIO     ; the selection we were armed in, if it is still going, is over
+    wait 0 gpio CS_GPIO     ; the next one
     set x, 7
-first:                      ; the selection's first byte: not ours
+first:                      ; its first byte: not ours
     wait 1 gpio SCK_GPIO
     wait 0 gpio SCK_GPIO
-    jmp pin, start          ; a one-byte selection on its own: still waiting
     jmp x-- first
-    wait 1 gpio SCK_GPIO    ; the reply's first bit: the pull-up's 1
-    out null, 1
+gap:                        ; a clock (the reply's first bit) or CS high (that byte was the whole selection)
+    jmp pin, start
+    mov isr, null
+    in pins, 1              ; SCK (in_base)
+    mov y, isr
+    jmp !y, gap
+    out null, 1             ; the reply's first bit: the pull-up's 1
     wait 0 gpio SCK_GPIO
-    set pindirs, 1
+    out pins, 1             ; the next bit, still undriven
+    set pindirs, 1          ; and now driven
 bit:
-    out pins, 1
     wait 1 gpio SCK_GPIO
     wait 0 gpio SCK_GPIO
     jmp pin, done
+    out pins, 1
     jmp bit
 done:
     set pindirs, 0
-    irq set 0
 hang:
     jmp hang
+
+.program lcd_cs_watch
+public start:
+    wait 0 gpio CS_GPIO
+    wait 1 gpio CS_GPIO
+    set pindirs, 0          ; J12-2 floats: whatever else drives it, and whatever the FM-1 does next

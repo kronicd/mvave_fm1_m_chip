@@ -4,8 +4,17 @@
  * driver. These calls reach the RP2354 on the LCD's select, so they are LCD transfers: call them from wherever the
  * firmware talks to its panel (the main loop), never from an interrupt.
  *
- * The firmware supplies five hooks (mic_example.c has fm1-base's, on felucca-bsp's SPI1 helpers). Plain C99; assumes
+ * The firmware supplies six hooks (mic_example.c has fm1-base's, on felucca-bsp's SPI1 helpers). Plain C99; assumes
  * a little-endian CPU (the FM-1's pi32v2 is).
+ *
+ * Speed: the RP2354 hears the knock and the ops at a SPI clock of at most FMX_WRITE_HZ_MAX (10 MHz), not at the
+ * panel's 60 MHz: every op goes out between slow(true) and slow(false). Reads are clocked at most FMX_READ_HZ_MAX
+ * (10 MHz) by the read hook.
+ *
+ * Lease: the knock lasts FMX_LEASE_MS (1 s) after the last op. If the FM-1 goes quiet (reset, crash) the RP2354 gives
+ * the panel and the card back and forgets the knock, so the FM-1 is an m-card again. Anything that talks to the addon
+ * at least every FMX_KEEPALIVE_MS (a mic feed does; an idle display does not) keeps it; otherwise call fmx_keepalive.
+ * After a lapse (fmx_id says no) knock again with fmx_open.
  */
 #pragma once
 #include <stdbool.h>
@@ -22,6 +31,9 @@ typedef struct {
      * n bytes clocked in while sending 0xFF, then LCD_CS high and PC8 the panel's D/C again (fm1_sd_close) */
     void (*read)(void *ctx, uint8_t *p, unsigned n);
     void (*delay_us)(void *ctx, unsigned us);
+    /* the LCD's SPI clock for what the RP2354 must hear: on = FMX_WRITE_HZ_MAX at most (the divider that gives
+     * 10 MHz or less), off = the panel's own again. Called with LCD_CS high, between transfers (after lcd_sync) */
+    void (*slow)(void *ctx, bool on);
     void *ctx;
 } fmx_io_t;
 
@@ -35,6 +47,8 @@ void fmx_mic_stop(const fmx_io_t *io);
 /* Up to max (1..FMX_AUDIO_MAX) mic samples into a: returns the count, or -1 if the addon didn't answer */
 int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a, unsigned max);
 void fmx_led(const fmx_io_t *io, unsigned mode);
+/* Renew the lease (FMX_OP_KEEPALIVE): at least every FMX_KEEPALIVE_MS while nothing else is sent to the addon. */
+void fmx_keepalive(const fmx_io_t *io);
 
 /* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back. */
 void fmx_display(const fmx_io_t *io, bool on);

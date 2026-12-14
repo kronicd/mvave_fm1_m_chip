@@ -10,7 +10,7 @@ void mic_init(void);
 void mic_start(unsigned gain_shift);   /* gain_shift 0..8: left shift before the 24 -> 16 bit cut */
 void mic_stop(void);
 bool mic_running(void);
-void mic_poll(void);                   /* keep the sample count current: call often (the ring holds ~186 ms) */
+void mic_poll(void);                   /* keep the sample count current: call often (the ring holds ~93 ms) */
 /* Up to max samples into dst, oldest first. seq: the index of dst[0] since mic_start. overrun: samples were lost
  * since the last call. Returns the count. */
 unsigned mic_take(int16_t *dst, unsigned max, uint32_t *seq, bool *overrun);

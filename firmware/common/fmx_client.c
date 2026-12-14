@@ -2,11 +2,14 @@
 
 #include <string.h>
 
+/* a command and its data, at the slow clock the RP2354 can follow (then the panel's again) */
 static void op(const fmx_io_t *io, uint8_t code, const uint8_t *args, unsigned n)
 {
+    io->slow(io->ctx, true);
     io->cmd(io->ctx, code);
     if (n)
         io->data(io->ctx, args, n);
+    io->slow(io->ctx, false);
 }
 
 /* the read after an op: the sync byte, then n bytes into p. false if the sync didn't come (no addon, or no reply) */
@@ -36,8 +39,7 @@ bool fmx_id(const fmx_io_t *io, fmx_id_t *id)
 
 bool fmx_open(const fmx_io_t *io, fmx_id_t *id)
 {
-    io->cmd(io->ctx, 0x00);                         /* the panel's NOP: what follows is data it ignores */
-    io->data(io->ctx, (const uint8_t *)FMX_KNOCK, 4);
+    op(io, 0x00, (const uint8_t *)FMX_KNOCK, 4);   /* the panel's NOP: what follows is data it ignores */
     return fmx_id(io, id);
 }
 
@@ -48,6 +50,8 @@ void fmx_mic_start(const fmx_io_t *io, unsigned gain)
 }
 
 void fmx_mic_stop(const fmx_io_t *io) { op(io, FMX_OP_MIC_STOP, 0, 0); }
+
+void fmx_keepalive(const fmx_io_t *io) { op(io, FMX_OP_KEEPALIVE, 0, 0); }
 
 int fmx_read_audio(const fmx_io_t *io, fmx_audio_t *a, unsigned max)
 {

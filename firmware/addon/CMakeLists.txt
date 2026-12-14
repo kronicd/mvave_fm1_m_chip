@@ -37,10 +37,19 @@ target_link_libraries(fmx_addon
     hardware_dma
     hardware_spi
     hardware_clocks
+    hardware_uart
+    hardware_watchdog
 )
 
 pico_set_program_name(fmx_addon "fmx_addon")
 pico_set_program_version(fmx_addon "2.0")
-pico_enable_stdio_uart(fmx_addon 1)
+pico_enable_stdio_uart(fmx_addon 0)  # UART0 is the console's own (main.c: its output must never block the bus)
 pico_enable_stdio_usb(fmx_addon 1)   # the debug console on USB too (through the tab's cable)
+# a USB host that isn't reading drops the output at once instead of holding the main loop for 500 ms
+target_compile_definitions(fmx_addon PRIVATE PICO_STDIO_USB_STDOUT_TIMEOUT_US=0)
+# the console's 'd' / 'c' keys flip the switches by hand, with no knock: bring-up only, so off unless asked for
+option(FMX_CONSOLE_SWITCHES "console keys d / c flip the switches without a knock" OFF)
+if(FMX_CONSOLE_SWITCHES)
+    target_compile_definitions(fmx_addon PRIVATE FMX_CONSOLE_SWITCHES=1)
+endif()
 pico_add_extra_outputs(fmx_addon)

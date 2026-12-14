@@ -5,3 +5,6 @@ tests/test_sdemu.dSYM/
 tests/compat/test_*
 !tests/compat/test_*.c
 tests/compat/*.dSYM/
+tests/pio/lcd_bus
+tests/pio/lcd_bus.pio.h
+tests/pio/*.dSYM/

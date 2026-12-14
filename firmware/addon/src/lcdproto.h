@@ -2,9 +2,14 @@
  * byte, decoded. Plain C, hardware free, host tested (tests/test_lcdproto.c). The hardware behind it (the switches,
  * the panel, the mic, the LED) is reached through lp_hw_t.
  *
- * lcd_bus.c feeds it: every byte the FM-1 sends while LCD_CS is low (with its D/C), and a deselect when CS rises.
+ * lcd_bus.c feeds it: every byte the FM-1 sends while LCD_CS is low (with its D/C), a deselect when CS rises, and the
+ * time (lp_tick, a few times a millisecond at least).
  * After an op that answers, lp_reply() has the reply (FMX_SYNC first) for the next read selection; lcd_bus.c sends
- * it, ignores the bytes it hears meanwhile (lp_byte drops them while a reply is out), and calls lp_reply_sent().
+ * it, ignores the bytes it hears meanwhile (lp_byte drops them while a reply is out), and calls lp_reply_sent(). A
+ * reply nobody reads within FMX_REPLY_TIMEOUT_MS is dropped (lp_tick).
+ * The knock is a lease: every valid op renews it, and FMX_LEASE_MS without one is as if the FM-1 had gone: lp_release.
+ * The switches change only between transfers: an op (or the lease) only says which side each should be on, and
+ * lp_deselect / lp_tick make it so, once bus_idle says LCD_CS is high.
  */
 #pragma once
 #include <stdbool.h>
@@ -24,24 +29,31 @@ typedef struct {
     unsigned (*mic_take)(void *ctx, int16_t *dst, unsigned max, uint32_t *seq, bool *overrun);
     void (*led)(void *ctx, unsigned mode);
     bool (*card_in)(void *ctx);
+    bool (*bus_idle)(void *ctx);                        /* LCD_CS is high now: the switches may change */
     void *ctx;
 } lp_hw_t;
 
 typedef struct {
     uint32_t bytes, deselects, knocks, ops, replies, ignored, forwarded;
     uint32_t bad_args;     /* an op's data cut short by the next command */
+    uint32_t reply_timeouts, lease_expiries;
 } lp_stats_t;
 
 typedef struct {
     const lp_hw_t *hw;
     bool knocked;          /* the FM-1 has said FMX_KNOCK: ops are live */
     uint8_t knock_pos;     /* 0: not after a NOP; 1..4: after the NOP, that many knock bytes matched; 5: other */
-    bool display, card;    /* who has the panel, the card: true = the RP2354 */
+    bool display, card;    /* who should have the panel, the card: true = the RP2354 */
+    bool sw_display, sw_card;   /* who has them: the switches as they are (they follow display, card between transfers) */
     bool forwarding;       /* display mode: the current command is the panel's (passed on, with its data) */
     uint8_t op;            /* the op collecting its data, 0 if none */
     uint8_t args[16];
     unsigned nargs;
     bool reply_out;        /* a reply waits for (or is in) its read selection */
+    bool reply_reading;    /* its read selection has begun (lp_reply_started) */
+    uint32_t now_ms;       /* lp_tick's time */
+    uint32_t reply_ms;     /* when the reply was made */
+    uint32_t lease_ms;     /* when the last valid op came */
     uint8_t reply[1 + sizeof(fmx_audio_t)];
     unsigned reply_len;
     lp_stats_t st;
@@ -53,6 +65,9 @@ void lp_deselect(lp_t *p);
 /* the reply for the next read selection (FMX_SYNC, then its bytes), or 0 */
 const uint8_t *lp_reply(lp_t *p, unsigned *len);
 void lp_reply_sent(lp_t *p);
+void lp_reply_started(lp_t *p);        /* the read selection has begun: the reply's timeout stops */
+void lp_tick(lp_t *p, uint32_t now_ms);    /* the time: reply timeout, lease, pending switch changes */
+void lp_release(lp_t *p);              /* forget the knock: both switches back to the FM-1 (at the next gap), mic off */
 
 /* The receiver's word (lcd_bus.pio): bits 8..2 = data bits 7..1, bit 1 = D/C, bit 0 = data bit 0. A marker (a word
  * above 0x1FF) is a deselect. */

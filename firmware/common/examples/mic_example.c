@@ -11,11 +11,14 @@
  *   3. fmx_mic_record()   a recording straight to a WAV file on the card (FatFs, the firmware's own);
  *   4. the display:       fmx_display(on) and the firmware's own LCD driver keeps working (the RP2354 passes it on),
  *                         plus fmx_fill drawn on the RP2354's side.
- * At the end, the five hooks for fm1-base (device/lcd.c, felucca-bsp's SPI1 helpers), the part that differs per
+ * At the end, the six hooks for fm1-base (device/lcd.c, felucca-bsp's SPI1 helpers), the part that differs per
  * firmware.
  *
+ * The knock lasts FMX_LEASE_MS after the last op (so the addon gives the panel and the card back if the FM-1 resets):
+ * the mic feed's reads renew it, anything idle for longer than FMX_KEEPALIVE_MS must call fmx_keepalive().
+ *
  * The mic runs at 44117.647 Hz (24 MHz / 544), the FM-1's own audio rate: no resampling. Each read brings up to 248
- * samples (5.6 ms), so the main loop reads about 178 times a second to keep up; the RP2354 buffers ~186 ms.
+ * samples (5.6 ms), so the main loop reads about 178 times a second to keep up; the RP2354 buffers ~93 ms.
  * fmx_audio_t's h.seq says if samples were lost anyway (a gap in the sequence).
  *
  * Main loop only (these are LCD transfers), never from the audio interrupt.
@@ -53,7 +56,7 @@ typedef struct {
 } fmx_ring_t;
 
 /* Call every main loop pass. Reads while there's room for a whole block, at most `max_reads` times (each read is a
- * ~0.5 ms transfer at 12 MHz, so 2-4 is plenty: a pass at 60 Hz needs 3). Returns samples added, -1 on error. */
+ * ~0.5 ms transfer at 10 MHz, so 2-4 is plenty: a pass at 60 Hz needs 3). Returns samples added, -1 on error. */
 int fmx_mic_pump(const fmx_io_t *io, fmx_ring_t *ring, unsigned max_reads)
 {
     int added = 0;
@@ -181,13 +184,20 @@ fail:
  */
 
 /* ---- The hooks: fm1-base ---------------------------------------------------------------------------------------
- * fmx_client.c needs five things. In fm1-base they come from device/lcd.c (lcd_sync, lcd_cmd, lcd_data: static, so
+ * fmx_client.c needs six things. In fm1-base they come from device/lcd.c (lcd_sync, lcd_cmd, lcd_data: static, so
  * this part goes into a file that includes lcd.c, or lcd.c exports them) and felucca-bsp's SPI1 helpers
  * (boards/fm1/fm1_sd_hw.h: fm1_sd_open sends the panel's NOP, the byte the RP2354 lets go by, and makes PC8 SPI1's
- * input; fm1_sd_close puts it back). FMX_SPI_BAUD: SPI1's divider for the reads, lsb / (b + 1): 4 = 12 MHz. */
+ * input; fm1_sd_close puts it back). FMX_SPI_BAUD: SPI1's divider for the reads, lsb / (b + 1): 5 = 10 MHz
+ * (FMX_READ_HZ_MAX). FMX_WRITE_BAUD: the same for the knock and the ops: 5 = 10 MHz (FMX_WRITE_HZ_MAX), where the
+ * panel's own LCD_BAUD is 60 MHz, which the RP2354 can't follow. The slow hook has not been run on an FM-1: it uses
+ * fm1_sd_close(baud) as the way to set SPI1's divider (it sets it when it puts PC8 back), check that against
+ * felucca-bsp. */
 #ifdef FMX_EXAMPLE_FM1BASE
 #ifndef FMX_SPI_BAUD
-#define FMX_SPI_BAUD 4u
+#define FMX_SPI_BAUD 5u
+#endif
+#ifndef FMX_WRITE_BAUD
+#define FMX_WRITE_BAUD 5u
 #endif
 static void fm1base_cmd(void *c, uint8_t b) { (void)c; lcd_cmd(b); }
 static void fm1base_data(void *c, const uint8_t *p, unsigned n)
@@ -215,7 +225,14 @@ static void fm1base_delay(void *c, unsigned us)
     lcd_spin(us * 40u);                             /* (lcd.c's busy wait: about 40 loops a microsecond, not measured) */
 }
 
-static const fmx_io_t fmx_fm1base = {fm1base_cmd, fm1base_data, fm1base_read, fm1base_delay, 0};
+static void fm1base_slow(void *c, bool on)
+{
+    (void)c;
+    lcd_sync();                                     /* the transfer before is done, CS high */
+    fm1_sd_close(on ? FMX_WRITE_BAUD : LCD_BAUD);   /* (the divider: 10 MHz for the RP2354, the panel's own again) */
+}
+
+static const fmx_io_t fmx_fm1base = {fm1base_cmd, fm1base_data, fm1base_read, fm1base_delay, fm1base_slow, 0};
 
 /* An fm1-base firmware's use of it, start to end:
  *
