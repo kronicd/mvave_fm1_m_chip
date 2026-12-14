@@ -5,16 +5,15 @@ Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. 
 
 ## 1. Finish the board in KiCad
 
-The board is placed (and hand-edited); it isn't routed yet. How to route it, and how not to export for
-Freerouting, is in [`README.md`](README.md), "PCB".
+The board is placed (and hand-edited) and routed. How it was routed, and how not to export for Freerouting, is in
+[`README.md`](README.md), "PCB".
 
-- [ ] Route it: by hand, or `hardware/tools/pcb.sh hardware/sd-mic-board route` (Freerouting on the board as saved;
-      lock any hand routes to keep first). Not plain `pcb.sh`: that rebuilds the board from scratch.
-- [ ] Leave the locked copper alone (the decoupling caps' short tracks and vias, Raspberry Pi's regulator corner), or
-      move it with its parts.
-- [ ] DRC (Inspect > Design Rules Checker, with the schematic check): no errors and nothing unrouted. The warnings
-      that stay are expected: narrow copper between Raspberry Pi's paired vias, silk on the bottom test pads.
-- [ ] Commit the routed board.
+- [x] Route it (2026-12-14: Freerouting, with RUN / GPIO16-18 under U3 redone after C16 moved to make room).
+- [x] DRC with the schematic check: no errors, nothing unconnected; 14 expected warnings (narrow copper between
+      Raspberry Pi's paired vias, silk).
+- [x] Commit the routed board.
+- [ ] Look it over in KiCad: the tracks under U3's bottom edge round C16, and USB D+ / D- (they shouldn't run
+      along or under L1, the regulator's switching node; crossing it is fine).
 
 ## 2. Check it against the real thing
 

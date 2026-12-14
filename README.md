@@ -17,8 +17,8 @@ firmware that knows about the addon "knocks" and hands them over. The design and
 
 ## Status (2026-12-14)
 
-- **Hardware:** schematic done and ERC-clean. The PCB is placed (with hand edits) and is being routed. Not ordered;
-  nothing has been built. The earlier design (the RP2354 pretending to be the SD card) is on the `pre-switching`
+- **Hardware:** schematic done and ERC-clean. The PCB is placed (with hand edits) and routed: DRC shows no errors
+  and nothing unconnected. Not reviewed, not ordered; nothing has been built. The earlier design (the RP2354 pretending to be the SD card) is on the `pre-switching`
   branch.
 - **Firmware:** the RP2354 side builds, for the board and for a Pico 2, and passes its host tests. It has not run
   on hardware. The PSRAM has no driver yet.
@@ -79,11 +79,16 @@ Then run Freerouting on `sd-mic-board.dsn` yourself, or let `pcb.sh … route` d
 - Freerouting may rip up unlocked tracks. Lock (KiCad: U) hand routes you want to keep.
 - The decoupling caps' short tracks and vias, and Raspberry Pi's regulator corner, are locked on purpose: leave
   them as they are, or move them together with their parts.
+- Freerouting always reports about 3 connections it can't make: they're inside Raspberry Pi's regulator corner
+  (VREG_LX to L1, 1V1, and some 3V3 / GND pins), joined by copied copper pours, which the `.dsn` keeps it out of.
+  KiCad counts the pours, so its DRC shows them connected. Don't route them.
+- After Freerouting, save its session as `sd-mic-board.ses` and run `$KIPY hardware/sd-mic-board/layout_pcb.py
+  finish` and `$KIPY hardware/tools/prune_dangling.py hardware/sd-mic-board` (or let `pcb.sh … route` do all of it).
 
 KiCad's DRC with the schematic check: `kicad-cli pcb drc --schematic-parity --severity-all --refill-zones
-hardware/sd-mic-board/sd-mic-board.kicad_pcb`. The warnings that remain on the unrouted board are expected:
-narrow copper between Raspberry Pi's paired vias, silk on the bottom test pads, and one short stub in the copied
-corner.
+hardware/sd-mic-board/sd-mic-board.kicad_pcb`. On the routed board it shows no errors and nothing unconnected, and
+14 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (11: on the bottom test pads,
+near edges, overlapping).
 
 ### Ordering from JLCPCB
 
@@ -135,6 +140,7 @@ No FM-1 firmware uses the addon yet. Any FM-1 firmware with an LCD driver can, t
 | `docs/soc-ac791n/` | Documents for the FM-1's SoC, the JieLi AC7911B |
 | [`docs/parts/`](docs/parts/README.md) | Datasheets for the board's parts, each with its source |
 | `hardware/tools/` | The scripts above, and `jlcpcb_tool/` (a submodule) |
+| `hardware/tray/sd-mic-tray.scad` | The printed tray the board sits in: Optimist's, with the mic's sound channel cut into its floor (`openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad`; not yet printed) |
 | `hardware/symbols/` | KiCad symbols: copies of KiCad's, and our own in `local/` |
 | `refs/` | Copies of the community FM-1 projects this builds on (`refs/README.md`; re-fetch with `refs/fetch.sh`) |
 | [`CREDITS.md`](CREDITS.md) | Designs, footprints, 3D models and documents from others, and their licences |

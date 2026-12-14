@@ -7,7 +7,8 @@ design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the 
 
 ## State (2026-12-14)
 
-- **Board:** schematic ERC-clean; placed, hand-edited, not routed. Placement corrections for JLCPCB worked out and
+- **Board:** schematic ERC-clean; placed, hand-edited and routed (DRC: no errors, nothing unconnected; not
+  reviewed). Placement corrections for JLCPCB worked out and
   checked by hand (L1's polarity, D1's cathode). Not ordered.
 - **RP2354 firmware:** builds for the board and a Pico 2; host tests pass (the protocol engine against the FM-1's
   client and sample code, the mic's I2S). Nothing has run on hardware.
@@ -15,7 +16,8 @@ design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the 
 
 ## The board
 
-- [ ] Route it, DRC clean, commit (`human_todo.md`, section 1).
+- [x] Route it, DRC clean, commit (2026-12-14).
+- [ ] Review the routed board (`human_todo.md`, section 1).
 - [ ] The checks against a real FM-1 and the order (`human_todo.md`, sections 2 and 3).
 - [ ] Optional: probe pads on the four host lines (J12-2 to -5), as m-accelerator's D0.2 has, for bring-up with a
       logic analyser.

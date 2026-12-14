@@ -4,7 +4,8 @@ The board that sits between the M-VAVE FM-1's mainboard and its LCD, on the LCD'
 current design (the "switching design", on `main` since 2026-12-13). The one before it, where the RP2354 pretended
 to be the SD card, is on the `pre-switching` branch.
 
-**Status (2026-12-14):** schematic done and ERC-clean; the PCB is placed and hand-edited, not routed. Not reviewed,
+**Status (2026-12-14):** schematic done and ERC-clean; the PCB is placed, hand-edited and routed (DRC: no errors,
+nothing unconnected). Not reviewed,
 not ordered, nothing built. Every value here is a first pass.
 
 ## Overview
