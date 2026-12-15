@@ -150,8 +150,9 @@ FIXED = {
     # it, its pull-ups and its cap out of the crowded body. (The lines through the neck are the same either way: the
     # FM-1's four down, and the RP2354's four LCD lines plus SEL_LCD up, or U8's four panel lines up.)
     "U8": (U1_ + NECK_W / 2, 64.0, 0),
-    "U5": (75.3, 2.6, 90),                       # (the mic left of the card, by the bottom wall; its port hole through.
-                                                 # The ICS-43432 is 4 x 3 mm: turned, so its 3 mm side faces J1)
+    "U5": (75.29, 2.74, 180),                    # (the mic left of the card, by the bottom wall; its port hole through,
+                                                 # at u 75.29, v 3.54: the tray's inlet. The MSM261DDB019, 2026-12-15,
+                                                 # took the ICS-43432's place with its port on the same spot)
     # the crystal straight below XIN / XOUT (U3 pins 21, 22, 0.8 mm left of the chip's centre), so XIN is short
     "Y1": (84.4, 15.0, 0),
     # the buttons (TS-1088) on the tab
@@ -199,10 +200,10 @@ BOTTOM = ("TP", "JP")                            # (copper only: on the bottom, 
 # vias into them and never routes a track there.
 LAYERS = 4
 PLANES = (("In1.Cu", "GND"), ("In2.Cu", "3V3"))  # (In2 for tracks too was tried, 2026-12-13: 32 unrouted, 12 h)
-SOLID_PADS = {"U5": ("4",), "C10": ("2",), "C11": ("2",), "C12": ("2",), "U6": ("2",)}
+SOLID_PADS = {"U5": ("3",), "C10": ("2",), "C11": ("2",), "C12": ("2",), "U6": ("2",)}
 EDGE_BAND = 0.3                                  # (Freerouting keeps no edge clearance of its own: a 0.3 mm band
                                                  # of keep-out along every edge, JLCPCB's and our DRC's minimum)
-MIC_RING = 0.825 + 0.4                           # (the mic's GND ring, 1.65 mm across, plus room: Freerouting gets
+MIC_RING = 0.825 + 0.4                           # (the mic's GND ring, 1.625 mm across, plus room: Freerouting gets
                                                  # its custom pad shape slightly wrong and ran tracks 0.10 mm from it,
                                                  # and holds a track's centre, not its edge, off a keep-out)
 V1V_RING = 2.1495                                # (the 1V1 ring under the RP2354: through Raspberry Pi's four

@@ -139,7 +139,8 @@ and CLK against VDD on a cold boot of the first board. At 3.3 V it's rated to 10
 | 2–5 | The LCD on SPI0 through U8: SCK, MOSI, D/C (a plain output), CS |
 | 6, 7 | SEL_SD (U9), SEL_LCD (U8) |
 | 8 | PSRAM chip select |
-| 9, 10, 11 | The mic: BCLK and WS (PIO side-set, so consecutive), data |
+| 9, 11 | The mic (PDM): CLK (PIO side-set), DATA |
+| 10 | Free (the I²S mic's WS until 2026-12-15) |
 | 12–17, 28 | The expansion socket J7 (28 is ADC2) |
 | 18 | LED (D1) |
 | 19–22 | The FM-1's bus: LCD_CS (via R6), CLK (R4), MOSI (R5), J12-2 replies (R3). Consecutive: the receiver reads CLK, MOSI and D/C with one `mov pins` (in_base = GPIO20). PIO0 is the receiver; PIO1 the reply sender and the CS watcher (GPIO22's function is PIO1) |
@@ -149,7 +150,7 @@ and CLK against VDD on a cold boot of the first board. At 3.3 V it's rated to 10
 
 The firmware's copy of this map is `firmware/addon/src/pins.h`. The pins are chosen by where each signal goes: each
 group leaves the side of U3 that faces its destination (the card's SPI1 on the right towards U9, the expansion lines
-from the bottom-left corner towards J7, the mic's three on the left towards the mic). A Pico 2 build (for bring-up)
+from the bottom-left corner towards J7, the mic's two on the left towards the mic). A Pico 2 build (for bring-up)
 keeps the card on GPIO12–15 and card detect on GPIO8, because a Pico 2 has no GPIO24, 25 or 29 on its header.
 
 ## Power
@@ -173,7 +174,7 @@ The mic has its own bead and caps (FB2, C40, C41). There is no 5 V on the board.
 |---|---|---|
 | RP2354 | about 16 mA running `hello_usb` at 150 MHz; allow 20–40 mA with both cores, PIO and DMA busy | RP2350 datasheet, table 1693 |
 | PSRAM | 7 mA max reading or writing, 0.25 mA idle | APS6404L datasheet |
-| Mic | 1.1 mA typical, 1.5 max | ICS-43432 datasheet |
+| Mic | 0.75 mA running (CLK 1.1–4.8 MHz), about 1 µA asleep (CLK stopped) | MSM261DDB019 datasheet |
 | LED | about 1.3 mA when on | |
 | Pull-ups, switches, inverter | under 1 mA | |
 | The card | 30–100 mA, more while writing; the same as on an m-card | |
@@ -259,13 +260,27 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
 
 ## The mic
 
-**U5, TDK ICS-43432** (C574021): an I²S MEMS mic, 24-bit, 65 dBA SNR, bottom port, 3 × 4 mm, left slot (LR and CONFIG
-to GND). Not the ICS-43434, which JLCPCB only places with Standard assembly. It has its own supply (FB2, C40, C41)
-and the data line's 100k pull-down (R40). The RP2354 is the I²S master at the FM-1's own rate, 44117.647 Hz.
+**U5, MEMSensing MSM261DDB019** (C51928210, since 2026-12-15): a PDM MEMS mic, 66 dB(A) SNR, -26 dBFS, 120 dB SPL
+acoustic overload, bottom port, 3.5 × 2.65 mm LGA-5 (`../../docs/parts/MSM261DDB019_datasheet.pdf`). It replaced the
+TDK ICS-43432 (C574021, an I²S mic, 65 dBA SNR, `../../docs/parts/ICS-43432_datasheet.pdf`): $0.71 against $8.48, the
+board's dearest part, for a mic as quiet (66 dB(A) SNR against 65); still Extended, still Economic assembly. L/R to GND (the left channel: DATA
+changes after CLK falls, the RP2354 takes it as CLK rises). Its own supply as before: FB2 and C40 (1 µF) and C41
+(100 nF) by its VDD, which covers the datasheet's 0.1 µF. R40 (100k) still pulls DATA down: the datasheet asks for
+nothing, but the line floats while CLK is high and whenever the mic sleeps, and the pull-down keeps it at 0 then.
+
+**PDM, and the decoding** (`firmware/addon/src/pdm_rx.pio`, `pdm.c`). The RP2354 makes CLK at 64 × the FM-1's rate,
+2.8235 MHz (PIO2 at 150 MHz / 26.5625, two instructions a CLK; the mic's standard mode is 1.1–4.8 MHz), and takes
+one bit a CLK into a 32 KiB DMA ring. Core 0 turns 64 bits into a sample: a sinc⁴ filter by 16 (byte tables), a
+96-tap low-pass by 4 (flat to 16 kHz, −6 dB at 20 kHz, 70 dB down from 24 kHz), and a 7 Hz DC block, about 15% of
+core 0 while the mic runs. Full scale is the old 24-bit word's, so the FM-1's gain shift is unchanged. The mic
+needs up to 20 ms after its supply comes up (its power-up time, 6–20 ms) and under 10 ms to wake when CLK starts
+(its mode-change time), so the first 20 ms of samples after each start are thrown away; with CLK stopped (the PIO
+off, CLK low: under 50 kHz) it sleeps, at 1 µA. The pins: CLK on GPIO9, DATA on GPIO11; GPIO10 (the old WS) is free.
 
 It sits by the card socket and hears through the case's bottom wall:
 
-1. a 0.5 mm hole through the board under the mic (the footprint's own, the datasheet's minimum);
+1. a 0.5 mm hole through the board under the mic's 0.325 mm port (the footprint's own), at the same place as the
+   ICS-43432's: the MSM261DDB019 sits turned 180°, its port 1.04 mm from its end, on the old port;
 2. a sealed sound channel in the printed tray, from the hole to the bottom wall: `../tray/sd-mic-tray.scad`,
    Optimist's tray with a tunnel cut through its 0.8 mm floor (an inlet under the hole at u 75.29, v 3.54, then a
    1.2 × 0.4 mm tunnel 0.2–0.6 mm above the tray's base, about 5.4 mm long, out of the floor's bottom end at v −1.9);
@@ -400,8 +415,9 @@ U8, U9, U11 by 270°. `jlc_cpl_fix.json` adds what pads can't show: **L1 turned 
 its polarity dot at its pad 2 and Raspberry Pi needs the dot on 1V1. D1 (the LED) needs no turn: KiCad and LCSC
 number its pads the other way round, which the tool pairs by pin name. Check both in JLCPCB's assembly preview.
 
-**Parts (2026-12-14):** about $18.93 a board at 5 boards; the ICS-43432 ($8.49) and the PSRAM ($4.27) are most of
-it. 10 Extended part types (about $3 each in feeder fees, once per order): the RP2354A, the PSRAM, the mic, the
+**Parts (2026-12-15):** about $11.23 a board at 5 boards; the PSRAM ($4.27), the TMUX1574s ($1.60 each) and the
+RP2354A ($1.25) are most of it (the mic is $0.71; the ICS-43432 it replaced was $8.48). 10 Extended part types (about
+$3 each in feeder fees, once per order): the RP2354A, the PSRAM, the mic, the
 crystal, L1, the TMUX1574, the 74LVC1G04, the card socket and the two FPC socket types. Every 0402 passive is a
 Basic part except 150 Ω (Preferred Extended). The 27 Ω USB resistors, the LED and the beads are 0603 (no Basic
 0402). `python3 ../tools/jlcpcb_tool/jlc_lookup.py --cost bom.csv 5` prices it from the live catalogue and flags

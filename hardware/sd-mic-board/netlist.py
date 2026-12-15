@@ -186,9 +186,9 @@ PARTS = [
         "GPIO6": "SEL_SD", "GPIO7": "SEL_LCD",
         # The PSRAM's select (the QMI's chip select 1: GPIO0, 8 or 19 only)
         "GPIO8": "PSRAM_CS",
-        # The mic, I2S on PIO: BCLK and WS consecutive (side-set), data in on GPIO11 (in_pins is free-standing). All
-        # three on U3's left side, its corner towards the mic (2026-12-14: the data was on GPIO29, the right side)
-        "GPIO9": "MIC_SCK", "GPIO10": "MIC_WS", "GPIO11": "MIC_SD",
+        # The mic, PDM on PIO: CLK on GPIO9 (side-set), data in on GPIO11 (in_pins is free-standing). GPIO10, between
+        # them, is left free (it was the I2S WS: 2026-12-15). Both on U3's left side, its corner towards the mic
+        "GPIO9": "MIC_CLK", "GPIO10": NC, "GPIO11": "MIC_DATA",
         # GPIO12-17 and GPIO28: the expansion socket J7, from U3's bottom-left corner (2026-12-14: the card's SPI1 was
         # on GPIO12-15, which faced away from U9, and J7 had GPIO24-28 from U3's right side, facing away from J7)
         "GPIO12": "EXP_GPIO12", "GPIO13": "EXP_GPIO13", "GPIO14": "EXP_GPIO14", "GPIO15": "EXP_GPIO15",
@@ -340,16 +340,17 @@ PARTS = [
     C("C30", "10uF", "3V3", "GND", "card"), C("C31", "100nF", "3V3", "GND", "card"),
 
     # --- The mic: on this board, by the card socket; it hears through the case's bottom wall (DESIGN.md, "The mic")
-    # ICS-43432 (C574021), not the ICS-43434: JLCPCB places the ICS-43434 with Standard assembly only (LGA, X-ray), the
-    # ICS-43432 with Economic too (2026-12-11). The same 24-bit I2S, 64 SCK a frame, SCK 0.46-3.379 MHz (we run 2.8).
-    # Its footprint is JLCPCB / EasyEDA's (lib/fmx.pretty), the sound hole made unplated.
-    ("U5", "local:ICS-43432", "ICS-43432", "fmx:SENSOR-SMD_ICS-43432", "C574021", "mic",
-     {"1": "GND", "2": "GND", "3": "3V3_MIC", "4": "GND", "5": "MIC_WS", "6": "MIC_SCK", "7": "MIC_SD"}),
-    # (LR low: left slot; CONFIG to GND, as the datasheet asks)
+    # MSM261DDB019 (C51928210, 2026-12-15; was the TDK ICS-43432, C574021, $8.48): MEMSensing's PDM mic, 66 dB(A) SNR,
+    # Extended with Economic assembly. CLK 1.1-4.8 MHz (we run 2.82), L/R to GND: DATA changes on CLK's falling edge,
+    # the RP2354 latches it on the rising edge. Its footprint is JLCPCB / EasyEDA's (lib/fmx.pretty), the port unplated.
+    ("U5", "local:MSM261DDB019", "MSM261DDB019", "fmx:MIC-LGA-5_3.5x2.65mm_MSM261DDB019", "C51928210", "mic",
+     {"1": "MIC_DATA", "2": "GND", "3": "GND", "4": "MIC_CLK", "5": "3V3_MIC"}),
+    # (L/R, pin 2, low: the left channel; pin 3 is the ring round the sound port)
     ("FB2", "Device:FerriteBead_Small", "120R@100MHz 2A", "Inductor_SMD:L_0603_1608Metric", "", "mic",
      {"1": "3V3", "2": "3V3_MIC"}),
     C("C40", "1uF", "3V3_MIC", "GND", "mic"), C("C41", "100nF", "3V3_MIC", "GND", "mic"),
-    R("R40", "100k", "MIC_SD", "GND", "mic"),    # (the SD line's pull-down, as the datasheet asks)
+    R("R40", "100k", "MIC_DATA", "GND", "mic"),  # (DATA is tri-state while CLK is high, and when the mic sleeps or is off:
+                                                 # the pull-down keeps the line at 0. The datasheet asks for none)
     ("#FLG05", "power:PWR_FLAG", "PWR_FLAG", "", "", "mic", {"1": "3V3_MIC"}),
 ]
 

@@ -86,17 +86,17 @@ pj313 = [("passive", "R", 0, "T", "3", False), ("passive", "R", 1, "R", "2", Fal
 open(os.path.join(OUT, "AudioJack3_PJ313D.kicad_sym"), "w").write(symbol(
     "AudioJack3_PJ313D", "J", "HC-PJ-313D-B-SMT", "3.5 mm TRS jack, SMD, no switch (1 S, 2 R, 3 T)",
     "https://www.lcsc.com/product-detail/C7501802.html", 5.08, 5.08, pj313, "fmx:AUDIO-TH_HC-PJ-313D-B-SMT"))
-# TDK InvenSense ICS-43432: I2S MEMS mic, 24-bit, 3 x 4 mm, 7 pads (pad 4, GND, is the ring round the sound hole).
-# docs/parts/ICS-43432_datasheet.pdf, table 6. The same body and pin places as KiCad's ICS-43434, plus CONFIG.
+# MEMSensing MSM261DDB019 (LCSC C51928210): PDM MEMS mic, bottom port, 3.5 x 2.65 mm, 5 pads (pin 3, GND, is the ring
+# round the sound port). docs/parts/MSM261DDB019_datasheet.pdf, page 10. LR low: data on CLK's falling edge.
 mic = [
-    ("input", "L", 0, "LR", "1", False), ("input", "L", 1, "CONFIG", "2", False),
-    ("input", "R", 0, "WS", "5", False), ("input", "R", 1, "SCK", "6", False), ("output", "R", 2, "SD", "7", False),
-    ("power_in", "T", 2, "VDD", "3", False), ("power_in", "B", 2, "GND", "4", False),
+    ("input", "L", 0, "LR", "2", False),
+    ("input", "R", 0, "CLK", "4", False), ("output", "R", 1, "DATA", "1", False),
+    ("power_in", "T", 2, "VDD", "5", False), ("power_in", "B", 2, "GND", "3", False),
 ]
-open(os.path.join(OUT, "ICS-43432.kicad_sym"), "w").write(symbol(
-    "ICS-43432", "MK", "ICS-43432", "TDK InvenSense MEMS microphone, 24-bit I2S, 65 dBA SNR, 3 x 4 mm (CONFIG to GND)",
-    "https://invensense.tdk.com/download-pdf/ics-43432-data-sheet/", 7.62, 5.08, mic,
-    "fmx:SENSOR-SMD_ICS-43432"))
+open(os.path.join(OUT, "MSM261DDB019.kicad_sym"), "w").write(symbol(
+    "MSM261DDB019", "MK", "MSM261DDB019", "MEMSensing PDM MEMS microphone, 66 dB(A) SNR, 3.5 x 2.65 mm (LR to GND: data on CLK's falling edge)",
+    "https://datasheet.lcsc.com/datasheet/pdf/00c1e78cae19c9f44682e898a84a6044.pdf?productCode=C51928210", 7.62, 5.08, mic,
+    "fmx:MIC-LGA-5_3.5x2.65mm_MSM261DDB019"))
 # USB-A plug made of the board's own edge pads (lib/usbplug.pretty/USB_A_Plug_PCB_Edge): KiCad's USB_A with its
 # shield pin (SH) left out, as a PCB-edge plug has no shell. Pin names, numbers and types as KiCad's USB_A.
 usb_edge = [

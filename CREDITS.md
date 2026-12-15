@@ -40,8 +40,9 @@ vias (their board does that with copper running to their own decoupling caps, wh
 ## 3D models from EasyEDA / LCSC
 
 `hardware/sd-mic-board/lib/fmx.3dshapes/` and `lib/sdboard.3dshapes/`: the XUNPU FPC-05F-10PH15 (C2856816) and
-FPC-0.5AS-10PWBH20 (C3446068) sockets, the ICS-43432 mic (C574021), the TF-01A card socket (C91145) and the
-TMUX1574RSVR's UQFN-16 (C2673120), from LCSC's part library via easyeda2kicad (2026-12-13), stored gzip-compressed.
+FPC-0.5AS-10PWBH20 (C3446068) sockets, the TF-01A card socket (C91145) and the TMUX1574RSVR's UQFN-16 (C2673120),
+from LCSC's part library via easyeda2kicad (2026-12-13), stored gzip-compressed. (The mic, the MSM261DDB019, has no
+model in LCSC's library.)
 The two FPC sockets and the card socket are easyeda2kicad's VRML (`.wrz`), which it builds already placed on the
 footprint; their STEP files carry extra geometry (an open latch, a card) and no placement, so they sat 1-3 mm off.
 The UQFN-16 footprint itself (`lib/fmx.pretty/UQFN-16_1.8x2.6mm_P0.4mm`) is KiCad's, copied to carry that model.
@@ -59,9 +60,10 @@ into it.
 
 https://github.com/jvitkauskas/m-card, CC0-1.0: the original SD add-on and its J12 tap circuit.
 
-## JLCPCB / EasyEDA: the ICS-43432 and J2 footprints
+## JLCPCB / EasyEDA: the mic's and J2's footprints
 
-`hardware/sd-mic-board/lib/fmx.pretty/SENSOR-SMD_ICS-43432.kicad_mod` is EasyEDA's footprint for LCSC part C574021,
-converted with easyeda2kicad (https://github.com/uPesy/easyeda2kicad.py). Its sound hole was made unplated. J2's,
+`hardware/sd-mic-board/lib/fmx.pretty/MIC-LGA-5_3.5x2.65mm_MSM261DDB019.kicad_mod` is from EasyEDA's footprint for LCSC
+part C51928210 (`RHLGA-5L_L3.5-W2.7-P0.82-MSM261DDB019`), converted with easyeda2kicad
+(https://github.com/uPesy/easyeda2kicad.py). Its sound hole was made unplated and its GND ring one pad. J2's,
 `FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15.kicad_mod` (LCSC C2856816), came the same way; its tabs are renamed `MP`.
 See that folder's README.

@@ -13,7 +13,8 @@ recorded when the file was fetched, the publisher's site is given instead.
 | `PCM182x_datasheet.pdf` | PCM1820 / PCM1821 audio ADC (SBASA61A) | Texas Instruments | https://www.ti.com/lit/ds/symlink/pcm1821.pdf |
 | `ST7789V_Sitronix_datasheet.pdf` | ST7789V LCD controller | Sitronix | Newhaven Display's copy: https://www.newhavendisplay.com/appnotes/datasheets/LCDs/ST7789V.pdf (fetched 2026-12-13) |
 | `APS6404L-3SQR_datasheet.pdf` | APS6404L-3SQR QSPI PSRAM (v2.3) | AP Memory | SparkFun's copy: https://cdn.sparkfun.com/assets/5/1/a/2/b/APS6404L_3SQR.pdf (fetched 2026-12-14) |
-| `ICS-43432_datasheet.pdf` | ICS-43432 I2S MEMS mic | TDK InvenSense | https://invensense.tdk.com/download-pdf/ics-43432-data-sheet/ |
+| `MSM261DDB019_datasheet.pdf` | MSM261DDB019 PDM MEMS mic (DS-042 v1.2), the board's mic since 2026-12-15 | MEMSensing Microsystems (Suzhou) | https://datasheet.lcsc.com/datasheet/pdf/00c1e78cae19c9f44682e898a84a6044.pdf?productCode=C51928210 (LCSC's copy, fetched 2026-12-15) |
+| `ICS-43432_datasheet.pdf` | ICS-43432 I2S MEMS mic (the board's mic until 2026-12-15) | TDK InvenSense | https://invensense.tdk.com/download-pdf/ics-43432-data-sheet/ |
 | `ICS-43434_datasheet_v1.2.pdf` | ICS-43434 I2S MEMS mic (DS-000069 v1.2) | TDK InvenSense | https://invensense.tdk.com/products/ics-43434/ |
 | `SJ3-3506x_datasheet.pdf` | SJ3-3506x 3.5 mm jack | Same Sky (formerly CUI Devices) | https://www.sameskydevices.com/product/resource/sj3-3506x.pdf |
 | `XC6206_Torex_datasheet.pdf` | XC6206 LDO | Torex Semiconductor | torexsemi.com (URL not recorded; LCSC part C5446) |

@@ -1,7 +1,14 @@
-`SENSOR-SMD_ICS-43432`: JLCPCB / EasyEDA's footprint for the ICS-43432 (LCSC C574021), converted by easyeda2kicad.
-Checked against the datasheet's land pattern (figure 15): six 0.4 x 0.6 mm pads at 0.65 mm pitch, rows 2.15 mm apart,
-pad 4 (GND) a ring (1.05 mm inside, 1.65 mm outside) round the sound hole, 1.275 mm from pads 3 and 5. Changed: the
-0.5 mm sound hole made unplated (it was a plated hole with no net).
+`MIC-LGA-5_3.5x2.65mm_MSM261DDB019`: MEMSensing's MSM261DDB019 PDM mic (LCSC C51928210), from JLCPCB / EasyEDA's
+footprint (`RHLGA-5L_L3.5-W2.7-P0.82-MSM261DDB019`, converted by easyeda2kicad). Checked against the datasheet's
+bottom view (page 10): four 0.725 x 0.522 mm pads (1 DATA, 2 L/R, 4 CLK, 5 VDD) 0.95 mm apart in x and 0.822 mm in y,
+and pin 3 (GND) a ring, 1.025 mm inside and 1.625 mm outside, round the 0.325 mm sound port, which is centred across
+the 2.65 mm width and 1.04 mm from the end the ring is at. The pads are EasyEDA's (0.73 x 0.53, 0.84 and 0.83 mm
+off the centre line: within 0.01 mm of the datasheet), and the origin is EasyEDA's too, 0.09 mm along the body from
+its centre, so JLCPCB's placement coordinates match. The datasheet gives no land pattern. Changed: the ring was four
+loose copper pieces with the same number, now one custom pad (a 0.30 mm wide circle, 0.6625 mm radius); the port was
+a plated hole with no net, now a 0.5 mm unplated hole (the port is 0.325 mm: the hole is wider, so the board never
+restricts it, and 0.5 mm is the ICS-43432's hole this board had); a courtyard, a body outline on the fab layer and a silkscreen outline with a pin 1 dot were
+added. No 3D model: LCSC has none for this part.
 
 `FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15`: JLCPCB / EasyEDA's footprint for J2's socket (XUNPU FPC-05F-10PH15, LCSC
 C2856816, 10-pin 0.5 mm, bottom contact, 1.5 mm tall), converted by easyeda2kicad. Contacts at the same places as

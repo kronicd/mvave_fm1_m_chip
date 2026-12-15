@@ -1,0 +1,589 @@
+Data Sheet
+V 1.2 / Aug. 2023
+
+MSM261DDB019
+PDM digital output MEMS microphone with Multi-modes
+      MSM261DDB019
+      PDM digital output MEMS microphone
+
+
+
+
+CONTENTS:
+1. Title ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 1
+
+2. Catalogue ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 2
+
+3. General Description ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 3
+
+4. Features ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 3
+
+5. Applications ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 3
+
+6. Product View∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 3
+
+7. Absolute Maximum Ratings ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 4
+
+8. Acoustic & Electrical Specifications∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 4
+
+9. Microphone Interface Specifications∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 6
+
+10. Microphone State Diagram ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 7
+
+11. Typical Frequency Response ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 8
+
+12. Phase Limit∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 8
+
+13. Timing Diagram∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 9
+
+14. Outline Dimensions & Pin Definition ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 10
+
+15. Reliability Specifications ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 11
+
+16. Packaging & Marking Detail ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 12
+
+17. Recommend Reflow Profile ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 13
+
+18. Recommended Interface Circuit ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 14
+
+19. Additional Notes ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 15
+
+20. Storage and Transportation ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 15
+
+21. Materials Statement ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 15
+
+22. Revision History ∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙∙ 16
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved                                     2
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+GENERAL DESCRIPTION                                                APPLICATIONS
+
+   MSM261DDB019 is an omnidirectional,                                   Mobile Phone
+Bottom-ported, PDM digital output MEMS                                   Laptop
+microphone. It has high performance and
+                                                                         Tablet computer
+reliability. The MSM261DDB019 offers
+multiple performance modes.                                              Bluetooth headset
+                                                                         Earphone
+  MSM261DDB019 is available in a 3.50                                    Wearable intelligent equipment
+mm × 2.65 mm ×0.98 mm metal can LGA
+package. It is SMT compatible with no
+sensitivity degradation.
+
+FEATURES
+                                                                   PRODUCT VIEW
+     Cost effective
+     Fourth-order Σ-Δ modulator
+     Digital PDM output
+     Compatible with Sn/Pb and Pb-free
+      solder processes
+     RoHS/Halogen free compliant
+      Multiple performance modes (Sleep,
+      Low-Power, Standard Performance)
+      Sensitivity Matching within +/-1dB
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved   3
+         MSM261DDB019
+         PDM digital output MEMS microphone
+
+
+
+
+    ABSOLUTE MAXIMUM RATINGS
+
+                    Parameter                                      Maximum value                                  Unit
+                  Supply Voltage                                     −0.3 to 4.0                                   V
+             Sound Pressure Level                                        140                                     dB SPL
+              Storage temperature                                    −40 to 100                                    °C
+
+
+
+
+    ACOUSTIC & ELECTRICAL SPECIFICATIONS
+
+    TEST CONDITIONS: 25 ±10°C, 50±20% R.H., VDD=1.8 V, fCLOCK=2.4 MHz, L/R pin grounded, no
+    load, unless otherwise indicate
+
+                                           General Microphone Specifications
+
+
+               Parameter                                Symbol              Conditions                 Min        Typ     Max   Units
+             Supply Voltage                               VDD                                          1.6         -      3.6    V
+                         Sleep Mode                                                                      0                50    KHz
+  Clock
+                     Low-Power Mode                                                                    150                900   KHz
+Frequency
+  Range         Standard Performance
+                                                                                                       1.1                4.8   MHz
+                         Mode
+              Sleep Current                               ISLEEP          fCLOCK ≤ 50 kHz                -      1             µA
+                DC Output                                                Fullscale = ±100                -      4      -     % FS
+                Directivity                                                                                 Omnidirectional
+                 Polarity                                               Increasing sound                increasing density of 1’s
+               Data Format                                                                                   ½ Cycle PDM
+                                                                         Grounded DATA
+         Short Circuit Current                             ISC                                           1                10    mA
+                                                                              pin                                  -
+               Output Load                                CLOAD                                          -         -      200    pF
+             Fall-asleep Time                                             fCLOCK ≤ 50 kHz                -         -      30     µs
+              Wake-up Time                                               fCLOCK ≥ 151 kHz                -         -      20     ms
+
+             Power-up Time                                                 VDD ≥ V(min)                  -         6      20     ms
+
+          Mode-Change Time                                                                               -         -      10     ms
+
+
+
+
+    © 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved             4
+        MSM261DDB019
+        PDM digital output MEMS microphone
+
+
+
+
+                                              Standard Performance Mode
+
+    TEST CONDITIONS: fCLOCK = 2.4 MHz, VDD=1.8 V, unless otherwise indicated
+
+
+    Parameter                  Symbol                        Conditions                         Min        Typ    Max       Units
+
+
+  Supply Current                   IDD                     fCLOCK=2.4 MHz                          -       750     -         µA
+
+
+     Sensitivity                    S                   94 dB SPL @ 1 kHz                        -27       -26    -25       dBFS
+
+                                                 20 kHz bandwidth, A-weighted
+Signal to Noise Ratio             SNR                                                              -        66     -        dB(A)
+                                                           fCLOCK=2.4 MHz
+  Total Harmonic
+                                  THD             94 Db SPL @ 1 kHz, S = Typ                       -        0.1    -          %
+    Distortion
+ Acoustic Overload
+                                  AOP              10% THD @ 1 kHz, S = Typ                        -       120     -        dB SPL
+       Point
+   Power Supply
+                                 PSRR            200 mVpp sinewave @ 1 kHz                         -        60     -        dBV/FS
+  Rejection Ratio
+   Power Supply                              100 mVpp square wave @ 217 Hz,                                                 dBFS
+                                PSR+N                                                              -       -85     -
+     Rejection                                         A-weighted                                                            (A)
+
+
+
+
+   © 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved           5
+         MSM261DDB019
+         PDM digital output MEMS microphone
+
+
+
+
+                                                       Low-Power Mode
+
+     TEST CONDITIONS: fCLOCK =768 kHz, VDD=1.8 V, unless otherwise indicated
+
+
+   Parameter              Symbol                          Conditions                            Min         Typ          Max       Units
+
+
+ Supply Current              IDD                        fCLOCK=768KHz                             -         320           -         µA
+
+
+   Sensitivity                S                      94 dB SPL @ 1 kHz                          -27          -26         -25       dBFS
+
+ Signal to Noise                                   94 dB SPL @ 1 kHz,
+                            SNR                                                                   -          65           -        dB(A)
+      Ratio                                      A-weighted(20Hz-8KHz)
+ Total Harmonic
+                            THD                94 dB SPL @ 1 kHz, S = Typ                         -          0.1          -          %
+   Distortion
+Acoustic Overload
+                            AOP                10% THD @ 1 kHz, S = Typ                           -         120           -        dB SPL
+      Point
+  Power Supply
+                           PSRR              200 mVpp sinewave @ 1 kHz                            -          60           -        dBV/FS
+ Rejection Ratio
+  Power Supply                             100 mVpp square wave @ 217 Hz,                                                          dBFS
+                          PSR+N                                                                   -          -85          -
+    Rejection                                  A-weighted(20Hz-8KHz)                                                                (A)
+
+
+
+                                           Microphone Interface Specifications
+
+     Parameter                     Symbol              Conditions                     Min             Typ          Max             Units
+
+   Logic Input High                 VIH                                            0.7XvDD              -           3.6              V
+
+   Logic Input Low                   VIL                                              -0.3              -         0.3XvDD            V
+
+  Logic Output High                 VOH                IOUT = 2 mA                VDD -0.45             -            -               V
+
+  Logic Output Low                  VOL                IOUT = 2 mA                      -               -          0.45              V
+
+  Clock Duty Cycle                                            -                        40               -           60               %
+
+
+
+
+    © 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved                 6
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+MICROPHONE STATE DIAGRAM
+
+                                                Standard Performance Mode
+                                                         3.6 ≥ VDD ≥ 1.6 V
+                                                      1.1 MHz ≤ fCLOCK ≤ 4.8MHz
+     Powered Down
+         Mode
+
+       VDD = 0 V
+
+
+
+
+     Low-Power Mode                                                                                          Sleep Mode
+      3.6 ≥ VDD ≥ 1.6 V
+                                                                                                       3.6 ≥ VDD ≥ 1.6 V
+ 150 kHz ≤ fCLOCK ≤ 900 kHz
+                                                                                                         fCLOCK ≤ 50 kHz
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved            7
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+TYPICAL FREQUENCY RESPONSE
+
+
+
+
+PHASE LIMIT
+
+
+
+
+                                   20~50Hz                50 ~ 100Hz              100 ~ 3k Hz                3k ~ 10k Hz
+                Max                 +5°                      +4°                     +2°                        +5°
+                Min                  -5°                     -4°                     -2°                        -5°
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved           8
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+TIMING DIAGRAM
+
+
+
+
+              Parameter                             Symbol                  Min                Typ               Max
+     Clock Rise/Fall Time                             tEDGE                   -                  -              20ns
+     Delay Time to High Z                              tDZ                    -                  -              40ns
+Delay Time to Data Line Driven                         tDD                    -                  -              50ns
+
+    Microphone                              L/R                      Asserts DATA on                     Latch DATA on
+     Mic(High)                            Vdd                        CLK rising edge                   CLK falling edge
+     Mic(Low)                            Ground                      CLK falling edge                  CLK rising edge
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved         9
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+ OUTLINE DIMENSIONS AND PIN DEFINITION：
+
+
+
+
+                 MYWW
+                 XXXX
+
+
+
+               TOP VIEW                                         SIDE VIEW                              BOTTOM VIEW
+
+                                         PIN function description
+                                    PIN#               Function
+                                      1                  DATA
+                                      2                   L/R
+                                      3                  GND
+                                      4                   CLK
+                                      5                  VDD
+
+
+                              Item                        Dimension                   Tolerance
+                           Length (L)                        3.50                      ±0.10
+                           Width (W)                         2.65                      ±0.10
+                           Height (H)                        0.98                      ±0.10
+                        Acoustic Port (AP)                 Ø 0.325                     ±0.05
+
+             Dimensions are in millimeters, tolerance is ±0.15mm unless otherwise specified.
+
+                                                              M                   Memsensing
+                                MYWW                           Y                    Year(A~Z)
+                                XXXX                         WW                       Week
+                                                            XXXX                 Serial Number
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved      10
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+RELIABILITY SPECIFICATIONS
+
+               Test                                                              Description
+                                            100 cycles air-to-air thermal shock from -40oC to +125oC with 15
+        Thermal Shock
+                                                               minute soaks. (IEC68-2-4)
+
+     High Temperature
+                                                 1,000 hours at +105oC environment.                   (IEC68-2-2 Test Ba)
+          Storage
+
+Low Temperature Storage                         1,000 hours at -40oC environment. ( IEC68-2-2 Test Aa)
+
+             Reflow                                   5 reflow cycles with peak temperature of +260oC.
+
+           ESD-HBM                         3 discharges of ±2 kV direct contact to I/O pins. ( IEC 61000-4-2)
+
+                                            3 discharges of ±8 kV direct contact to lid while unit is grounded.
+        ESD- LID-GND
+                                                                      ( IEC 61000-4-2)
+
+            ESD-MM                            3 discharges of±200V direct contact to I/O pins. ( IEC STM5.2)
+
+                                                4 cycles of 20 to 2,000 Hz sinusoidal sweep with 20 G peak
+           Vibration                              acceleration lasting 12 minutes in X, Y and Z directions.
+                                                              (Mil-Std-883E,Method 2007.2.A)
+                                                      3 pulses of 10,000 G in the X, Y and Z direction.
+     Mechanical Shock
+                                                                   ( IEC68-2-27 Test Ea)
+                                                             1,000 hours at +105oC under bias
+  High Temperature Bias
+                                                                      ( IEC68-2-2 Test Ba)
+                                                               1,000 hours at -40oC under bias
+  Low Temperature Bias
+                                                                  （ IEC68-2-2 Test Aa）
+  Temperature/Humidity                                     1,000 hours at +85oC/85% R.H. under bias.
+          Bias                                                     （ JESD22-A101A-B ）
+
+                                         To be no interference in operation after dropped to 1.0cm steel plate
+           Drop Test
+                                                            18 times from 1.5 meter height
+
+
+
+NOTE: Sensitivity should vary within ±3dB from initial sensitivity. (The measurement to be
+done after 2 hours of conditioning at 25 ±10°C, 50±20% R.H.)
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved        11
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+PACKAGING & MARKING DETAIL：
+
+
+
+
+Note:
+1) Dimensions are in mm;
+2) Don’t put the vacuum suction nozzle alignment the port hole;
+3) Tape &Reel Per EIA-481 standard;
+4) Label applied to external package and direct to reel;
+5) Static voltage <100V;
+
+        Model Number                                    Reel Diameter                               Quantity Per Reel
+      MSM261DDB019                                           13 inch                                         5700
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved          12
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+RECOMMEND REFLOW PROFILE:
+
+
+
+
+                        Description                                      Parameter                           Pb-free
+Average ramp rate                                                           TL to TP                   3 °C/sec max
+Preheat
+           Minimum temperature                                               TSMIN                        150 °C
+           Maximum temperature                                               TSMAX                        200 °C
+           Time(TSMIN to TSMAX)                                                tS                    60 sec to 180 sec
+Ramp-up rate                                                             TSMAX to TL                    1.5 ~2°C/sec
+Time maintained above liquidus temperature                                     tL                    60 sec to 150 sec
+Liquidus temperature                                                           TL                         217 °C
+Peak temperature                                                               TP                       260 °C max
+Time within 5°C of actual peak temperature                                     tP                    20 sec to 40 sec
+Ramp-down rate                                                              TL to TP                   6 °C/sec max
+Time 25 °C (t25 °C) to peak temperature                                         t                     8 minutes max
+
+
+NOTE：When MEMS MIC is soldered on PCB, the reflow profile is set according to solder paste
+and the thickness of PCB etc.
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved             13
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+ RECOMMENDED INTERFACE CIRCUIT：
+
+                                   Figuer 1. MSM261DDB019 electrical connections
+
+
+
+
+                               Figuer 2. Electrical connections for stereo configurations
+
+
+
+
+              Power supply decoupling capacitors (0.1uF capacitor,100Ω resistor and the TVS diode)
+              should be placed as near as possible to VDD of the device. (common design practice)
+
+              Zrf, Crf, Zterm, and Cterm are all used for debugging. Actually their values or NC are
+              based on the debugging result.
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved   14
+     MSM261DDB019
+     PDM digital output MEMS microphone
+
+
+
+
+ ADDITIONAL NOTES
+
+
+(A) MSL (moisture sensitivity level) Class 1.
+(B) Maximum of 3 reflow cycles is recommended.
+(C) In order to minimize device damage:
+     Do not board wash or clean after the reflow process.
+     Do not brush board with or without solvents after the reflow process.
+     Do not directly expose to ultrasonic processing, welding, or cleaning.
+     Do not insert any object in port hole of device at any time.
+     Do not apply air pressure into the port hole.
+     Do not pull a vacuum over port hole of the microphone.
+     Do not apply a vacuum when repacking into sealed bags at a rate faster than
+     0.5 atm/sec.
+
+
+
+
+STORAGE AND TRANSPORTATION
+
+
+(A) Keep MEMS MIC in warehouse with less than 75% humidity and without sudden
+    temperature change, acid air, any other harmful air or strong magnetic field.
+     Recommend floor life (out of bag) at factory no more than 4 weeks.
+(B) The MEMS MIC with normal pack can be transported by ordinary conveyances.
+    Please protect products against moist, shock, sunburn and pressure during
+    transportation.
+
+
+
+
+MATERIALS STATEMENT
+
+Meet the requirements of MEMSensing standard on hazard substances control
+(including RoHS2.0+REACH+Halogen-Free, etc.), with “HSF” identification on label.
+
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved   15
+      MSM261DDB019
+      PDM digital output MEMS microphone
+
+
+
+
+REVISION HISTORY:
+
+Revision          Subjects (major changes since last revision)                                               Date
+1.0               Initial Release                                                                            2022-09-07
+1.1               Update Acoustic & Electrical Specifications And Typical Frequency                          2023-03-21
+                  Response
+1.2               Update                                                                                     2023-08-11
+
+
+
+
+公司销售、技术支持联系方式                                                        (http://www.memsensing.com)
+For English:
+                                                                中文用户：
+MEMSensing Microsystems(Suzhou,China)
+                                                                苏州敏芯微电子技术股份有限公司
+Co., Ltd.
+                                                                苏州工业园区金鸡湖大道 99 号，NW-09 楼，501 室
+No. 99 Jinji Lake Avenue, Bldg. NW-09, Suite 501
+                                                                中国 215123
+Suzhou Industrial Park, China 215123
+                                                                电话: +86 512 62956055
+Phone: +86 512 62956055
+                                                                传真: +86 512 62956056
+Fax: +86 512 62956056
+Disclaimer: specifications and characteristics are subject to change without notice. MEMSensing
+Microsystems Co., Ltd. assumes no liability to any customer, licensee or any third party for any
+damages or any kind of nature whatsoever related to using this technical data.
+
+
+
+© 2011-2023 MEMSensing Microsystems (Suzhou,China) Co., Ltd, — Ver.1.2. DOC NO:DS-042. All rights reserved          16
+
