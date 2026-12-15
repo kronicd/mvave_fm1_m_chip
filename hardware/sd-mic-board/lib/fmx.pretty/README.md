@@ -8,7 +8,10 @@ its centre, so JLCPCB's placement coordinates match. The datasheet gives no land
 loose copper pieces with the same number, now one custom pad (a 0.30 mm wide circle, 0.6625 mm radius); the port was
 a plated hole with no net, now a 0.5 mm unplated hole (the port is 0.325 mm: the hole is wider, so the board never
 restricts it, and 0.5 mm is the ICS-43432's hole this board had); a courtyard, a body outline on the fab layer and a silkscreen outline with a pin 1 dot were
-added. No 3D model: LCSC has none for this part.
+added. A rule area over the body (F.Cu: no copper pour) keeps the ground pour from leaving an island under the
+can between the pads (2026-12-15); the pads, tracks and vias are still allowed. 3D model: LCSC has none, so
+`fmx.3dshapes/MIC-LGA-5_3.5x2.65mm_MSM261DDB019.wrl` is ours, from the datasheet's outline: a 2.65 x 3.50 x 0.30 mm
+substrate, a 2.35 x 3.20 x 0.68 mm can on it (0.98 mm in all), and a pin 1 mark over pad 1.
 
 `FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15`: JLCPCB / EasyEDA's footprint for J2's socket (XUNPU FPC-05F-10PH15, LCSC
 C2856816, 10-pin 0.5 mm, bottom contact, 1.5 mm tall), converted by easyeda2kicad. Contacts at the same places as

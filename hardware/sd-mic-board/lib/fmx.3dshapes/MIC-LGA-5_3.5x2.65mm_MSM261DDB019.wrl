@@ -1,0 +1,11 @@
+#VRML V2.0 utf8
+# MSM261DDB019 (MEMSensing), LGA-5 3.50 x 2.65 x 0.98 mm: from its datasheet's outline (fmx.pretty/README.md)
+Transform { translation 0.00000 -0.03543 0.05906
+  children [ Shape { appearance Appearance { material Material { diffuseColor 0.10 0.30 0.15 specularColor 0.5 0.5 0.5 shininess 0.2 } }
+    geometry Box { size 1.04331 1.37795 0.11811 } } ] }
+Transform { translation 0.00000 -0.03543 0.25197
+  children [ Shape { appearance Appearance { material Material { diffuseColor 0.78 0.78 0.80 specularColor 0.5 0.5 0.5 shininess 0.8 } }
+    geometry Box { size 0.92520 1.25984 0.26772 } } ] }
+Transform { translation -0.33071 0.50394 0.38622
+  children [ Shape { appearance Appearance { material Material { diffuseColor 0.15 0.15 0.15 specularColor 0.5 0.5 0.5 shininess 0.1 } }
+    geometry Box { size 0.09843 0.09843 0.00079 } } ] }
