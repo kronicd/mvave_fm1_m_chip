@@ -72,7 +72,8 @@ def T(ref, net, label, group, fp=TP):
 
 def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNPU TS-1088-AR02016, Basic; 2026-12-12:
     # was the 5.1 x 5.1 mm TS-1187A, C318884. The smallest Basic or Preferred switch in JLCPCB's catalog)
-    return (ref, "Switch:SW_Push", label, "Button_Switch_SMD:SW_SPST_TS-1088-xR020", "C720477", group,
+    # (the value is the part, not the label, so the BOM groups the two buttons; their names are silkscreen text)
+    return (ref, "Switch:SW_Push", "TS-1088 tactile switch", "Button_Switch_SMD:SW_SPST_TS-1088-xR020", "C720477", group,
             {"1": a, "2": b})
 
 
@@ -82,9 +83,11 @@ BOARD_ONLY = {"J4", "J9", "J10"}   # (copper only, not assembled: J4's pads, J9'
 
 PARTS = [
     # --- FM-1 side: the J12 tap (as m-card / Optimist), the select, and a gated MISO -------------------------------
-    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P bottom (J12)", FPC10_BOT,
+    # J2: the cable from J12; J3: the LCD's own flex. (One value per socket type, so the BOM groups the five
+    # C2856816s on one line; the role is in each one's comment.)
+    ("J2", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
      "C2856816", "fm1", dict(J12_BY_PLACE)),
-    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P top (LCD)", FPC10_TOP,
+    ("J3", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm top contact", FPC10_TOP,
      "C3446068", "fm1", dict(J3_BY_PLACE)),
     T("TP1", "J12_6", "J12-6", "fm1"),
     T("TP2", "J12_8", "J12-8", "fm1"),
@@ -263,21 +266,21 @@ PARTS = [
     # (type A), lying flat: a flat cable keeps each lane's place, and the two sockets number their contacts from
     # opposite ends, so J6's contact n meets J5's contact 11 - n. J5 is wired by place for that (2026-12-14: it was
     # contact n to contact n, which would have put 3V3 on SWDIO).
-    ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (USB tab)", FPC10_BOT, "C2856816",
+    ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT, "C2856816",
      "tab", {"1": "TAB_GND", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_GND",
              "7": "TAB_DP", "8": "TAB_DM", "9": "TAB_3V3", "10": "TAB_GND", "MP": "TAB_GND"}),
     T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
     # the board's end of the cable
-    ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (to the USB tab)", FPC10_BOT,
+    ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
      "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
                          "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
     # The expansion socket: spare RP2354 pins for add-ons. Pins: 1 GND, 2 3V3, 3 GPIO28 / ADC2, 4 GPIO17, 5 GPIO16,
     # 6 GPIO15, 7 GPIO14, 8 GPIO13, 9 GPIO12, 10 GND. GPIO12 / 13 and 16 / 17 are UART0 or I2C0, GPIO14 / 15 I2C1 or
     # UART0, GPIO12-15 also SPI1; GPIO28 is ADC2 or UART0's TX. (Since 2026-12-14, in the order the lines leave U3's
     # bottom-left corner for J7 on its left, so none crosses another.)
-    ("J7", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion)", FPC10_BOT, "C2856816",
+    ("J7", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT, "C2856816",
      "mcu", {"1": "GND", "2": "3V3", "3": "EXP_ADC2", "4": "EXP_GPIO17", "5": "EXP_GPIO16", "6": "EXP_GPIO15",
              "7": "EXP_GPIO14", "8": "EXP_GPIO13", "9": "EXP_GPIO12", "10": "GND", "MP": "GND"}),
     # The expansion breakout (2026-12-14): a second snap-off board (layout_pcb.py, BK0..). J8 takes a 10-way 0.5 mm FFC
@@ -286,7 +289,7 @@ PARTS = [
     # wired by place for that (a fold in the cable turns its contacts over: then it needs a type B cable). J9 is a
     # 1 x 10 2.54 mm header's holes (no part: solder a header or wires), labelled on the silkscreen in J7's order. Its
     # own nets, BRK_*, like the USB tab's: the cable isn't on the board.
-    ("J8", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm (expansion breakout)", FPC10_BOT,
+    ("J8", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
      "C2856816", "brk", {"1": "BRK_GND", "2": "BRK_GPIO12", "3": "BRK_GPIO13", "4": "BRK_GPIO14", "5": "BRK_GPIO15",
                          "6": "BRK_GPIO16", "7": "BRK_GPIO17", "8": "BRK_ADC2", "9": "BRK_3V3", "10": "BRK_GND",
                          "MP": "BRK_GND"}),

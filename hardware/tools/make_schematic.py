@@ -145,13 +145,21 @@ with open(os.path.join(HERE, "nets.txt"), "w") as f:
     for net in sorted(nets):
         f.write(f"{net:14s} {' '.join(sorted(nets[net]))}\n")
 
+# one line per part: grouped by value and LCSC number (a part on two land patterns, such as Raspberry Pi's wide-pad
+# 4.7 uF, is still one line: JLCPCB places from cpl.csv, and the BOM's footprint column is for reading), by value and
+# footprint where there's no LCSC number
 bom = collections.defaultdict(list)
+fps = collections.defaultdict(list)
 for ref, lib, value, fp, lcsc, group, out in resolved:
     if in_bom(ref):
-        bom[(value, fp, lcsc)].append(ref)
+        key = (value, lcsc, "" if lcsc else fp)
+        bom[key].append(ref)
+        if fp not in fps[key]:
+            fps[key].append(fp)
 with open(os.path.join(HERE, "bom.csv"), "w") as f:
     f.write("Comment,Designator,Footprint,LCSC,Qty\n")
-    for (value, fp, lcsc), refs in sorted(bom.items(), key=lambda kv: kv[1][0]):
-        f.write(f'"{value}","{",".join(refs)}","{fp}","{lcsc}",{len(refs)}\n')
+    for key, refs in sorted(bom.items(), key=lambda kv: kv[1][0]):
+        value, lcsc, _ = key
+        f.write(f'"{value}","{",".join(refs)}","{" / ".join(fps[key])}","{lcsc}",{len(refs)}\n')
 
 print(f"ok: {len(resolved)} parts, {len(nets)} nets -> {NAME}.kicad_sch, nets.txt, bom.csv")

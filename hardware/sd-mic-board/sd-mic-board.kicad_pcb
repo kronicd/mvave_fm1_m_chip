@@ -2118,7 +2118,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P 0.5mm (to the USB tab)"
+		(property "Value" "FPC 10P 0.5mm bottom contact"
 			(at 0 5.35 90)
 			(layer "F.Fab")
 			(hide yes)
@@ -5165,7 +5165,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P 0.5mm (USB tab)"
+		(property "Value" "FPC 10P 0.5mm bottom contact"
 			(at 0 5.35 270)
 			(layer "F.Fab")
 			(hide yes)
@@ -6512,7 +6512,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P 0.5mm (expansion)"
+		(property "Value" "FPC 10P 0.5mm bottom contact"
 			(at 0 5.35 90)
 			(layer "F.Fab")
 			(hide yes)
@@ -6841,7 +6841,7 @@
 				)
 			)
 		)
-		(property "Value" "RESET"
+		(property "Value" "TS-1088 tactile switch"
 			(at 0 2.65 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -7100,7 +7100,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P 0.5mm (expansion breakout)"
+		(property "Value" "FPC 10P 0.5mm bottom contact"
 			(at 0 5.35 270)
 			(layer "F.Fab")
 			(hide yes)
@@ -13787,7 +13787,7 @@
 				)
 			)
 		)
-		(property "Value" "BOOTSEL"
+		(property "Value" "TS-1088 tactile switch"
 			(at 0 2.65 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -16985,7 +16985,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P top (LCD)"
+		(property "Value" "FPC 10P 0.5mm top contact"
 			(at 0 5.163 180)
 			(layer "F.Fab")
 			(hide yes)
@@ -21991,7 +21991,7 @@
 				)
 			)
 		)
-		(property "Value" "FPC 10P bottom (J12)"
+		(property "Value" "FPC 10P 0.5mm bottom contact"
 			(at 0 5.35 180)
 			(layer "F.Fab")
 			(hide yes)
