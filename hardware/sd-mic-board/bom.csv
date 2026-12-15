@@ -23,6 +23,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "470","R6","Resistor_SMD:R_0402_1005Metric","C25117",1
 "2.2k","R60","Resistor_SMD:R_0402_1005Metric","C25879",1
 "10k","R71,R16,R80,R81,R18,R21,R22,R23,R24,R25","Resistor_SMD:R_0402_1005Metric","C25744",10
+"2.2","R72","Resistor_SMD:R_0603_1608Metric","C22939",1
 "TS-1088 tactile switch","SW1,SW2","Button_Switch_SMD:SW_SPST_TS-1088-xR020","C720477",2
 "74LVC1G04","U10","Package_TO_SOT_SMD:SOT-23-5","C434067",1
 "APS6404L-3SQR-SN","U11","Package_SO:SOIC-8_3.9x4.9mm_P1.27mm","C5333729",1

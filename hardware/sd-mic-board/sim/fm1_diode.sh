@@ -1,66 +1,75 @@
 #!/bin/sh
-# The FM-1's 3.3 V onto the board (DESIGN.md, "Power"): Q3 (AO3401A) from FB1's output (3V3_FB) onto 3V3, switched by
-# Q4 (2N7002) from 3V3_FB, R70 holding Q3 off. A DC check in ngspice with the generic MOSFETs of pmos.lib (logic and
-# polarity, not the parts' real curves), at both ends of the 2N7002's threshold range:
+# The FM-1's 3.3 V onto the board and the USB tab's, together (DESIGN.md, "The Q3 / Q4 latch, and its fix"): Q3
+# (AO3401A) from FB1's output (3V3_FB) onto 3V3, switched by Q4 (2N7002), its gate from 3V3_FB through R71 and held low
+# by the tab's Q5 (2N7002, gate on U7's output TAB_3V3_USB) through the cable; the tab's U7 (a regulator model: 3.3 V
+# out, following VBUS - 0.25 V below that), Q1 / Q2 / R17 / R18 / R19 as built. Generic MOSFETs (pmos.lib): the logic
+# and polarities, not the parts' real curves; both ends of the 2N7002's threshold range.
 #   sh hardware/sd-mic-board/sim/fm1_diode.sh
-# Pass: on the FM-1's supply alone, at the board's worst case (160 mA), the rail stays above the RP2350's 3.135 V
-# (USB_OTP_VDD); with the FM-1 off (its rail a 33 ohm load, 100 mA) and the USB tab's 3.3 V on the board's rail, under
-# 10 uA flows back out through J12-7; with both on, the rail holds; and the FM-1 switched off with USB in (a transient:
-# .op starts from zero, the off state, and can't see a latch) lets J12-7 fall below 0.1 V.
+# One transient per case, the FM-1 at 3.2 and 3.3 V: the FM-1 alone, then USB in, the FM-1 switched off with USB in
+# (where Q3 used to latch on and feed J12-7), the FM-1 on again, USB out, USB in again. Pass: the FM-1 alone keeps the
+# rail >= 3.135 V (VREG_AVDD, USB_OTP_VDD); on USB the rail is >= 3.135 V; with the FM-1 off and USB in, under 0.1 mA
+# flows back out through J12-7 (into its 33 ohm load). Plugging USB in or out while the FM-1 runs dips the rail (the
+# RP2354 resets): printed, not judged.
 set -e
 cd "$(dirname "$0")"
 W=$(mktemp -d)
 cp pmos.lib "$W/"
-NET="Rfb FM FB 0.05
-XQ3 FB Q3G RAIL PFET
-R70 Q3G RAIL 100k
-Mn Q3G FB 0 0 NM
-Rload RAIL 0 20.6"
 fail=0
-run() {   # $1: the sources, $2: what to print
-    printf '* x\n.include pmos.lib\n%s\n%s\n.op\n.control\nop\nprint %s\n.endc\n.end\n' "$1" "$NET" "$2" > "$W/c.cir"
-    (cd "$W" && ngspice -b c.cir 2>/dev/null | awk -v w="$2" '$1 == w {print $3}')
-}
-for vt in 1.0 2.5; do
-    sed -i.bak "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
-    rail=$(run "Vfm FM 0 3.3" "v(rail)")
-    ok=$(awk -v r="$rail" 'BEGIN {print (r >= 3.135) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
-    printf "Vth %s V, FM-1 on, USB off, 160 mA:       3V3 = %.4f V  %s\n" "$vt" "$rail" "$ok"
-    # (the back-feed: the current from 3V3_FB through FB1 into the switched-off FM-1's rail, its 33 ohm load)
-    v=$(run "Rfm FM 0 33
-Vusb USB 0 3.3
-Rusb USB RAIL 0.01" "v(fm)")
-    ia=$(awk -v v="$v" 'BEGIN {printf "%.3g", v / 33}')
-    ok=$(awk -v i="$ia" 'BEGIN {print (i < 10e-6) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
-    printf "Vth %s V, FM-1 off, USB on:              J12-7 = %s V, back-feed %s A  %s\n" "$vt" "$v" "$ia" "$ok"
-    rail=$(run "Vfm FM 0 3.3
-Vusb USB 0 3.3
-Rusb USB RAIL 0.01" "v(rail)")
-    ok=$(awk -v r="$rail" 'BEGIN {print (r >= 3.135) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
-    printf "Vth %s V, both on:                       3V3 = %.4f V  %s\n" "$vt" "$rail" "$ok"
-    # (the latch: the FM-1 on, USB in, then the FM-1 switched off, its supply gone and its loads left on J12-7. From
-    # there .op can't tell, it starts from zero: a transient does. Q3 must let go, J12-7 fall to nothing)
+for vt in 1.0 1.75 2.5; do
+  sed -i.bak "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
+  for vfm in 3.2 3.3; do
     cat > "$W/t.cir" <<EOT
-* x
+* FM-1 and USB power sequencing
 .include pmos.lib
-Vfm FMS 0 3.3
+Vfms FMS 0 $vfm
 Sfm FMS FM CTL 0 SW1
-Vctl CTL 0 PWL(0 1 1m 1 1.01m 0)
-.model SW1 SW(Ron=0.01 Roff=1e9 Vt=0.5)
+.model SW1 SW(Ron=0.05 Roff=1e12 Vt=0.5)
+Vimeas FM FMJ 0
 Rfm FM 0 33
-Vusb USB 0 3.3
-Rusb USB RAIL 0.01
-$NET
-.tran 10u 3m
+Cfm FM 0 47u
+Rfb FMJ FB 0.05
+XQ3 FB Q3G RAIL PFET
+Cq3 Q3G RAIL 600p
+R70 Q3G RAIL 100k
+R71 FB Q4G 10k
+Mq4 Q3G Q4G 0 0 NM
+Rload RAIL 0 20.6
+Crail RAIL 0 30u
+Ccab Q4G 0 30p
+Bldo LDOX 0 V = { min(3.3, max(0, v(vb) - 0.25)) }
+Rldo LDOX USBOUT 0.5
+Cldo USBOUT 0 1u
+XQ1 USBOUT Q1G RAIL PFET
+Cq1 Q1G RAIL 600p
+R17 Q1G RAIL 100k
+Mq2 Q1G Q2G 0 0 NM
+R18 VB Q2G 10k
+R19 Q2G 0 100k
+Mq5 Q4G USBOUT 0 0 NM
+Vctl CTL 0 PWL(0 1 7m 1 7.01m 0 12m 0 12.01m 1)
+Vbus VB 0 PWL(0 0 3m 0 3.2m 5 16m 5 17m 0 20m 0 21m 5 23m 5)
+.tran 2u 26m
 .control
 run
-meas tran vafter FIND v(fm) AT=2.5m
+meas tran alone FIND v(rail) AT=2.9m
+meas tran usb FIND v(rail) AT=6.9m
+meas tran fmoff_i FIND i(Vimeas) AT=11.9m
+meas tran fmoff_rail FIND v(rail) AT=11.9m
+meas tran worst_back MIN i(Vimeas) FROM=7.5m TO=12m
+meas tran min_plug MIN v(rail) FROM=2.9m TO=7m
+meas tran min_unplug MIN v(rail) FROM=16m TO=20m
 .endc
 .end
 EOT
-    v=$(cd "$W" && ngspice -b t.cir 2>/dev/null | awk '$1 == "vafter" {print $3}')
-    ok=$(awk -v v="$v" 'BEGIN {print (v < 0.1) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
-    printf "Vth %s V, FM-1 switched off with USB in: J12-7 = %s V after 1.5 ms  %s\n" "$vt" "$v" "$ok"
+    out=$(cd "$W" && ngspice -b t.cir 2>/dev/null)
+    g() { echo "$out" | awk -v k="$1" '$1 == k {print $3}'; }
+    alone=$(g alone); usb=$(g usb); back=$(g worst_back); fmrail=$(g fmoff_rail); mp=$(g min_plug); mu=$(g min_unplug)
+    ok=$(awk -v a="$alone" -v u="$usb" -v r="$fmrail" -v b="$back" \
+        'BEGIN {print (a >= 3.135 && u >= 3.135 && r >= 3.135 && b > -1e-4) ? "ok" : "FAIL"}')
+    [ "$ok" = ok ] || fail=1
+    printf "Vth %s V, FM-1 %s V: alone %.3f V, USB %.3f V, FM-1 off w/ USB: rail %.3f V back-feed %.2g A; plug dip to %.2f V, unplug to %.2f V  %s\n" \
+        "$vt" "$vfm" "$alone" "$usb" "$fmrail" "$(awk -v b="$back" 'BEGIN {printf "%.2g", (b < 0 ? -b : b)}')" "$mp" "$mu" "$ok"
+  done
 done
 rm -rf "$W"
 [ $fail = 0 ] && echo "fm1 diode: ok" || { echo "fm1 diode: FAILED"; exit 1; }

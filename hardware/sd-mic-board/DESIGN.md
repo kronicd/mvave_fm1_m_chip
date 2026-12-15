@@ -253,15 +253,20 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
 | Setup | What happens | OK? |
 |---|---|---|
 | Board out of the FM-1 (J2's cable unplugged), USB in | U7 powers the board alone (20–40 mA, up to about 160 mA with a card writing) | Yes: the way to flash it |
-| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the board's 3.3 V rail. Q1 and Q3 are both fully on, so the two are joined by milliohms: U7 (3.3 V ±2%) carries the FM-1's J12-7 loads too whenever the FM-1's rail is the lower (the wiki reads 3.2 V), up to its 200 mA | **Not as drawn** (2026-12-15 review): see below |
-| Board in the FM-1, FM-1 **off**, USB in | Meant: U7 powers the board alone, Q3 blocking J12-7. **As drawn, Q3 latches on** if the FM-1 was on when USB went in (or is switched off with USB in): Q4's gate senses 3V3_FB, which Q3 itself then holds at the rail, so U7 keeps feeding J12-7 and the switched-off FM-1. Only from cold (the FM-1 off before USB) does Q3 stay off | **No** (see below) |
+| Board in the FM-1, FM-1 **on**, USB in | Q5 holds Q3 off (below), so U7 powers the board alone and the FM-1's 3.3 V only feeds J12-7's own loads, not the board | Yes |
+| Board in the FM-1, FM-1 **off**, USB in | U7 powers the board alone; Q3 is held off whatever order things happened in, so nothing reaches J12-7 (simulated: ~13 µA, the model's leakage, where it was ~100 mA) | Yes |
 
-**Open: Q3 / Q4 latch (found in review, 2026-12-15; not fixed).** A MOSFET conducts both ways once on, and Q4's gate
-(3V3_FB) is Q3's own drain, so with USB on the rail Q3 holds itself on after the FM-1's supply goes. `sim/fm1_diode.sh`
-showed nothing because its `.op` starts from zero (the off state); its transient check (the FM-1 switched off with
-USB in) fails as drawn: J12-7 stays at 3.29 V. A fix needs Q4 to sense the FM-1's side where Q3 can't drive it (or
-to compare the two sides, as an ideal-diode controller does). Until then: plug USB in only with the FM-1 off and
-leave it off, or take the board out (or cut JP1) to debug on USB.
+**The Q3 / Q4 latch, and its fix (2026-12-15; found in review, and in issue #2).** A MOSFET conducts both ways once
+on, and Q4's gate used to sense 3V3_FB, Q3's own drain, so with USB on the rail Q3 held itself on after the FM-1's
+supply went and fed a switched-off FM-1 through J12-7. The fix makes the two supplies mutually exclusive: Q4's gate
+now comes from 3V3_FB through R71 (10k), and the USB tab's Q5 (a 2N7002, its gate on U7's output, which nothing on
+the board can drive) pulls it low through the cable's J6-10 / J5-1 (it was a ground) whenever the tab's 3.3 V is up.
+Simulated over the 2N7002's 1.0-2.5 V threshold, the FM-1 at 3.2 and 3.3 V, fast and slow plugging: the FM-1 alone
+gives the rail 3.18 / 3.28 V as before; USB gives 3.22 V. The cost: plugging the tab in or out *while the FM-1 runs*
+dips the rail (2.0-3.0 V), so the RP2354 resets; it restarts from the FM-1 in milliseconds. Every fix found with
+the parts already on the board had a flaw, and this was the least (the others: a half-on 2.5 V state, a 50 mV drop
+that left VREG_AVDD marginal, an ideal-diode IC that only blocks above 0.5-1 A). **The PCB isn't fully routed yet**
+(`human_todo.md`, section 1).
 
 **U7's heat.** The XC6206 in SOT-23 is rated 250 mW for the IC alone (500 mW on a 40 × 40 mm test board; this tab is
 far smaller). From 5 V it drops 1.7 V: 160 mA with a card writing is 0.27 W, over the IC-only figure, and its output

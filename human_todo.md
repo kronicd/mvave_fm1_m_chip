@@ -18,6 +18,45 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       switched-off FM-1 is fed through J12-7 (`sim/fm1_diode.sh`'s transient check fails: 3.29 V stays on J12-7).
       Q4 senses 3V3_FB, which Q3 itself holds up. DESIGN.md, "Which way to power it while programming", has the
       details and the workaround until then.
+- [ ] **Finish the routing in KiCad** (2026-12-15). The schematic is final and the parts are placed; the board is
+      committed with **4 connections still open** and 2 vias still in pads, all in crowded spots where KiCad's
+      push-and-shove router does far better than a script. Everything else is done and DRC-clean (0 errors).
+
+      **How to route in KiCad (first time):**
+      1. Open `hardware/sd-mic-board/sd-mic-board.kicad_pcb` in KiCad's PCB Editor.
+      2. Press `X` (Route Single Track). In the top toolbar's track-width box choose 0.15 mm (the board's own;
+         SD_VDD can be 0.3). Check **Route > Interactive Router Settings**: mode **Shove**.
+      3. Click a pad's ratsnest end (the thin white line marks an open connection), move toward the other end and
+         click to place corners; the router shoves other tracks aside as you go (Ctrl to drag a segment). Press `V`
+         while routing to drop a via and change layer. `Backspace` undoes the last segment, `Esc` stops.
+      4. To move an existing track out of the way first: select it and press `D` (drag, with shoving).
+      5. **Inspect > Design Rules Checker** after each one, and Ctrl+S. The Raspberry Pi corner's copper under U3 is
+         locked on purpose: leave it alone (README, "Changing the PCB").
+
+      **The open connections** (the ratsnest shows them):
+      - [ ] **Q4_G, the latch line:** from J6 pin 10's via at (52.52, 78.55) up to Q4 / R71 at about (52.7, 56.3).
+            The cable's signal: J6-10 carries Q4's gate from the USB tab's Q5. It's boxed in at J6 by USB D-'s old
+            path and the bus of RP2354 lines that runs up x 51-56; route it after D- (below) has freed J6's corner.
+            A slow DC line: any route, any length, vias fine.
+      - [ ] **USB D- on the board side (USB_DM_PAD):** J6 pin 3 (51.79, 82.05) to R13 (50.4, 77.49). It used to take a
+            21 mm, 6-via detour (now ripped up); route it short, next to D+ (J6 pin 4 -> R12: 7 mm, 2 vias) and on
+            the same layers, so the pair matches. The RUN track just right of J6's pins (x ~52.9) is in the way:
+            shove or re-route it (a slow line).
+      - [ ] **USB D- on the tab's tongue (TAB_DM):** J4 pin 2's finger (69.76, 98.5) to U6 pin 3 (66.09, 90.5). Its
+            old route ran across the front of the D+ finger, where a socket's contacts rub (issue #2); it's ripped up.
+            Leave the finger from its **back** (the top end, y 94.5), never along the front. D+ (J4 pin 3 -> U6 pin
+            1) crosses it, so one of them needs a via pair; shove the tab's VBUS / 3.3 V power tracks there aside.
+      - [ ] **SD_VDD, the card's supply:** J1 pin 4 (44.52, 97.6) to R72 / C30 at (54.6, 106.1). Under the card
+            socket on B.Cu is easiest (J1 is on the top). 0.3 mm if it fits.
+
+      **Two vias still in pads** (solder wicks down an open via: issue #2; 12 of its 13 are moved, J5.4 is left, and
+      Q1.3 is a new one from this rework): move each just off its pad, joined by a short track.
+      - [ ] **J5 pin 4** (the tab's RUN, via at 66.14, 80.05), inside the cable socket's fan-out.
+      - [ ] **Q1 pin 3** (TAB_3V3_USB, via at 68.73, 79.2).
+
+      **When all are routed:** DRC (no errors, nothing unconnected, no parity issues; the 11 usual warnings), then
+      `hardware/tools/fab.sh hardware/sd-mic-board`. And the two items below that weren't done: XOUT (U3 pin 22 to
+      R11) is 25.6 mm, it could be ~6 (optional, it works); C50 / C51 nearer U7 (optional).
 
 ## 2. Check it against the real thing
 

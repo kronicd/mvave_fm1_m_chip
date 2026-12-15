@@ -278,7 +278,7 @@ def build(L):
     for key, net in (("1", "SD_DAT2"), ("2", "SD_DAT3"), ("3", "SD_CMD"), ("5", "SD_CLK"), ("7", "SD_DAT0"),
                      ("8", "SD_DAT1"), ("9", "CARD_DET")):
         L.tag(f"J1.{key}", net, "left", 5.08)
-    L.rail("3V3", "J1.4", "left", 2.54)
+    L.tag("J1.4", "SD_VDD", "left", 5.08)          # (the card's own supply, through R72: issue #3)
     L.rail("GND", "J1.6", "left", 2.54)
     e = L.stub("J1.SH", "right", 2.54)
     gnd(e)
@@ -295,8 +295,13 @@ def build(L):
         L.tag(f"{ref}.{pin}", net, "right", 3)
     L.wire((bx, by0), (bx, by0 + 7.0 * (len(rows) - 1)))
     L.rail("3V3", (bx, by0), "up")
+    # the card's supply: 3V3 -> R72 (2.2 ohm) -> SD_VDD, C30 its reservoir (issue #3)
+    L.put("R72", "1", (330, by0 - 10), "left")
+    L.rail("3V3", "R72.1", "up")
+    L.tag("R72.2", "SD_VDD", "right", 5.08)
+    flag("#FLG11", L.pt("R72.2"), "down")
     L.put("C30", "1", (352, by0), "up")
-    L.rail("3V3", "C30.1", "up")
+    L.tag("C30.1", "SD_VDD", "up", 5.08)
     gnd("C30.2")
     L.put("C31", "1", (366, by0), "up")
     L.rail("3V3", "C31.1", "up")

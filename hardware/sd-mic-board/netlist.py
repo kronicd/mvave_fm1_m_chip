@@ -161,8 +161,8 @@ PARTS = [
      {"1": "Q4_G", "2": "GND", "3": "Q3_G"}),                         # (G senses the FM-1's 3.3 V, S, D)
     # The latch (2026-12-15 review): Q4 sensing 3V3_FB alone, Q3 held itself on once the tab's USB 3.3 V was on the
     # rail (3V3_FB is Q3's own drain, and a MOSFET conducts both ways), so a switched-off FM-1 stayed fed through
-    # J12-7. Now Q4's gate comes from 3V3_FB through R71, and the tab's Q5 pulls it down (through the cable's J6-5,
-    # was a ground) whenever the tab's own 3.3 V (U7's output, which nothing on the board can drive) is up: with USB in,
+    # J12-7. Now Q4's gate comes from 3V3_FB through R71, and the tab's Q5 pulls it down (through the cable's J6-10,
+    # was a ground: the row's end, so the USB pair keeps its grounds on 1 and 5) whenever the tab's own 3.3 V (U7's output, which nothing on the board can drive) is up: with USB in,
     # Q3 is off and the board runs from USB; with it out, Q3 is as before. sim/fm1_diode.sh checks it.
     R("R71", "10k", "3V3_FB", "Q4_G", "power"),
     C("C3", "10uF", "3V3", "GND", "power"),
@@ -273,15 +273,15 @@ PARTS = [
     # opposite ends, so J6's contact n meets J5's contact 11 - n. J5 is wired by place for that (2026-12-14: it was
     # contact n to contact n, which would have put 3V3 on SWDIO).
     ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT, "C2856816",
-     "tab", {"1": "TAB_GND", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_Q4_G",
+     "tab", {"1": "TAB_Q4_G", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_GND",
              "7": "TAB_DP", "8": "TAB_DM", "9": "TAB_3V3", "10": "TAB_GND", "MP": "TAB_GND"}),
     T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
     # the board's end of the cable
     ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
-     "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "Q4_G", "6": "BOOTSEL",
-                         "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
+     "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
+                         "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "Q4_G", "MP": "GND"}),
     # The expansion socket: spare RP2354 pins for add-ons. Pins: 1 GND, 2 3V3, 3 GPIO28 / ADC2, 4 GPIO17, 5 GPIO16,
     # 6 GPIO15, 7 GPIO14, 8 GPIO13, 9 GPIO12, 10 GND. GPIO12 / 13 and 16 / 17 are UART0 or I2C0, GPIO14 / 15 I2C1 or
     # UART0, GPIO12-15 also SPI1; GPIO28 is ADC2 or UART0's TX. (Since 2026-12-14, in the order the lines leave U3's
@@ -333,21 +333,29 @@ PARTS = [
      {"1": "TAB_Q2_G", "2": "TAB_GND", "3": "TAB_Q1_G"}),            # (G, S, D)
     R("R18", "10k", "TAB_VBUS", "TAB_Q2_G", "tab"),
     R("R19", "100k", "TAB_Q2_G", "TAB_GND", "tab"),
-    # Q5 (2026-12-15): holds the board's Q4 off (so Q3 off) while U7's 3.3 V is up, through the cable's J5-6 (the
-    # board's J6-5, Q4_G): the board never runs from both, and Q3 can't latch on from the tab's supply (netlist Q4)
+    # Q5 (2026-12-15): holds the board's Q4 off (so Q3 off) while U7's 3.3 V is up, through the cable's J5-1 (the
+    # board's J6-10, Q4_G): the board never runs from both, and Q3 can't latch on from the tab's supply (netlist Q4)
     ("Q5", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "tab",
      {"1": "TAB_3V3_USB", "2": "TAB_GND", "3": "TAB_Q4_G"}),          # (G on U7's output, S, D to the cable)
 
     # --- The card, in SPI mode behind U9 (the FM-1's by default, the RP2354's on request) --------------------------
     ("J1", "Connector:Micro_SD_Card_Det1", "TF-01A push-push", "sdboard:TF-SMD_TF-01A", "C91145", "card",
-     {"1": "SD_DAT2", "2": "SD_DAT3", "3": "SD_CMD", "4": "3V3", "5": "SD_CLK", "6": "GND", "7": "SD_DAT0",
+     {"1": "SD_DAT2", "2": "SD_DAT3", "3": "SD_CMD", "4": "SD_VDD", "5": "SD_CLK", "6": "GND", "7": "SD_DAT0",
       "8": "SD_DAT1", "9": "CARD_DET", "SH": "GND"}),
     # pull-ups on the card's side of U9: CS (DAT3) high is "deselected" while U9 switches; DAT1 and DAT2 are unused in
     # SPI mode and must not float
     R("R21", "10k", "SD_CMD", "3V3", "card"), R("R22", "10k", "SD_DAT0", "3V3", "card"),
     R("R23", "10k", "SD_DAT1", "3V3", "card"), R("R24", "10k", "SD_DAT2", "3V3", "card"),
     R("R25", "10k", "SD_DAT3", "3V3", "card"), R("R26", "47k", "CARD_DET", "3V3", "card"),
-    C("C30", "10uF", "3V3", "GND", "card"), C("C31", "100nF", "3V3", "GND", "card"),
+    C("C31", "100nF", "3V3", "GND", "card"),
+    # The card's own supply (issue #3, 2026-12-15): a card's input capacitance landing on the shared 3V3 dipped the
+    # RP2354's rail by ~0.7-0.9 V (sim), where VREG_AVDD has ~65 mV of headroom on a 3.2 V J12. R72 in series and C30,
+    # the card's reservoir, on SD_VDD: the dip ~0.2 V (a 4.7 uF card), the card at ~2.9 V writing (SD: 2.7-3.6 V).
+    # A resistor, not a bead: a bead is an inductor at the card's microsecond step and rang with C30 (worse than
+    # nothing). The pull-ups stay on 3V3 (R72 drops ~0.2 V at most: no back-powering to speak of).
+    R("R72", "2.2", "3V3", "SD_VDD", "card", "C22939", R0603), C("C30", "10uF", "SD_VDD", "GND", "card"),
+    # (R72 in 0603: no low-ohm 0402 is a Basic part at JLCPCB; 22 mW writing, its insertion pulse brief)
+    ("#FLG11", "power:PWR_FLAG", "PWR_FLAG", "", "", "card", {"1": "SD_VDD"}),
 
     # --- The mic: on this board, by the card socket; it hears through the case's bottom wall (DESIGN.md, "The mic")
     # MSM261DDB019 (C51928210, 2026-12-15; was the TDK ICS-43432, C574021, $8.48): MEMSensing's PDM mic, 66 dB(A) SNR,
