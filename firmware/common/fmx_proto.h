@@ -76,8 +76,8 @@
  *            or SAVE at its next chunk (a SAVE's file stays as far as it got: err FMX_E_ABORTED), closes the files and
  *            unmounts FatFs; only then does U9 go back (FMX_ST_CARD clear, as before). A recorder holding more than
  *            FMX_REC_FLUSH_MAX bytes then drops the rest (counted in lost).
- *   Sizes: the biggest reply is FMX_MEM_MAX + 4 + the sync byte = 261 bytes: 0.21 ms at FMX_READ_HZ_MAX, well inside
- *            FMX_REPLY_TIMEOUT_MS once it starts; the RP2354 copies it out of PSRAM in some 10 us, inside FMX_READ_DELAY_US.
+ *   Sizes: the biggest reply is MIC_READ's, 8 + 2 x FMX_AUDIO_MAX + the sync byte = 505 bytes: 0.4 ms at
+ *            FMX_READ_HZ_MAX, well inside FMX_REPLY_TIMEOUT_MS once it starts (a MEM_READ is FMX_MEM_MAX + 4 + 1 = 261); the RP2354 copies it out of PSRAM in some 10 us, inside FMX_READ_DELAY_US.
  *   An addon without these ops (older firmware) ignores FMX_OP_FS with its data; the read that follows gets no sync byte
  *            (the client says FMX_E_NO_ANSWER).
  */

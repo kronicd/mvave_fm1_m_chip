@@ -76,7 +76,7 @@ pico_set_program_version(fmx_addon "2.0")
 pico_enable_stdio_uart(fmx_addon 0)  # UART0 is the console's own (main.c: its output must never block the bus)
 # USB isn't the SDK's stdio either: usb_dev.c runs TinyUSB on core 1 (a CDC port for the console, the card as a drive),
 # and the console reaches it through a ring that never blocks (what doesn't fit is dropped, as
-# PICO_STDIO_USB_STDOUT_TIMEOUT_US=0 did). The 1200 baud reboot into BOOTSEL is kept; picotool's reset interface isn't.
+# PICO_STDIO_USB_STDOUT_TIMEOUT_US=0 did). The 1200 baud reboot into BOOTSEL is kept, and usb_dev.c has picotool's reset interface too.
 pico_enable_stdio_usb(fmx_addon 0)
 # the console's 'd' / 'c' keys flip the switches by hand, with no knock: bring-up only, so off unless asked for
 option(FMX_CONSOLE_SWITCHES "console keys d / c flip the switches without a knock" OFF)

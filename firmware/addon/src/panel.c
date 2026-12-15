@@ -82,6 +82,10 @@ static void data(const uint8_t *p, unsigned n)
 
 void panel_fill(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t c)
 {
+    if (x1 >= PANEL_MEM_W)                 /* clipped to the ST7789's frame memory: a wild FILL (0..65535) would hold */
+        x1 = PANEL_MEM_W - 1u;             /* the bus loop for seconds and the watchdog would reset the board */
+    if (y1 >= PANEL_MEM_H)
+        y1 = PANEL_MEM_H - 1u;
     if (x1 < x0 || y1 < y0)
         return;
     uint8_t ca[4] = {(uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1};

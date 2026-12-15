@@ -75,6 +75,18 @@ typedef struct {
 void lp_init(lp_t *p, const lp_hw_t *hw);
 void lp_byte(lp_t *p, bool dc, uint8_t b);
 void lp_deselect(lp_t *p);
+void lp_resync(lp_t *p);
+/* lcd_bus.c's question before arming a reply: is it too late (the read selection begun, or come and gone)? markers:
+ * selections that ended since the reply was made; sel_bytes: bytes heard in the selection going on now; cs_idle: CS
+ * high now. The op's own selection ends at most once after its reply is made; anything after that is the read. */
+static inline bool lp_arm_late(unsigned markers, unsigned sel_bytes, bool cs_idle)
+{
+    if (markers == 0)
+        return false;                      /* still in the op's own selection (or it ended and nothing since) */
+    if (markers >= 2u)
+        return true;                       /* a whole selection after the op's: the read came and went */
+    return sel_bytes > 0 || !cs_idle;      /* the op's selection over, and the next (the read) already begun */
+}               /* bytes were lost (the receive ring ran over): an op in progress is dropped */
 /* the reply for the next read selection (FMX_SYNC, then its bytes), or 0 */
 const uint8_t *lp_reply(lp_t *p, unsigned *len);
 void lp_reply_sent(lp_t *p);

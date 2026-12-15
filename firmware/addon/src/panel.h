@@ -1,6 +1,9 @@
 /* The ST7789V on SPI0 (through U8's B side), for display mode: what the FM-1 sends is passed on, and fills are drawn
  * here. Core 0. */
 #pragma once
+
+#define PANEL_MEM_W 240u                   /* the ST7789V's frame memory, 240 x 320 (the FM-1 shows 240 x 240 of it) */
+#define PANEL_MEM_H 320u
 #include <stdbool.h>
 #include <stdint.h>
 

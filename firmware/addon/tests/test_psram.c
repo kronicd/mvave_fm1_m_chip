@@ -264,6 +264,17 @@ int main(void)
             ;
         CHECK(t.errors == 1 && t.first_bad == 0x123454u && t.expect == w && t.got == (w ^ 0x00010000u),
               "a flipped bit: %u errors at %x (%08x vs %08x)", t.errors, t.first_bad, t.expect, t.got);
+        /* while it runs, the test holds the whole arena: a LOAD or a recording posted meanwhile finds no room (it
+         * was overwritten); it starts only on an empty arena, and gives it back empty */
+        psram_reset();
+        CHECK(psram_test_begin(&t) && psram_used() == psram_size() && psram_alloc(64, 4) == 0,
+              "running: the arena all the test's (%u used), no allocation", (unsigned)psram_used());
+        while (!psram_test_step(&t, 65536u))
+            ;
+        CHECK(psram_used() == 0 && psram_alloc(64, 4) != 0, "done: the arena empty again");
+        CHECK(!psram_test_begin(&t) && t.done && psram_used() == 64u, "not over data already there (%u used)",
+              (unsigned)psram_used());
+        psram_reset();
     }
 
     free(host_window);

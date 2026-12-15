@@ -29,7 +29,7 @@
 typedef struct {
     uint32_t divisor;                  /* QMI M1 TIMING.CLKDIV: the PSRAM clock = sys / divisor */
     uint32_t hz;                       /* what that is */
-    uint32_t rxdelay;                  /* TIMING.RXDELAY, in sys clocks */
+    uint32_t rxdelay;                  /* TIMING.RXDELAY, in half sys clocks */
     uint32_t max_select;               /* TIMING.MAX_SELECT, units of 64 sys clocks: CE# low <= tCEM */
     uint32_t min_deselect;             /* TIMING.MIN_DESELECT, sys clocks (on top of the divisor's half cycle): >= tCPH */
 } psram_timing_t;
@@ -65,5 +65,6 @@ typedef struct {
     bool done;
 } psram_test_t;
 
-void psram_test_begin(psram_test_t *t);
+bool psram_test_begin(psram_test_t *t);       /* false: no PSRAM, or the arena is in use. While it runs the test holds
+                                               * the whole arena (psram_used() == psram_size()); done, it's empty */
 bool psram_test_step(psram_test_t *t, uint32_t budget_bytes);  /* true once done */

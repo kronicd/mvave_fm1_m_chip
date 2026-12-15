@@ -28,13 +28,15 @@ static uint32_t ring[RING_WORDS] __attribute__((aligned(RING_WORDS * 4u)));
 static int rx_ch = -1, tx_ch = -1;
 static uint tx_offset;
 static uint32_t rd;                        /* the next word to read, as a running count */
-static uint64_t written;                   /* words the DMA has written, a running count */
+static uint32_t written;                   /* words the DMA has written, a running count (the same width as rd: only
+                                            * the difference counts, and it wraps with it; a 64-bit count against a
+                                            * 32-bit rd saw an overrun at every poll once past 2^32 words) */
 static uint32_t last_idx;
 static uint32_t overruns, late_replies;
 static lp_t proto;
 static bool tx_armed;
 static bool arm_in_sel;                    /* armed during the op's own selection: its end isn't the read's */
-static bool marker_after_reply;            /* a selection ended since the reply was made, before lcd_tx was armed */
+static unsigned markers_after_reply;       /* selections ended since the reply was made, before lcd_tx was armed */
 static unsigned sel_bytes;                 /* bytes heard in this selection */
 static uint8_t tx_buf[1 + sizeof(fmx_audio_t) + 4];
 
@@ -162,17 +164,17 @@ static void reply_arm(void)
     unsigned n;
     const uint8_t *r = lp_reply(&proto, &n);
     if (!r) {
-        marker_after_reply = false;
+        markers_after_reply = 0;
         return;
     }
-    if (marker_after_reply && (sel_bytes > 0 || !lcd_bus_idle())) {
+    unsigned m = markers_after_reply;
+    markers_after_reply = 0;
+    if (lp_arm_late(m, sel_bytes, lcd_bus_idle())) {
         late_replies++;
         lp_reply_sent(&proto);
-        marker_after_reply = false;
         return;
     }
     arm_in_sel = sel_bytes > 0;             /* still in the op's selection: its end comes first */
-    marker_after_reply = false;
     tx_arm(r, n);
 }
 
@@ -183,10 +185,11 @@ void lcd_bus_poll(void)
     last_idx = idx;
     if (written - rd > RING_WORDS) {        /* the DMA lapped us: drop to the newest data */
         overruns++;
-        rd = (uint32_t)(written - RING_WORDS / 2u);
+        rd = written - RING_WORDS / 2u;
         sel_bytes = 0;
+        lp_resync(&proto);                  /* (bytes were lost: an op in progress mustn't take later bytes as its own) */
     }
-    while (rd != (uint32_t)written) {
+    while (rd != written) {
         uint32_t w = ring[rd & (RING_WORDS - 1u)];
         rd++;
         if (w == LP_MARKER) {
@@ -200,7 +203,7 @@ void lcd_bus_poll(void)
                     proto.reply_reading = false;    /* (a short selection that wasn't it: lcd_tx started over) */
                 }
             } else if (proto.reply_out) {
-                marker_after_reply = true;
+                markers_after_reply++;
             }
             sel_bytes = 0;
             lp_deselect(&proto);

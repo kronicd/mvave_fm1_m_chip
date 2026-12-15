@@ -300,6 +300,15 @@ void lp_deselect(lp_t *p)
     apply_switches(p);
 }
 
+void lp_resync(lp_t *p)
+{
+    if (p->op)
+        p->st.bad_args++;               /* (counted as cut short, as a command arriving mid-op is) */
+    p->op = 0;
+    p->nargs = 0;
+    p->knock_pos = 0;
+}
+
 const uint8_t *lp_reply(lp_t *p, unsigned *len)
 {
     if (!p->reply_out)

@@ -57,7 +57,9 @@ psram_timing_t psram_timing(uint32_t sys_hz)
     if (t.divisor > 255u)
         t.divisor = 255u;
     t.hz = sys_hz / t.divisor;
-    t.rxdelay = t.divisor + (t.hz > 100000000u ? 1u : 0u);   /* the sampling point, in sys clocks: one clock of the PSRAM, more when fast */
+    t.rxdelay = t.divisor + (t.hz > 100000000u ? 1u : 0u);   /* the sampling point, in HALF sys clocks (RP2350 datasheet 12.14.3.1): divisor 2 gives 1 sys clock, half a
+                                                                 * PSRAM clock; +1 (half a sys clock more) above 100 MHz. The value is the one
+                                                                 * known to work (Pimoroni's, SparkFun's); check it on the board */
     if (t.rxdelay > 7u)
         t.rxdelay = 7u;
     uint64_t ms = (uint64_t)sys_hz * PSRAM_TCEM_NS / 64u / 1000000000u;   /* units of 64 sys clocks, rounded down: CE# low <= tCEM */
@@ -228,7 +230,7 @@ enum { T_WRITE_UC, T_VERIFY_UC, T_WRITE_C, T_VERIFY_AFTER_CLEAN, T_BYTES_WRITE, 
 static uint32_t word(uint32_t i) { return i * 0x9E3779B1u ^ 0xA5A5A5A5u; }
 static uint32_t sample_off(uint32_t k) { return (k * 131071u + 5u) % size_bytes; }
 
-void psram_test_begin(psram_test_t *t)
+bool psram_test_begin(psram_test_t *t)
 {
     t->phase = T_WRITE_UC;
     t->pos = 0;
@@ -236,7 +238,13 @@ void psram_test_begin(psram_test_t *t)
     t->first_bad = 0;
     t->expect = t->got = 0;
     t->t_us = 0;
-    t->done = size_bytes == 0;
+    t->done = true;
+    if (!size_bytes || arena_used)
+        return false;                      /* (nothing to test, or the arena is someone's) */
+    arena_used = size_bytes;               /* the whole window the test's while it runs: a LOAD or a recording posted
+                                            * meanwhile finds no room, a MEM op no range, instead of being overwritten */
+    t->done = false;
+    return true;
 }
 
 static void bad(psram_test_t *t, uint32_t off, uint32_t expect, uint32_t got)
@@ -328,6 +336,8 @@ bool psram_test_step(psram_test_t *t, uint32_t budget)
         if (t->phase >= T_DONE)
             t->done = true;
     }
+    if (t->done)
+        arena_used = 0;                    /* (the window given back, empty, as the test found it) */
     t->t_us += PSRAM_NOW_US() - t0;
     return t->done;
 }
@@ -351,7 +361,7 @@ size_t psram_available(void) { return 0; }
 void psram_trim(size_t used) { (void)used; }
 void *psram_at(uint32_t off) { (void)off; return 0; }
 uint32_t psram_off(const void *p) { (void)p; return 0; }
-void psram_test_begin(psram_test_t *t) { t->phase = 0; t->pos = t->errors = 0; t->first_bad = t->expect = t->got = 0; t->t_us = 0; t->done = true; }
+bool psram_test_begin(psram_test_t *t) { t->phase = 0; t->pos = t->errors = 0; t->first_bad = t->expect = t->got = 0; t->t_us = 0; t->done = true; return false; }
 bool psram_test_step(psram_test_t *t, uint32_t budget_bytes) { (void)budget_bytes; return t->done; }
 
 #endif

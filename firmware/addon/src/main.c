@@ -37,7 +37,9 @@
 #include "usb_dev.h"
 
 #define WATCHDOG_MS 500u                   /* panel_fill (~35 ms) is the longest the loop is away */
-#define PSRAM_TEST_SLICE 16384u            /* bytes of the PSRAM self-test per pass of the loop (~1.5 ms) */
+#define PSRAM_TEST_SLICE 256u              /* bytes of the PSRAM self-test per pass of the loop: ~23 us, from the ~1.5 ms
+                                            * estimated for 16 KiB (not measured), well under the FM-1's 50 us read
+                                            * delay, so a reply is still armed in time. Measure it on the board */
 #define CON_UART uart0
 #define CON_RING 2048u
 
@@ -239,11 +241,12 @@ static void psram_info(void)
         con_printf("  self-test running: phase %u\n", ptest.phase);
         return;
     }
-    if (psram_used()) {                    /* the self-test writes the whole window: not over what the FM-1 has put there */
-        con_printf("  self-test skipped: the arena is in use (the FM-1's data); FMX_FS_RESET first\n");
-        return;
+    fmx_fs_status_t js;
+    storage_job_status(&js);
+    if (js.state == FMX_JOB_BUSY || !psram_test_begin(&ptest)) {   /* the self-test writes the whole window: not over */
+        con_printf("  self-test skipped: the arena is in use (the FM-1's data, or a job); FMX_FS_RESET first\n");
+        return;                            /* what the FM-1 has put there (it holds the arena while it runs) */
     }
-    psram_test_begin(&ptest);
     psram_testing = true;
     con_printf("  self-test: the whole window, in slices (the bus keeps going)\n");
 }

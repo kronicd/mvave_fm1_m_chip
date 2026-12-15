@@ -336,6 +336,19 @@ static int keep_going_feed(void)
     return 1;
 }
 
+/* (a source check: the hardware code this host test can't run uses what it tests) */
+static int src_has(const char *path, const char *needle)
+{
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return -1;
+    static char buf[1 << 16];
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return strstr(buf, needle) != 0;
+}
+
 int main(void)
 {
     /* the receiver's word layout (lcd_bus.pio): bits 8..2 = data 7..1, bit 1 = D/C, bit 0 = data 0 */
@@ -1023,6 +1036,51 @@ int main(void)
                   fmx_mem_write(&io, 0, buf, 4) == FMX_E_NO_ANSWER && fmx_psram_reset(&io) == FMX_E_NO_ANSWER &&
                   fmx_rec_stop(&io, 0, 0, 5) == FMX_E_NO_ANSWER,
               "not knocked: no sync byte, FMX_E_NO_ANSWER");
+    }
+
+    /* the review's fixes (2026-12-15) */
+    {
+        /* lp_arm_late: arm only if the read can't have begun. The old rule (late only with a marker AND the next
+         * selection going) armed when a whole selection, the read, had come and gone: lcd_tx then drove J12-2 in
+         * the next, unrelated selection */
+        CHECK(!lp_arm_late(0, 3, false), "in the op's own selection (CS low): arm, its end comes first");
+        CHECK(!lp_arm_late(0, 0, true), "nothing since: arm");
+        CHECK(!lp_arm_late(1, 0, true), "the op's selection ended, nothing since: arm");
+        CHECK(lp_arm_late(1, 1, false), "the next selection (the read) begun: late");
+        CHECK(lp_arm_late(1, 0, false), "CS low again, no byte yet: late");
+        CHECK(lp_arm_late(2, 0, true), "a whole selection after the op's (the read, come and gone), CS high: late");
+        CHECK(lp_arm_late(5, 0, true), "several: late");
+
+        /* lp_resync: after the ring ran over, an op in progress takes no later bytes as its arguments */
+        reset();
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        bus_select();
+        bus_byte(false, FMX_OP_FILL);              /* FILL wants 10 bytes */
+        bus_byte(true, 1);
+        bus_byte(true, 2);
+        uint32_t bad0 = eng.st.bad_args;
+        lp_resync(&eng);                           /* (lcd_bus.c: the DMA lapped it, bytes lost) */
+        unsigned fills0 = hwm.fills;
+        for (unsigned i = 0; i < 10; i++)
+            bus_byte(true, 0x55);                  /* the bytes after the gap: not the FILL's */
+        bus_deselect();
+        CHECK(eng.op == 0 && hwm.fills == fills0 && eng.st.bad_args == bad0 + 1u,
+              "the op dropped at the gap, not run with spliced data (fills %u, cut %u)", hwm.fills - fills0,
+              (unsigned)(eng.st.bad_args - bad0));
+
+        /* lcd_bus.c's counters: 32 bits both (only the difference counts). With a 64-bit written and a 32-bit rd,
+         * past 2^32 words every poll saw an overrun */
+        uint32_t rd32 = 0xFFFFFF00u, wr32 = 0xFFFFFF00u;
+        wr32 += 0x200u;                            /* across 2^32 */
+        CHECK(wr32 - rd32 == 0x200u && !(wr32 - rd32 > 4096u), "32-bit counters across the wrap: 512 waiting");
+        uint64_t wr64 = 0xFFFFFF00ull + 0x200u;
+        CHECK(wr64 - rd32 == 0x200u, "(the 64-bit count against the 32-bit rd: fine until rd wraps)");
+        rd32 += 0x200u;                            /* rd wraps to 0x100; written, 64-bit, doesn't */
+        CHECK(wr64 - rd32 > 4096u, "...then it isn't: %llu 'waiting' (the old bug)", (unsigned long long)(wr64 - rd32));
+        CHECK(src_has("../src/lcd_bus.c", "static uint32_t written;") == 1, "lcd_bus.c's written is 32 bits");
+        CHECK(src_has("../src/lcd_bus.c", "lp_arm_late(m, sel_bytes, lcd_bus_idle())") == 1 &&
+                  src_has("../src/lcd_bus.c", "lp_resync(&proto);") == 1,
+              "lcd_bus.c uses lp_arm_late and lp_resync");
     }
 
     printf("test_lcdproto: %d checks, ", checks);
