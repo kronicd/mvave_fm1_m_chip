@@ -16,9 +16,9 @@
 
 #define PDM_FIR_TAPS 96u
 #define PDM_PCM_SAMPLES 4096u                     /* the decoded ring: ~93 ms */
-/* The mic's power-up time is 6-20 ms, its wake from sleep (CLK starting) under 10 ms (datasheet): 20 ms of samples
- * thrown away at each start */
-#define PDM_DISCARD 883u                          /* 20 ms at 44117.647 Hz (882.35) */
+/* The mic's power-up time is 6-20 ms, its wake-up from sleep (CLK starting) 20 ms at most, a mode change 10 ms at most
+ * (datasheet): 30 ms of samples thrown away at each start, 10 ms more than the worst case */
+#define PDM_DISCARD 1324u                         /* 30 ms at 44117.647 Hz (1323.5) */
 
 typedef struct {
     uint32_t hist_lo, hist_hi;                    /* stage 1's window: the last 64 bits, the newest in bit 0 */

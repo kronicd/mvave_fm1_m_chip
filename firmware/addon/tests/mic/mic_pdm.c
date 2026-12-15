@@ -299,7 +299,7 @@ int main(void)
 
     /* what mic.c sets up, which the interpreter assumes */
     CHECK(src_has("../src/mic.c", "sm_config_set_in_shift(&c, false, true, 32);") == 1, "mic.c: ISR left, autopush 32");
-    CHECK(src_has("../src/mic.c", "(128.0f * (MIC_RATE_MHZ / 1000.0f))") == 1, "mic.c: the PIO at 128 x the rate");
+    CHECK(src_has("../src/mic.c", "(128.0f * (MIC_RATE_MILLIHZ / 1000.0f))") == 1, "mic.c: the PIO at 128 x the rate");
     CHECK(src_has("../src/mic.c", "#define RING_WORDS (1u << (RING_BITS - 2u))") == 1 &&
           src_has("../src/mic.c", "#define RING_BITS 15u") == 1, "mic.c: the ring is 8192 words (RING here)");
     CHECK(src_has("../src/mic.c", "pdm_decode(&pdm, ring, RING_WORDS, w_words, w_words - pdm.r_words > 2u * 512u ? "
@@ -340,7 +340,7 @@ int main(void)
     run(N, ~0u, 0, ~0u, 0);
     unsigned got = seq_next;
     CHECK(decoded >= N - 8 && decoded <= N, "decoded as it came (%u of %u)", decoded, N);
-    CHECK(got == decoded - PDM_DISCARD, "the first %u (20 ms) thrown away: %u handed out of %u", PDM_DISCARD, got,
+    CHECK(got == decoded - PDM_DISCARD, "the first %u (30 ms) thrown away: %u handed out of %u", PDM_DISCARD, got,
           decoded);
     CHECK(P.dc_shift == DC_SLOW, "the DC block back to its slow pole after the start-up");
     CHECK(seq_gaps == 0 && overruns == 0 && P.dropped == 0, "no gaps, no overruns (%u, %u, %u)", seq_gaps, overruns,

@@ -273,8 +273,8 @@ nothing, but the line floats while CLK is high and whenever the mic sleeps, and 
 one bit a CLK into a 32 KiB DMA ring. Core 0 turns 64 bits into a sample: a sinc⁴ filter by 16 (byte tables), a
 96-tap low-pass by 4 (flat to 16 kHz, −6 dB at 20 kHz, 70 dB down from 24 kHz), and a 7 Hz DC block, about 15% of
 core 0 while the mic runs. Full scale is the old 24-bit word's, so the FM-1's gain shift is unchanged. The mic
-needs up to 20 ms after its supply comes up (its power-up time, 6–20 ms) and under 10 ms to wake when CLK starts
-(its mode-change time), so the first 20 ms of samples after each start are thrown away; with CLK stopped (the PIO
+needs up to 20 ms after its supply comes up (its power-up time, 6–20 ms) and up to 20 ms to wake when CLK starts
+(its wake-up time; a mode change is 10 ms at most), so the first 30 ms of samples after each start are thrown away; with CLK stopped (the PIO
 off, CLK low: under 50 kHz) it sleeps, at 1 µA. The pins: CLK on GPIO9, DATA on GPIO11; GPIO10 (the old WS) is free.
 
 It sits by the card socket and hears through the case's bottom wall:

@@ -15,6 +15,7 @@
 #include "hardware/clocks.h"
 #include "hardware/dma.h"
 #include "hardware/pio.h"
+#include "pico/time.h"
 #include "pdm.h"
 #include "pdm_rx.pio.h"
 #include "pins.h"
@@ -34,6 +35,9 @@ static uint offset;
 static bool running;
 static uint32_t last_idx;                  /* the DMA's write index at the last poll, in words */
 static uint64_t w_words;                   /* words written since start */
+static uint64_t last_us;                   /* the time of the last poll: a lap the write index can't show (a poll
+                                            * more than a ring, ~93 ms, late) is counted from the clock */
+#define RING_HALF_US 46000u                /* half the ring's time: checked past this, a lap rounds out clearly */
 
 void mic_init(void)
 {
@@ -52,7 +56,7 @@ void mic_start(unsigned gain_shift)
 {
     if (running)
         mic_stop();
-    pdm_start(&pdm, gain_shift);           /* (the first 20 ms are thrown away: the mic's wake, < 10 ms; power-up 6-20) */
+    pdm_start(&pdm, gain_shift);           /* (the first 30 ms are thrown away: the mic's wake-up and power-up, 20 at most) */
 
     pio_sm_config c = pdm_rx_program_get_default_config(offset);
     sm_config_set_sideset_pins(&c, PIN_MIC_CLK);
@@ -62,7 +66,7 @@ void mic_start(unsigned gain_shift)
     /* clk / 128 = the sample rate (CLK = clk / 2, 64 bits a sample). 150 MHz / (128 x 26.5625) = 44117.647 Hz =
      * 24 MHz / 544, the FM-1's rate. (The fractional divider makes CLK's half periods 26 or 27 system clocks: 3.7%
      * jitter, a few ns, well inside the mic's 1.1-4.8 MHz) */
-    float div = (float)clock_get_hz(clk_sys) / (128.0f * (MIC_RATE_MHZ / 1000.0f));
+    float div = (float)clock_get_hz(clk_sys) / (128.0f * (MIC_RATE_MILLIHZ / 1000.0f));
     sm_config_set_clkdiv(&c, div);
     pio_sm_init(MIC_PIO, MIC_SM, offset, &c);
 
@@ -77,6 +81,7 @@ void mic_start(unsigned gain_shift)
 
     last_idx = 0;
     w_words = 0;
+    last_us = time_us_64();
     running = true;
     pio_sm_set_enabled(MIC_PIO, MIC_SM, true);
 }
@@ -99,8 +104,16 @@ void mic_poll(void)
     if (!running)
         return;
     uint32_t idx = (uint32_t)((dma_hw->ch[dma_ch].write_addr - (uintptr_t)ring) / 4u) % RING_WORDS;
-    w_words += (idx - last_idx) % RING_WORDS;
+    uint32_t delta = (idx - last_idx) % RING_WORDS;
+    uint64_t now = time_us_64();
+    if (now - last_us > RING_HALF_US) {    /* away long enough that the DMA may have lapped: whole laps from the clock */
+        uint64_t expect = (now - last_us) * (2u * (uint64_t)MIC_RATE_MILLIHZ) / 1000000000u;
+        if (expect > delta)
+            delta += (uint32_t)((expect - delta + RING_WORDS / 2u) / RING_WORDS) * RING_WORDS;
+    }
+    w_words += delta;
     last_idx = idx;
+    last_us = now;
     pdm_decode(&pdm, ring, RING_WORDS, w_words, w_words - pdm.r_words > 2u * 512u ? MIC_CHUNK_BEHIND : MIC_CHUNK);
 }
 

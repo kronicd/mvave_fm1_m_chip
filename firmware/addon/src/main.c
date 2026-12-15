@@ -289,11 +289,14 @@ static void console_task(void)
         con_printf("trace %s\n", trace ? "on" : "off");
         break;
     case 'm':
-        if (mic_running())
+        if (p->rec_mic)                    /* (a recording owns the mic, as for the FM-1's MIC_START / MIC_STOP) */
+            con_printf("mic: a recording has it\n");
+        else if (mic_running())
             mic_stop();
         else
             mic_start(0);
-        con_printf("mic %s\n", mic_running() ? "on" : "off");
+        if (!p->rec_mic)
+            con_printf("mic %s\n", mic_running() ? "on" : "off");
         break;
     case 'a': {                            /* a few samples, to see the mic is alive */
         int16_t s[16];

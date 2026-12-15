@@ -11,7 +11,7 @@ second processor with 8 MB of memory, a microphone, and a spare-pin expansion po
 
 ## Warning
 
-***The hardware and corresponding firmwware has not yet been tested. Do not order PCBs at the moment unless you understand the associated risks.***
+***The hardware and corresponding firmware has not yet been tested. Do not order PCBs at the moment unless you understand the associated risks.***
 
 ## Status
 

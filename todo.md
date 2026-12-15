@@ -11,7 +11,7 @@ design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the 
   reviewed). Placement corrections for JLCPCB worked out and
   checked by hand (L1's polarity, D1's cathode). Not ordered.
 - **RP2354 firmware:** builds for the board and a Pico 2; host tests pass (the protocol engine against the FM-1's
-  client and sample code, the mic's I2S). Nothing has run on hardware.
+  client and sample code, the mic's PDM decoding). Nothing has run on hardware.
 - **FM-1 firmware:** none uses the addon yet. `firmware/common/` has the client and an example.
 
 ## The board
@@ -52,7 +52,7 @@ Start on a Pico 2 wired to an FM-1 (`firmware/addon/README.md`, "Bring-up on a P
       blank, and held in reset.
 - [ ] The knock and the ops from FM-1 firmware; the bus at the FM-1's clocks (12 MHz on the card path).
 - [ ] The switches: SEL_LCD / SEL_SD handovers with the bus idle, and back.
-- [ ] The mic: real samples; the I2S timing at 2.8 MHz; R40 on SD.
+- [ ] The mic: real samples; the PDM timing at 2.8 MHz; R40 on SD.
 - [ ] Card-detect polarity: `CARD_DET_PRESENT_LEVEL` against the TF-01A socket.
 - [ ] Power: the current on J12-7, idle and with the card writing (`human_todo.md`).
 - [ ] The 2 ms crystal wait (`boards/fmx_addon.h`): clean starts at power-up, several units, cold and warm.
