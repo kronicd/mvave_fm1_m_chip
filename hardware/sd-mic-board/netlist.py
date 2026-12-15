@@ -158,7 +158,13 @@ PARTS = [
      {"1": "Q3_G", "2": "3V3", "3": "3V3_FB"}),                       # (G, S on the board's rail, D on the FM-1's)
     R("R70", "100k", "Q3_G", "3V3", "power"),
     ("Q4", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "power",
-     {"1": "3V3_FB", "2": "GND", "3": "Q3_G"}),                       # (G senses the FM-1's 3.3 V, S, D)
+     {"1": "Q4_G", "2": "GND", "3": "Q3_G"}),                         # (G senses the FM-1's 3.3 V, S, D)
+    # The latch (2026-12-15 review): Q4 sensing 3V3_FB alone, Q3 held itself on once the tab's USB 3.3 V was on the
+    # rail (3V3_FB is Q3's own drain, and a MOSFET conducts both ways), so a switched-off FM-1 stayed fed through
+    # J12-7. Now Q4's gate comes from 3V3_FB through R71, and the tab's Q5 pulls it down (through the cable's J6-5,
+    # was a ground) whenever the tab's own 3.3 V (U7's output, which nothing on the board can drive) is up: with USB in,
+    # Q3 is off and the board runs from USB; with it out, Q3 is as before. sim/fm1_diode.sh checks it.
+    R("R71", "10k", "3V3_FB", "Q4_G", "power"),
     C("C3", "10uF", "3V3", "GND", "power"),
     T("TP5", "GND", "GND", "power"),
     ("#FLG01", "power:PWR_FLAG", "PWR_FLAG", "", "", "power", {"1": "GND"}),
@@ -267,14 +273,14 @@ PARTS = [
     # opposite ends, so J6's contact n meets J5's contact 11 - n. J5 is wired by place for that (2026-12-14: it was
     # contact n to contact n, which would have put 3V3 on SWDIO).
     ("J5", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT, "C2856816",
-     "tab", {"1": "TAB_GND", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_GND",
+     "tab", {"1": "TAB_GND", "2": "TAB_SWDIO", "3": "TAB_SWCLK", "4": "TAB_RUN", "5": "TAB_BOOTSEL", "6": "TAB_Q4_G",
              "7": "TAB_DP", "8": "TAB_DM", "9": "TAB_3V3", "10": "TAB_GND", "MP": "TAB_GND"}),
     T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
     # the board's end of the cable
     ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
-     "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
+     "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "Q4_G", "6": "BOOTSEL",
                          "7": "RUN", "8": "SWCLK", "9": "SWDIO", "10": "GND", "MP": "GND"}),
     # The expansion socket: spare RP2354 pins for add-ons. Pins: 1 GND, 2 3V3, 3 GPIO28 / ADC2, 4 GPIO17, 5 GPIO16,
     # 6 GPIO15, 7 GPIO14, 8 GPIO13, 9 GPIO12, 10 GND. GPIO12 / 13 and 16 / 17 are UART0 or I2C0, GPIO14 / 15 I2C1 or
@@ -327,6 +333,10 @@ PARTS = [
      {"1": "TAB_Q2_G", "2": "TAB_GND", "3": "TAB_Q1_G"}),            # (G, S, D)
     R("R18", "10k", "TAB_VBUS", "TAB_Q2_G", "tab"),
     R("R19", "100k", "TAB_Q2_G", "TAB_GND", "tab"),
+    # Q5 (2026-12-15): holds the board's Q4 off (so Q3 off) while U7's 3.3 V is up, through the cable's J5-6 (the
+    # board's J6-5, Q4_G): the board never runs from both, and Q3 can't latch on from the tab's supply (netlist Q4)
+    ("Q5", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "tab",
+     {"1": "TAB_3V3_USB", "2": "TAB_GND", "3": "TAB_Q4_G"}),          # (G on U7's output, S, D to the cable)
 
     # --- The card, in SPI mode behind U9 (the FM-1's by default, the RP2354's on request) --------------------------
     ("J1", "Connector:Micro_SD_Card_Det1", "TF-01A push-push", "sdboard:TF-SMD_TF-01A", "C91145", "card",
