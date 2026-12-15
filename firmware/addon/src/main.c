@@ -395,7 +395,11 @@ int main(void)
     gpio_init(PIN_LED);
     gpio_set_dir(PIN_LED, true);
     gpio_init(PIN_CARD_DET);
-    gpio_set_dir(PIN_CARD_DET, false);     /* R26 is its pull-up */
+    gpio_set_dir(PIN_CARD_DET, false);
+    gpio_pull_up(PIN_CARD_DET);            /* R26 (47k) is its pull-up; the pad resets with its PULL-DOWN on (PDE = 1,
+                                            * which gpio_init leaves), and that ~50k against R26 put an open switch near
+                                            * mid-rail (issue #2). The internal pull-up instead: with R26, or without it
+                                            * on a Pico 2 */
     panel_init();
     mic_init();
     bool psram = psram_init();             /* before core 1: it takes the QMI for a moment */
