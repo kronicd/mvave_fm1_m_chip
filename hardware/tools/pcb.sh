@@ -12,12 +12,17 @@ set -e
 DIR=$(cd "$1" && pwd)
 NAME=$(basename "$DIR")
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-APP=${KICAD:-/Applications/KiCad/KiCad.app}
-KIPY="$APP/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
-CLI="$APP/Contents/MacOS/kicad-cli"
+if [ "$(uname -s)" = Linux ] && [ -z "${KICAD:-}" ]; then   # (as fab.sh: the distribution's KiCad)
+    CLI=$(command -v kicad-cli || true)
+    KIPY=python3                                 # (KiCad's pcbnew module, from the system's Python)
+else
+    APP=${KICAD:-/Applications/KiCad/KiCad.app}
+    KIPY="$APP/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
+    CLI="$APP/Contents/MacOS/kicad-cli"
+fi
 FREEROUTING=${FREEROUTING:-$ROOT/.toolchain/freerouting/freerouting.jar}
 JAVA=${JAVA:-$(ls -d "$ROOT"/.toolchain/freerouting/jre*/Contents/Home/bin/java "$ROOT"/.toolchain/freerouting/jre*/bin/java 2>/dev/null | head -1)}
-[ -x "$KIPY" ] || { echo "pcb: no KiCad Python at $KIPY (set KICAD)"; exit 2; }
+command -v "$KIPY" >/dev/null || { echo "pcb: no KiCad Python at $KIPY (set KICAD)"; exit 2; }
 [ -f "$FREEROUTING" ] && [ -x "$JAVA" ] || { echo "pcb: no Freerouting / java (sh .toolchain/fetch.sh pcb, or set FREEROUTING and JAVA)"; exit 2; }
 quiet() { grep -v 'wxApp\|Fontconfig' || true; }
 step() { r=0; (cd "$DIR" && "$KIPY" layout_pcb.py "$1" > "$DIR/.pcb_$1.log" 2>&1) || r=$?; quiet < "$DIR/.pcb_$1.log"; rm -f "$DIR/.pcb_$1.log"; [ $r = 0 ] || { echo "pcb: $1 failed"; exit 1; }; }

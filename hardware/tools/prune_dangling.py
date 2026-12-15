@@ -24,7 +24,10 @@ import tempfile
 
 import pcbnew
 
-CLI = os.path.join(os.environ.get("KICAD", "/Applications/KiCad/KiCad.app"), "Contents/MacOS/kicad-cli")
+if sys.platform == "linux" and not os.environ.get("KICAD"):     # (as netcheck.py: the distribution's KiCad)
+    CLI = "kicad-cli"
+else:
+    CLI = os.path.join(os.environ.get("KICAD", "/Applications/KiCad/KiCad.app"), "Contents/MacOS/kicad-cli")
 SLIVER = 0.1                                        # mm
 
 

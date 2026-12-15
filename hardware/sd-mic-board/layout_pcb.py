@@ -39,8 +39,12 @@ from netlist import BOARD_ONLY                   # noqa: E402  (parts that are c
 NAME = os.path.basename(HERE)
 PCB = os.path.join(HERE, NAME + ".kicad_pcb")
 APP = os.environ.get("KICAD", "/Applications/KiCad/KiCad.app")
-KICAD_FP = os.path.join(APP, "Contents/SharedSupport/footprints")
-CLI = os.path.join(APP, "Contents/MacOS/kicad-cli")
+if sys.platform == "linux" and not os.environ.get("KICAD"):     # (as netcheck.py: the distribution's KiCad)
+    KICAD_FP = "/usr/share/kicad/footprints"
+    CLI = "kicad-cli"
+else:
+    KICAD_FP = os.path.join(APP, "Contents/SharedSupport/footprints")
+    CLI = os.path.join(APP, "Contents/MacOS/kicad-cli")
 MM = pcbnew.FromMM
 
 
