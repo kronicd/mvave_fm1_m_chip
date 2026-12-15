@@ -6,14 +6,20 @@
  *
  * Debug console: on USB (CDC serial, through the tab's cable: works while the board is in the FM-1 and running) and on
  * UART0 (GPIO0 / GPIO1, TP16 / TP17, 115200). 'h' lists the commands. Its output goes through a ring that the main
- * loop empties as fast as the UART takes it (USB: whatever fits, the rest dropped), so it can never hold up the bus:
- * a message that doesn't fit is dropped whole.
+ * loop empties as fast as the UART takes it (USB: into usb_dev.c's ring, whatever fits, the rest dropped), so it can
+ * never hold up the bus: a message that doesn't fit is dropped whole.
  *
- * The watchdog (WATCHDOG_MS) resets the chip if the main loop stops: the switches' pull-downs then put the board back
- * on the FM-1's side (m-card). FMX_CONSOLE_SWITCHES (off) adds 'd' / 'c': switches flipped by hand, with no knock.
+ * Core 1 runs the storage side (storage.c, sd_board.c: the card when the FM-1 hands it over, FatFs) and TinyUSB
+ * (usb_dev.c: the console's USB port and the card as a USB drive), so a card's busy, a slow init or a USB transfer
+ * never holds up the bus poll here. Core 0 only posts requests to it and reads what it published. The PSRAM (psram.c)
+ * is set up before core 1 starts.
+ *
+ * The watchdog (WATCHDOG_MS) resets the chip if the main loop stops, or if core 1 has been silent for STO_STALL_MS:
+ * the switches' pull-downs then put the board back on the FM-1's side (m-card). FMX_CONSOLE_SWITCHES (off) adds 'd' / 'c': switches flipped by hand, with no knock.
  */
 #include <stdarg.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
@@ -22,10 +28,16 @@
 #include "lcd_bus.h"
 #include "mic.h"
 #include "panel.h"
+#include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "pins.h"
+#include "psram.h"
+#include "sd_board.h"
+#include "storage.h"
+#include "usb_dev.h"
 
 #define WATCHDOG_MS 500u                   /* panel_fill (~35 ms) is the longest the loop is away */
+#define PSRAM_TEST_SLICE 16384u            /* bytes of the PSRAM self-test per pass of the loop (~1.5 ms) */
 #define CON_UART uart0
 #define CON_RING 2048u
 
@@ -60,8 +72,8 @@ static void con_printf(const char *fmt, ...)
         con_buf[con_w++ % CON_RING] = tmp[i];
 }
 
-/* the UART takes what its FIFO has room for (32 bytes, then it drains at 115200); USB gets the same bytes, and drops
- * them when its host isn't reading (PICO_STDIO_USB_STDOUT_TIMEOUT_US is 0) */
+/* the UART takes what its FIFO has room for (32 bytes, then it drains at 115200); USB gets the same bytes (usb_dev.c's
+ * ring: core 1 sends them, and drops them when no host has the port open) */
 static void con_pump(void)
 {
     char out[32];
@@ -72,14 +84,14 @@ static void con_pump(void)
         out[n++] = ch;
     }
     if (n)
-        stdio_put_string(out, (int)n, false, false);
+        (void)usb_con_write(out, n);
 }
 
 static int con_getc(void)
 {
     if (uart_is_readable(CON_UART))
         return (int)uart_get_hw(CON_UART)->dr & 0xFF;
-    return getchar_timeout_us(0);
+    return usb_con_getc();
 }
 
 /* ---- the hardware behind lcdproto.c ---------------------------------------------------------------------------- */
@@ -122,9 +134,17 @@ static unsigned h_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, boo
 static void h_led(void *c, unsigned m) { (void)c; led_mode = m; }
 static bool h_card_in(void *c) { (void)c; return card_in(); }
 static bool h_bus_idle(void *c) { (void)c; return lcd_bus_idle(); }
+static bool h_card_hold(void *c, bool want)
+{
+    (void)c;
+    bool free = storage_hold(want);    /* (wanted: core 1 attaches; not: it finishes, unmounts, lets go, then true) */
+    if (trace && !want && free)
+        con_printf("[fmx] card let go: U9 may go back\n");
+    return free;
+}
 
 static const lp_hw_t hw = {h_panel_byte, h_panel_end, h_panel_fill, h_set_display, h_set_card, h_mic_start,
-                           h_mic_stop, h_mic_running, h_mic_take, h_led, h_card_in, h_bus_idle, 0};
+                           h_mic_stop, h_mic_running, h_mic_take, h_led, h_card_in, h_bus_idle, h_card_hold, 0};
 
 /* ---- the LED --------------------------------------------------------------------------------------------------- */
 static void led_task(void)
@@ -164,12 +184,97 @@ static void status(void)
            (unsigned long)p->st.bad_args, (unsigned long)p->st.forwarded, (unsigned long)panel_bytes());
     con_printf("  mic: %s, %lu waiting, %lu dropped\n", mic_running() ? "on" : "off", (unsigned long)mic_level(),
            (unsigned long)mic_dropped());
+    storage_info_t si;
+    storage_get_info(&si);
+    static const char *const sto[] = {"the FM-1's", "attaching", "FatFs", "USB drive"};
+    con_printf("  card: %s; USB %s, drive %s; PSRAM %lu KiB\n", sto[si.state & 3u], usb_mounted() ? "host" : "none",
+               si.msc_up ? "up" : "down", (unsigned long)(psram_size() / 1024u));
+}
+
+/* ---- storage and PSRAM on the console -------------------------------------------------------------------------- */
+static bool listing;                       /* 'l' asked core 1 for the root directory */
+static bool psram_testing;
+static psram_test_t ptest;
+
+static void card_info(void)
+{
+    storage_info_t i;
+    storage_get_info(&i);
+    static const char *const sto[] = {"the FM-1's (U9 on its side)", "the RP2354's, attaching", "the RP2354's, FatFs",
+                                      "the RP2354's, the USB drive"};
+    static const char *const fst[] = {"none", "FAT12", "FAT16", "FAT32", "exFAT"};
+    con_printf("card: %s; socket %s\n", sto[i.state & 3u], card_in() ? "card in" : "empty");
+    if (i.state == STO_ATTACH)
+        con_printf("  last attempt: %s\n", sd_err_str((sd_err_t)i.err));
+    if (i.type)
+        con_printf("  %s, %lu sectors (%lu MiB), CID %.2s %.5s\n", sd_type_str((sd_type_t)i.type),
+                   (unsigned long)i.sectors, (unsigned long)(i.sectors / 2048u), (const char *)i.cid + 1,
+                   (const char *)i.cid + 3);
+    if (i.state == STO_FATFS)
+        con_printf("  FatFs: %s (result %d), cluster %lu sectors\n", fst[i.fs_type <= 4 ? i.fs_type : 0], i.fs_err,
+                   (unsigned long)i.cluster_sectors);
+    con_printf("  USB: host %s, drive %s%s%s; %lu sectors read, %lu written for it\n", i.usb_host ? "there" : "none",
+               i.msc_up ? "up" : "down", i.msc_enabled ? "" : " (off: 'u')", i.ejected ? " (ejected)" : "",
+               (unsigned long)i.msc_reads, (unsigned long)i.msc_writes);
+    con_printf("  sd: %lu blocks read, %lu written, %lu CRC retries, %lu errors, %lu attaches\n",
+               (unsigned long)i.n_reads, (unsigned long)i.n_writes, (unsigned long)i.n_crc_retries,
+               (unsigned long)i.n_errors, (unsigned long)i.attaches);
+}
+
+static void psram_info(void)
+{
+    if (!psram_size()) {
+        con_printf("PSRAM: none found%s\n",
+#ifdef RASPBERRYPI_PICO2
+                   " (a Pico 2 build has none)"
+#else
+                   " (no ID 0D/5D on GPIO8's CS1)"
+#endif
+        );
+        return;
+    }
+    con_printf("PSRAM: %lu KiB at %08lx, %lu MHz; arena %lu used, %lu free\n", (unsigned long)(psram_size() / 1024u),
+               (unsigned long)PSRAM_BASE, (unsigned long)(psram_hz() / 1000000u), (unsigned long)psram_used(),
+               (unsigned long)psram_available());
+    if (psram_testing) {
+        con_printf("  self-test running: phase %u\n", ptest.phase);
+        return;
+    }
+    psram_test_begin(&ptest);
+    psram_testing = true;
+    con_printf("  self-test: the whole window, in slices (the bus keeps going)\n");
+}
+
+static void storage_console_task(void)
+{
+    const char *text;
+    if (listing) {
+        int r = storage_list_poll(&text);
+        if (r) {
+            listing = false;
+            while (*text) {                /* a line at a time (con_printf takes 255 bytes at most) */
+                const char *nl = strchr(text, '\n');
+                int n = nl ? (int)(nl - text) : (int)strlen(text);
+                con_printf("%.*s\n", n, text);     /* (one that doesn't fit the ring is dropped, as any) */
+                text += n + (nl ? 1 : 0);
+            }
+        }
+    }
+    if (psram_testing && psram_test_step(&ptest, PSRAM_TEST_SLICE)) {
+        psram_testing = false;
+        if (ptest.errors)
+            con_printf("PSRAM self-test: %lu errors, first at +%06lx (wrote %08lx, read %08lx)\n",
+                       (unsigned long)ptest.errors, (unsigned long)ptest.first_bad, (unsigned long)ptest.expect,
+                       (unsigned long)ptest.got);
+        else
+            con_printf("PSRAM self-test: passed (%lu ms)\n", (unsigned long)(ptest.t_us / 1000u));
+    }
 }
 
 static void console_task(void)
 {
     int c = con_getc();
-    if (c == PICO_ERROR_TIMEOUT)
+    if (c < 0)
         return;
     lp_t *p = lcd_bus_proto();
     switch (c) {
@@ -205,10 +310,14 @@ static void console_task(void)
         sw_set_display(p->display);
         con_printf("display -> %s\n", p->display ? "RP2354" : "FM-1");
         break;
-    case 'c':
-        p->card = p->sw_card = !p->card;
-        sw_set_card(p->card);
-        con_printf("card -> %s\n", p->card ? "RP2354" : "FM-1");
+    case 'c':                              /* (going back waits for storage to let go, as an FMX_OP_CARD 0 does) */
+        if (!p->card) {
+            p->card = p->sw_card = true;
+            sw_set_card(true);
+        } else {
+            p->card = false;               /* lp_tick flips U9 once storage_hold says the card is free */
+        }
+        con_printf("card -> %s\n", p->card ? "RP2354" : "FM-1 (once let go)");
         break;
 #endif
     case 'f':                              /* a test fill, in display mode */
@@ -219,13 +328,35 @@ static void console_task(void)
             con_printf("not in display mode (FMX_OP_DISPLAY)\n");
         }
         break;
+    case 'k':                              /* the card: who has it, what it is */
+        card_info();
+        break;
+    case 'l':                              /* the card's root directory (FatFs, on core 1) */
+        if (listing)
+            con_printf("still listing\n");
+        else if (storage_list_start())
+            listing = true;
+        else
+            con_printf("no filesystem mounted here (the card: 'k')\n");
+        break;
+    case 'u': {                            /* the USB drive on / off (off: FatFs has the card) */
+        storage_info_t i;
+        storage_get_info(&i);
+        storage_msc_enable(!i.msc_enabled);
+        con_printf("USB drive %s\n", i.msc_enabled ? "off" : "on");
+        break;
+    }
+    case 'p':                              /* PSRAM: what there is, and the self-test */
+        psram_info();
+        break;
     case 'r':                              /* back to m-card mode */
         lp_release(p);                     /* the knock forgotten, the switches back at the next gap */
         con_printf("m-card mode\n");
         break;
     case 'h':
     default:
-        con_printf("s status, t trace, m mic on/off, a samples, f test fill, r m-card mode"
+        con_printf("s status, t trace, m mic on/off, a samples, f test fill, r m-card mode, k card, l list the card, "
+                   "u USB drive on/off, p PSRAM + self-test"
 #ifdef FMX_CONSOLE_SWITCHES
                    ", d display switch, c card switch"
 #endif
@@ -234,13 +365,22 @@ static void console_task(void)
     }
 }
 
+static void core1_main(void)
+{
+    usb_core1_init();                      /* TinyUSB's interrupt on this core */
+    storage_mark_started();
+    for (;;) {
+        usb_core1_task();
+        storage_step();
+    }
+}
+
 int main(void)
 {
     /* The switches first: the select lines' pull-downs already hold both on the FM-1's side, and this keeps them
      * there (m-card mode) from the first instruction. The mic's exact 44117.647 Hz assumes the default 150 MHz. */
     lcd_bus_init(&hw);
-    stdio_init_all();                      /* USB CDC (UART0 is the console's own: con_pump) */
-    uart_init(CON_UART, 115200);
+    uart_init(CON_UART, 115200);           /* (UART0 is the console's own: con_pump; USB is usb_dev.c's, on core 1) */
     gpio_set_function(PIN_UART_TX, GPIO_FUNC_UART);
     gpio_set_function(PIN_UART_RX, GPIO_FUNC_UART);
     gpio_init(PIN_LED);
@@ -249,16 +389,22 @@ int main(void)
     gpio_set_dir(PIN_CARD_DET, false);     /* R26 is its pull-up */
     panel_init();
     mic_init();
-    con_printf("\nFMX addon 2.0 (switching): m-card mode, listening%s. 'h' for the console's commands\n",
-               watchdog_caused_reboot() ? " (after a watchdog reset)" : "");
+    bool psram = psram_init();             /* before core 1: it takes the QMI for a moment */
+    storage_init(&sd_board_hw);
+    multicore_launch_core1(core1_main);
+    con_printf("\nFMX addon 2.0 (switching): m-card mode, listening%s; PSRAM %s. 'h' for the console's commands\n",
+               watchdog_caused_reboot() ? " (after a watchdog reset)" : "", psram ? "8 MiB" : "none");
     watchdog_enable(WATCHDOG_MS, true);    /* a hung loop resets the chip: the selects' pull-downs mean m-card */
 
     for (;;) {
-        watchdog_update();
+        if (!storage_stalled(to_ms_since_boot(get_absolute_time())))
+            watchdog_update();             /* (core 1 silent too long: let the watchdog have it) */
         lcd_bus_poll();
         mic_poll();
         led_task();
         console_task();
+        storage_console_task();
+        lcd_bus_poll();
         con_pump();
         lcd_bus_poll();
     }

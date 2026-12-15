@@ -31,7 +31,7 @@ static void put_reply(lp_t *p, const void *body, unsigned n)
 static uint8_t state_bits(lp_t *p)
 {
     const lp_hw_t *h = p->hw;
-    return (uint8_t)((p->display ? FMX_ST_DISPLAY : 0) | (p->card ? FMX_ST_CARD : 0) |
+    return (uint8_t)((p->display ? FMX_ST_DISPLAY : 0) | (p->sw_card ? FMX_ST_CARD : 0) |
                      (h->card_in(h->ctx) ? FMX_ST_CARD_IN : 0) | (h->mic_running(h->ctx) ? FMX_ST_MIC : 0));
 }
 
@@ -40,6 +40,9 @@ static uint8_t state_bits(lp_t *p)
 static void apply_switches(lp_t *p)
 {
     const lp_hw_t *h = p->hw;
+    bool card_free = true;
+    if (p->sw_card && h->card_hold)
+        card_free = h->card_hold(h->ctx, p->card);     /* (true while it is still wanted) */
     if (p->sw_display == p->display && p->sw_card == p->card)
         return;
     if (!h->bus_idle(h->ctx))
@@ -48,7 +51,7 @@ static void apply_switches(lp_t *p)
         p->sw_display = p->display;
         h->set_display(h->ctx, p->display);
     }
-    if (p->sw_card != p->card) {
+    if (p->sw_card != p->card && card_free) {   /* (a card going back waits until the RP2354 is done with it) */
         p->sw_card = p->card;
         h->set_card(h->ctx, p->card);
     }

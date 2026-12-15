@@ -12,6 +12,7 @@ Linux-x86_64) ENV="$TC/linux-x86_64/env.sh" ;;
 esac
 [ -f "$ENV" ] || { echo "build.sh: run sh .toolchain/fetch.sh first (again, if this checkout predates env.sh)" >&2; exit 1; }
 . "$ENV"
+[ -f "$PICO_SDK_PATH/lib/tinyusb/src/tusb.h" ] || sh "$HERE/fetch_tinyusb.sh"   # USB (once)
 
 BOARD=${1:-fmx_addon}
 OUT="$HERE/build"

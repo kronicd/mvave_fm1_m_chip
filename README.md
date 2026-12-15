@@ -28,8 +28,9 @@ firmware that knows about the addon "knocks" and hands them over. The design and
 - **Hardware:** schematic done and ERC-clean. The PCB is placed (with hand edits) and routed: DRC shows no errors
   and nothing unconnected. Not reviewed, not ordered; nothing has been built. The earlier design (the RP2354 pretending to be the SD card) is on the `pre-switching`
   branch.
-- **Firmware:** the RP2354 side builds, for the board and for a Pico 2, and passes its host tests. It has not run
-  on hardware. The PSRAM has no driver yet.
+- **Firmware:** the RP2354 side builds, for the board and for a Pico 2, and passes its host tests: the FM-1 bus
+  protocol, the mic, the card (our own SPI driver and FatFs, or a USB drive), the PSRAM, a USB console. It has not
+  run on hardware.
 - **To do before ordering:** [`human_todo.md`](human_todo.md). The longer work list is [`todo.md`](todo.md).
 
 ## Getting started

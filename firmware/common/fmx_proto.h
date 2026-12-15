@@ -36,6 +36,10 @@
  * keeps working, and FMX_OP_FILL draws on the RP2354's side. FMX_OP_DISPLAY 0 gives the panel back.
  * The card (FMX_OP_CARD 1): the card goes to the RP2354 (switch U9). Only once the FM-1 has stopped using it: the FM-1
  * must unmount first, and remount after FMX_OP_CARD 0 (the card stays in SPI mode, so no power cycle is needed).
+ * The RP2354 gives the card back only when it has finished with it: a write in hand done, its filesystem unmounted, the
+ * card idle with CRC checking off (as the FM-1 found it). That is a few ms at most (a card's busy after a block can
+ * be 250 ms): the FM-1 must not touch the card until FMX_OP_ID's state has FMX_ST_CARD clear (poll it, e.g. every
+ * 5 ms, and give up after a second or so); FMX_ST_CARD means the switch is on the RP2354's side right now.
  */
 #pragma once
 #include <stdint.h>
@@ -88,7 +92,7 @@ typedef struct {
 #define FMX_CAP_CARD 0x4u
 
 #define FMX_ST_DISPLAY 0x1u    /* the panel is the RP2354's */
-#define FMX_ST_CARD 0x2u       /* the card is the RP2354's */
+#define FMX_ST_CARD 0x2u       /* the card's switch (U9) is on the RP2354's side: still, after FMX_OP_CARD 0, until it is let go */
 #define FMX_ST_CARD_IN 0x4u    /* a card is in the socket */
 #define FMX_ST_MIC 0x8u        /* the mic is running */
 

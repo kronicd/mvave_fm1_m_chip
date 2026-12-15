@@ -10,7 +10,7 @@ on SPI1 the same way the screen and the card already do.
 | File | What |
 |---|---|
 | `fmx_proto.h` | The protocol: the knock, the ops (F0h..F8h: ID, mic start / stop / read, LED, display, fill, card, keepalive), the lease, the read selection, the reply layouts. Shared with the addon's firmware |
-| `fmx_client.h/.c` | `fmx_open` (knock and ask), `fmx_id`, `fmx_mic_start` / `stop`, `fmx_read_audio`, `fmx_led`, `fmx_display`, `fmx_fill`, `fmx_card`, `fmx_keepalive`, on six hooks (`fmx_io_t`) into the firmware's LCD driver: a command byte, data bytes, a read selection, a delay, and the slow clock |
+| `fmx_client.h/.c` | `fmx_open` (knock and ask), `fmx_id`, `fmx_mic_start` / `stop`, `fmx_read_audio`, `fmx_led`, `fmx_display`, `fmx_fill`, `fmx_card`, `fmx_card_wait`, `fmx_keepalive`, on six hooks (`fmx_io_t`) into the firmware's LCD driver: a command byte, data bytes, a read selection, a delay, and the slow clock |
 | `examples/mic_example.c` | Sample code: `fmx_mic_open` / `fmx_mic_close`, a live feed (`fmx_mic_pump` into an `fmx_ring_t`, `fmx_mic_sample` for the audio code), `fmx_mic_record` to a WAV file on the card, the display calls, and the hooks for fm1-base (device/lcd.c plus felucca-bsp's SPI1 helpers) |
 
 ## Using it
@@ -40,6 +40,9 @@ Rules:
 - Nothing else on the LCD between an op that answers (`fmx_id`, `fmx_read_audio`) and its read: `fmx_client.c` does
   them back to back.
 - The card belongs to the FM-1 unless it calls `fmx_card(&io, true)`, which it may only do with the card unmounted.
+  To take it back: `fmx_card(&io, false)`, then `fmx_card_wait(&io, 1000)` before remounting. The RP2354 finishes a
+  write in hand, unmounts its FatFs or drops its USB drive, and leaves the card idle with CRC checking off; only then
+  does the switch go back (`FMX_ST_CARD` clears). If `fmx_card_wait` returns false, don't touch the card.
 - The mic's rate is 44117.647 Hz (24 MHz / 544), the FM-1's own. A WAV holds a whole rate, so files say 44118 Hz.
 - `fmx_audio_t.h.seq` numbers every sample since the mic started; a gap means samples were lost.
 

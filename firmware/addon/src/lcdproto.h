@@ -9,7 +9,9 @@
  * reply nobody reads within FMX_REPLY_TIMEOUT_MS is dropped (lp_tick).
  * The knock is a lease: every valid op renews it, and FMX_LEASE_MS without one is as if the FM-1 had gone: lp_release.
  * The switches change only between transfers: an op (or the lease) only says which side each should be on, and
- * lp_deselect / lp_tick make it so, once bus_idle says LCD_CS is high.
+ * lp_deselect / lp_tick make it so, once bus_idle says LCD_CS is high. The card's goes back only after card_hold says
+ * the RP2354 has finished with it (it may take a few ms: a write in hand): FMX_ST_CARD (FMX_OP_ID's state) stays
+ * set until U9 has moved, so an FM-1 that wants to be sure polls it before it mounts.
  */
 #pragma once
 #include <stdbool.h>
@@ -30,6 +32,11 @@ typedef struct {
     void (*led)(void *ctx, unsigned mode);
     bool (*card_in)(void *ctx);
     bool (*bus_idle)(void *ctx);                        /* LCD_CS is high now: the switches may change */
+    /* The card's owner on the RP2354's side (storage.c), 0 = none. Called (every lp_tick, deselect and release) while U9
+     * is on the RP2354's side, with whether the card is still wanted there: true. When it isn't wanted, the answer says
+     * whether the RP2354 has let go (the write in hand finished, FatFs unmounted, the card idle, the pins released):
+     * U9 goes back only once it has. Never blocks. */
+    bool (*card_hold)(void *ctx, bool want);
     void *ctx;
 } lp_hw_t;
 

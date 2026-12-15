@@ -8,3 +8,10 @@ tests/compat/*.dSYM/
 tests/pio/lcd_bus
 tests/pio/lcd_bus.pio.h
 tests/pio/*.dSYM/
+tests/test_sd
+tests/test_storage
+tests/test_psram
+tests/*.dSYM/
+tests/*.o
+third_party/tinyusb/
+third_party/tinyusb.tmp/

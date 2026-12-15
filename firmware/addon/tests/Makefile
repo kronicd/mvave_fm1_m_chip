@@ -5,6 +5,10 @@
 #     pio    lcd_bus.pio assembled (pioasm), then run cycle by cycle in epio against a model of the FM-1 on the LCD bus
 #            (pio/lcd_bus.c): lcd_rx's words and markers, the knock at the slow clock, lcd_tx's reply, lcd_cs_watch
 #     mic    the mic's I2S receiver: i2s_rx.pio as assembled, against an ICS-43432 model, then mic.c's conversion
+#     sd     sd_spi.c against a model of an SD card in SPI mode (sdmodel.c): init, SDSC / SDHC, reads, writes, CRCs, faults
+#     storage  storage.c + diskio.c + the real FatFs (third_party/fatfs) over the same model: files, the hand-over and
+#            the hand-back rule, the USB drive's queue, one owner at a time
+#     psram  psram.c's init sequence against a mocked QMI (and a model of the APS6404L), the timing for 150 MHz
 CC ?= cc
 TOOLCHAIN := $(abspath ../../../.toolchain)
 ifeq ($(shell uname -s)-$(shell uname -m),Linux-x86_64)
@@ -17,7 +21,7 @@ PIOASM ?= pioasm
 EPIO ?=
 EPIO_LIB ?= $(EPIO)/libepio.a
 
-all: test pio mic
+all: test pio mic sd storage psram
 
 SRC = test_lcdproto.c ../src/lcdproto.c ../../common/fmx_client.c
 test_lcdproto: $(SRC) ../src/*.h ../../common/*.h ../../common/examples/mic_example.c stub/ff.h
@@ -42,7 +46,40 @@ mic:
 	  ./mic/mic_i2s; \
 	else echo "mic: skipped (needs pioasm: sh .toolchain/fetch.sh, or PIOASM=)"; fi
 
+# FatFs (ChaN's, unmodified) built with its own, quiet flags and FF_USE_MKFS for the tests' formatting
+FATFS = ../third_party/fatfs
+FFINC = -I../src -I$(FATFS)
+ff.o: $(FATFS)/ff.c $(FATFS)/ff.h ../src/ffconf.h
+	$(CC) -std=c11 -O1 -w -DFF_USE_MKFS=1 $(FFINC) -c -o $@ $<
+ffunicode.o: $(FATFS)/ffunicode.c $(FATFS)/ff.h ../src/ffconf.h
+	$(CC) -std=c11 -O1 -w $(FFINC) -c -o $@ $<
+
+test_sd: test_sd.c sdmodel.c sdmodel.h ../src/sd_spi.c ../src/sd_spi.h
+	$(CC) $(CFLAGS) -o $@ test_sd.c sdmodel.c ../src/sd_spi.c
+
+sd: test_sd
+	./test_sd
+
+STORAGE_SRC = test_storage.c sdmodel.c ../src/sd_spi.c ../src/storage.c ../src/diskio.c
+test_storage: $(STORAGE_SRC) sdmodel.h ../src/storage.h ../src/sd_spi.h ff.o ffunicode.o
+	$(CC) $(CFLAGS) $(FFINC) -o $@ $(STORAGE_SRC) ff.o ffunicode.o
+
+storage: test_storage
+	./test_storage
+
+# psram.c's QMI sequence on the host: needs the SDK's register headers (PICO_SDK_PATH, or .toolchain/pico-sdk)
+PICO_SDK_PATH ?= $(TOOLCHAIN)/pico-sdk
+SDK_REGS = $(PICO_SDK_PATH)/src/rp2350/hardware_regs/include
+SDK_STRUCTS = $(PICO_SDK_PATH)/src/rp2350/hardware_structs/include
+test_psram: test_psram.c ../src/psram.c ../src/psram.h stub/hardware/address_mapped.h
+	$(CC) $(CFLAGS) -DPSRAM_HOST_TEST=1 -Istub -I../src -I$(SDK_STRUCTS) -I$(SDK_REGS) -o $@ test_psram.c ../src/psram.c
+
+psram:
+	@if [ -f $(SDK_REGS)/hardware/regs/qmi.h ]; then $(MAKE) -s test_psram && ./test_psram; \
+	else echo "psram: skipped (needs the Pico SDK's register headers: sh .toolchain/fetch.sh, or PICO_SDK_PATH=)"; fi
+
 clean:
+	rm -rf test_sd test_sd.dSYM test_storage test_storage.dSYM test_psram test_psram.dSYM ff.o ffunicode.o
 	rm -rf test_lcdproto test_lcdproto.dSYM mic/mic_i2s mic/mic_i2s.dSYM mic/i2s_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
 
-.PHONY: all test pio mic clean
+.PHONY: all test pio mic sd storage psram clean

@@ -88,3 +88,15 @@ void fmx_card(const fmx_io_t *io, bool on)
     uint8_t v = on;
     op(io, FMX_OP_CARD, &v, 1);
 }
+
+bool fmx_card_wait(const fmx_io_t *io, unsigned timeout_ms)
+{
+    fmx_id_t id;
+    for (unsigned t = 0;; t += FMX_CARD_POLL_MS) {
+        if (fmx_id(io, &id) && !(id.state & FMX_ST_CARD))
+            return true;
+        if (t >= timeout_ms)
+            return false;
+        io->delay_us(io->ctx, FMX_CARD_POLL_MS * 1000u);
+    }
+}

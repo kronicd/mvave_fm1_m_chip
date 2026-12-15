@@ -37,6 +37,8 @@ static struct {
     unsigned npanel, panel_ends;
     unsigned fills;
     uint16_t fill[5];
+    unsigned hold_calls;
+    bool hold_want, hold_released;
 } hwm;
 
 static void m_panel_byte(void *c, bool dc, uint8_t b)
@@ -85,11 +87,19 @@ static unsigned m_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, boo
 static void m_led(void *c, unsigned m) { (void)c; hwm.led = m; }
 static bool m_card_in(void *c) { (void)c; return hwm.card_in; }
 
+static bool m_card_hold(void *c, bool want)
+{
+    (void)c;
+    hwm.hold_calls++;
+    hwm.hold_want = want;
+    return want || hwm.hold_released;
+}
+
 static bool cs_low;
 static bool m_bus_idle(void *c) { (void)c; return !cs_low; }
 
 static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_display, m_set_card, m_mic_start,
-                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, m_bus_idle, 0};
+                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, m_bus_idle, m_card_hold, 0};
 static lp_t eng;
 static uint32_t clock_ms;      /* the time lp_tick is given */
 static void tick(uint32_t ms) { clock_ms += ms; lp_tick(&eng, clock_ms); }
@@ -163,7 +173,17 @@ static void io_read(void *c, uint8_t *p, unsigned n)
     else
         stray_reads++;
 }
-static void io_delay(void *c, unsigned us) { (void)c; (void)us; }
+static unsigned delays_until_release;    /* the owner lets go after this many of the FM-1's delays (0: as it is) */
+static void tick(uint32_t ms);
+static void io_delay(void *c, unsigned us)
+{
+    (void)c;
+    if (us >= 1000u) {                         /* a long wait: the RP2354's loop runs meanwhile */
+        if (delays_until_release && --delays_until_release == 0)
+            hwm.hold_released = true;
+        tick(us / 1000u);
+    }
+}
 static void io_slow(void *c, bool on)
 {
     (void)c;
@@ -211,6 +231,7 @@ static void reset(void)
 {
     memset(&hwm, 0, sizeof hwm);
     hwm.card_in = true;
+    hwm.hold_released = true;
     lp_init(&eng, &mhw);
     stray_reads = 0;
     cs_low = slow_clock = false;
@@ -495,6 +516,76 @@ int main(void)
         CHECK(hwm.display && hwm.card, "handed over");
         CHECK(fmx_open(&io, 0), "knock again (the FM-1 restarted)");
         CHECK(!eng.display && !eng.card && !hwm.display && !hwm.card, "all given back");
+    }
+
+    /* 12. the card goes back only once the RP2354 has let go of it (storage_hold): a write in hand, FatFs, the pins */
+    reset();
+    {
+        fmx_id_t id;
+        CHECK(fmx_open(&io, &id), "fmx_open");
+        fmx_card(&io, true);
+        CHECK(hwm.card, "card handed over");
+        unsigned calls = hwm.hold_calls;
+        tick(1);
+        CHECK(hwm.hold_calls > calls && hwm.hold_want, "while it is the RP2354's and wanted, the owner hears so");
+        hwm.hold_released = false;             /* storage is still finishing a write */
+        fmx_card(&io, false);
+        CHECK(hwm.card && !hwm.hold_want, "the FM-1 asked for it back: the owner is told at once, the switch stays");
+        tick(1);
+        tick(1);
+        CHECK(hwm.card, "not while the owner holds on (ticks)");
+        bus_select();
+        bus_byte(false, 0x2C);
+        bus_deselect();
+        CHECK(hwm.card, "not at a deselect either");
+    }
+    reset();
+    {
+        fmx_id_t id;
+        CHECK(fmx_open(&io, &id), "fmx_open");
+        fmx_card(&io, true);
+        hwm.hold_released = false;
+        fmx_card(&io, false);
+        tick(1);
+        CHECK(hwm.card, "held");
+        CHECK(fmx_id(&io, &id) && (id.state & FMX_ST_CARD), "FMX_ST_CARD stays set until U9 moves");
+        hwm.hold_released = true;
+        tick(1);
+        CHECK(!hwm.card && !eng.sw_card, "released: U9 goes back at the next tick");
+        CHECK(fmx_id(&io, &id) && !(id.state & FMX_ST_CARD), "and the state says so");
+        /* wanted again while the owner was still letting go: nothing flips, the owner is told to keep it */
+        fmx_card(&io, true);
+        hwm.hold_released = false;
+        fmx_card(&io, false);
+        tick(1);
+        fmx_card(&io, true);
+        tick(1);
+        CHECK(hwm.card && hwm.hold_want, "re-wanted: the owner keeps it, U9 stays");
+        /* the lease lapsing starts the same wait */
+        hwm.hold_released = false;
+        tick(FMX_LEASE_MS + 10);
+        CHECK(!eng.knocked && hwm.card && !hwm.hold_want, "lease lapsed: owner told, U9 waits");
+        hwm.hold_released = true;
+        tick(1);
+        CHECK(!hwm.card, "then goes back");
+    }
+    /* fmx_card_wait: the FM-1 side polls FMX_ST_CARD until the switch is back */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_card(&io, true);
+        hwm.hold_released = false;
+        fmx_card(&io, false);
+        delays_until_release = 4;              /* a write in hand: ~20 ms */
+        CHECK(fmx_card_wait(&io, 1000) && !hwm.card, "fmx_card_wait: back once the owner let go");
+        CHECK(delays_until_release == 0, "and it waited for it");
+        fmx_card(&io, true);
+        hwm.hold_released = false;
+        fmx_card(&io, false);
+        CHECK(!fmx_card_wait(&io, 20) && hwm.card, "never let go: false after the timeout, the card isn't touched");
+        CHECK(eng.knocked, "(polling renewed the lease)");
+        hwm.hold_released = true;
+        CHECK(fmx_card_wait(&io, 20), "then true");
     }
 
     printf(fails ? "test_lcdproto: %d FAILED\n" : "test_lcdproto: all passed\n", fails);

@@ -53,5 +53,10 @@ void fmx_keepalive(const fmx_io_t *io);
 /* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back. */
 void fmx_display(const fmx_io_t *io, bool on);
 void fmx_fill(const fmx_io_t *io, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t rgb565);
-/* The card: on = to the RP2354 (unmount it first), off = back to the FM-1 (then remount). */
+/* The card: on = to the RP2354 (unmount it first), off = back to the FM-1 (then fmx_card_wait, then remount). */
 void fmx_card(const fmx_io_t *io, bool on);
+/* After fmx_card(off): wait until the RP2354 has let go of the card and its switch is back (FMX_ST_CARD clear: it
+ * finishes a write in hand and unmounts first, usually within a few ms). Polls FMX_OP_ID every FMX_CARD_POLL_MS (which
+ * also renews the lease). false: not within timeout_ms (or the addon didn't answer): don't touch the card. */
+#define FMX_CARD_POLL_MS 5u
+bool fmx_card_wait(const fmx_io_t *io, unsigned timeout_ms);

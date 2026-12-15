@@ -314,10 +314,20 @@ reads the line-in yet.
 
 | | |
 |---|---|
-| RP2354 | `firmware/addon/` (its README): m-card mode, the knock (a 1 s lease) and the ops, the mic, display mode, the switches (changed between transfers only), a watchdog, a debug console on USB and UART (its switch keys are a build option) |
+| RP2354 | `firmware/addon/` (its README): m-card mode, the knock (a 1 s lease) and the ops, the mic, display mode, the switches (changed between transfers only), a watchdog, a debug console on USB and UART (its switch keys are a build option); the card on the RP2354's side (our own SPI-mode driver and FatFs R0.15, or a USB drive, off by default: one owner at a time), the PSRAM on QMI window 1 (75 MHz, 8 MB at 0x11000000) |
 | FM-1 side | `firmware/common/`: the protocol (`fmx_proto.h`) and a client for FM-1 firmware (`fmx_client.c`), with an example |
 
-Not written yet: the PSRAM driver, S/PDIF out on GPIO19, anything that uses the card on the RP2354's side.
+The card is handed back only when the RP2354 has let go of it: a multi-block transfer ended at a block boundary, the
+drive's queued write finished, FatFs unmounted or the USB host told "medium not present", the card idle with CRC
+checking off (as the FM-1 found it), SPI1's pins released. U9 moves after that, at the next gap in LCD_CS; until then
+`FMX_OP_ID`'s state keeps `FMX_ST_CARD` set, and the FM-1 waits for it to clear (`fmx_card_wait`) before remounting.
+
+Core 0 runs the bus loop, the mic and the console; core 1 runs the storage side and TinyUSB, so the card's waits (an
+init of up to 1 s, a 250 ms busy) never hold up the protocol or the lease. USB has the console (CDC), the drive (MSC)
+and picotool's reset interface.
+
+Not written yet: S/PDIF out on GPIO19, anything on the board that uses FatFs beyond the console's listing (a mic
+recording to the card on the RP2354's side), DMA for the card's blocks.
 
 ## Board layout
 
@@ -407,6 +417,10 @@ companion-program model are still to agree (`../../todo.md`).
    of the read clock needs 40 ns or more).
 4. J12 pins 6, 8, 9: still unprobed.
 5. The mic's sound channel (`../tray/sd-mic-tray.scad`): unprinted and untested.
+6. The firmware's storage side, on the first board: the card at 12.5 MHz from the RP2354 through U9's B side
+   (`SD_HZ_MAX`); the TF-01A's card-detect level; whether the FM-1's card driver takes the card back as the RP2354
+   leaves it (idle, CRC off, no new init); the PSRAM's RXDELAY at 75 MHz and the 38h quad write in QPI mode (the
+   datasheet lists 38h under SPI mode only; 02h is the fallback).
 
 ## Licence
 
