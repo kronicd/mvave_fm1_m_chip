@@ -6,7 +6,7 @@ Only the things that need you: hands, eyes, a real FM-1 or your JLCPCB account. 
 ## 1. Finish the board in KiCad
 
 The board is placed (and hand-edited) and routed. How it was routed, and how not to export for Freerouting, is in
-[`README.md`](README.md), "PCB".
+[`hardware/sd-mic-board/README.md`](hardware/sd-mic-board/README.md), "PCB".
 
 - [x] Route it (2026-12-14: Freerouting, with RUN / GPIO16-18 under U3 redone after C16 moved to make room).
 - [x] DRC with the schematic check: no errors, nothing unconnected; 11 expected warnings (narrow copper between

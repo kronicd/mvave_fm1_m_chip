@@ -1,161 +1,147 @@
-# FM-1 SD + mic addon
+# FMX: an expansion board for the M-VAVE FM-1
 
-A board that plugs in between the M-VAVE FM-1's mainboard and its LCD (connector J12). It gives the FM-1:
+**FMX** (FM-1 eXpansion) is a small board that goes inside an M-VAVE FM-1, between its mainboard and its screen. On
+its own it's an SD card slot that works with today's m-card firmware. For FM-1 firmware written to use it, it adds a
+second processor with 8 MB of memory, a microphone, and a spare-pin expansion port with a ready-to-fit line-in.
 
-- a **microSD slot**, which works with existing m-card firmware unchanged;
-- an **RP2354A coprocessor** (RP2350 with 2 MB flash) with **8 MB of PSRAM**, for things like a sampler;
-- a **microphone** (ICS-43432, I²S);
-- a way for the RP2354 to **drive the LCD** and **send audio back** to the FM-1 (S/PDIF on PC7);
-- an **expansion port** on a snap-off breakout board: seven of the RP2354's spare pins on labelled 2.54 mm holes,
-  and a **3.5 mm line-in** ready but for the jack: its five passives come fitted and wired to the ADC, so solder
-  on the jack (a standard SMD part) if you want one, or lift them off and build anything else onto the breakout.
+![The FMX board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
 
-![The routed board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
+*A 3D render of the board. The main board, left, goes in the FM-1. The expansion breakout
+(top right) and the USB tab (bottom right) snap off.*
 
-The panel as ordered: the main board on the left, which goes in the FM-1; the expansion breakout (top right, with the
-line-in's passives fitted and its jack's empty footprint) and the USB tab (bottom right) snap off it. KiCad's 3D render of the routed board (2026-12-15), not a photo.
+## Warning
 
-Two bus switches leave the card and the LCD on the FM-1 by default, so the board acts as a plain m-card. Only FM-1
-firmware that knows about the addon "knocks" and hands them over. The design and its reasoning are in
-[`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md).
+***The hardware and corresponding firmwware has not yet been tested. Do not order PCBs at the moment unless you understand the associated risks.***
 
-## !!!SLOP WARNING!!!
+## Status
 
-**This repo is 100% slop. Do not rely on it for anything. Assume everything in here is incorrect.**
+**Not built yet.** The board is designed and routed but hasn't been ordered or tested, and none of the firmware
+has run on real hardware. Expect the first boards to need fixes. What still has to be checked is in
+[`human_todo.md`](human_todo.md).
 
-## Status (2026-12-14)
+## What it does
 
-- **Hardware:** schematic done and ERC-clean. The PCB is placed (with hand edits) and routed: DRC shows no errors
-  and nothing unconnected. Not reviewed, not ordered; nothing has been built. The earlier design (the RP2354 pretending to be the SD card) is on the `pre-switching`
-  branch.
-- **Firmware:** the RP2354 side builds, for the board and for a Pico 2, and passes its host tests: the FM-1 bus
-  protocol, the mic, the card (our own SPI driver and FatFs, or a USB drive), the PSRAM, a USB console. It has not
-  run on hardware.
-- **To do before ordering:** [`human_todo.md`](human_todo.md). The longer work list is [`todo.md`](todo.md).
+- **An m-card, by default.** With stock or m-card firmware, the FM-1 sees an ordinary microSD card on its screen's
+  bus, as with jvitkauskas's [m-card](https://github.com/jvitkauskas/m-card). Nothing else on the board gets in the
+  way: two bus switches keep the card and the screen wired to the FM-1, and the extra processor only listens.
+- **More, for firmware that asks for it.** FM-1 firmware that knows about FMX sends a short "knock" on the screen's
+  bus. After that it can use:
+  - **An RP2354 coprocessor** (an RP2350 with 2 MB flash, 150 MHz, two cores) with **8 MB of PSRAM**.
+  - **A microphone** (TDK ICS-43432, 24-bit I²S), recorded to the card or streamed to the FM-1.
+  - **The card on the RP2354's side:** the FM-1 hands it over, and the RP2354 lists, loads, saves and records files
+    on it, and can load audio into PSRAM, edit it (for now, trimming), and serve it back to the FM-1 to play.
+  - **The screen:** the RP2354 can take it over and draw on it, while the FM-1's own drawing still gets through.
+- **An expansion port** on a snap-off breakout board: seven spare RP2354 pins (GPIO12–17 and GPIO28/ADC2), 3.3 V and
+  ground on labelled 2.54 mm holes, joined to the main board by a short flat cable. The breakout also has a
+  **3.5 mm line-in** ready but for the jack: its passives come fitted and wired to the ADC, so solder on the jack
+  (HC-PJ-313D, LCSC C7501802) for a mono, lo-fi input, or lift them off and build something else there.
+- **A USB tab** for programming and debugging: it snaps off, and a flat cable joins it to the board inside the
+  FM-1. A USB-A plug made of the board's own edge, BOOTSEL and RESET buttons, a debug console, and an optional USB
+  drive view of the card (off unless you turn it on).
 
-## Getting started
+## Using the board
+
+### Fitting it
+
+The board sits on the FM-1 mainboard's back, in a printed tray (`hardware/tray/sd-mic-tray.scad`, Optimist's tray
+with a sound channel for the mic), like Optimist's SD board:
+
+1. Unplug the screen's flex cable from the FM-1's J12 and plug it into the board's **J3** (the upper socket).
+2. Join the FM-1's J12 to the board's **J2** (the lower socket) with a short 10-way 0.5 mm flat cable, as for
+   m-card.
+3. Put a microSD card in the board's slot.
+
+Check the fit and the power first: the board is wider at the neck than Optimist's, and nobody has yet measured how
+much current the FM-1's 3.3 V on J12 can supply. Both are in [`human_todo.md`](human_todo.md).
+
+### Programming the RP2354
+
+1. Snap off the USB tab. Join its socket J5 to the board's J6 with a short, straight 10-way 0.5 mm flat cable:
+   same-side contacts (type A), lying flat. A twisted or opposite-side cable swaps the pins.
+2. Plug the tab into a computer's USB-A port. The plug needs a 0.5 mm shim (plastic or Kapton) on its back to sit
+   snugly.
+3. Hold **BOOT**, tap **RESET**, and copy `fmx_addon.uf2` to the drive that appears. On a running board,
+   `picotool load -x -f fmx_addon.uf2` does the same without the buttons.
+
+It works with the FM-1 on or off, or with the board out of the FM-1: an ideal diode on the board keeps the tab's
+USB power off the FM-1's supply.
+
+### The debug console
+
+The board shows up as a USB serial port; the same console is on UART0 at 115,200 baud, on test pads TP16 (TX) and
+TP17 (RX) on the board's back. Single-key
+commands: `s` status, `k` the card, `l` list the card, `u` the USB drive on or off, `p` PSRAM test, `m` the mic,
+`h` help. The full list is in [`firmware/addon/README.md`](firmware/addon/README.md).
+
+The **USB drive** shows the card to the computer, but only once FM-1 firmware has handed the card to the RP2354, and
+only after you press `u`. It's off by default, so a computer plugged in for debugging never takes the card or writes
+its own files to it.
+
+## For FM-1 firmware developers
+
+Your firmware talks to FMX over the FM-1's existing screen bus, with the screen driver it already has. You don't
+need any other wiring. The client library is plain C99 with no dependencies:
+
+| File | What |
+|---|---|
+| [`firmware/common/fmx_proto.h`](firmware/common/fmx_proto.h) | The protocol: the knock, the ops, the reply formats |
+| [`firmware/common/fmx_client.h`](firmware/common/fmx_client.h) / `.c` | The calls your firmware makes, over six small hooks into your screen driver |
+| [`firmware/common/examples/`](firmware/common/examples/) | Worked examples: the mic (`mic_example.c`), the card hand-over and files (`card_example.c`), and loading, trimming and playing audio from PSRAM (`edit_example.c`) |
+
+[`firmware/common/README.md`](firmware/common/README.md) explains the hooks and the rules. The ones that matter most:
+
+- **Detect it first.** `fmx_open` knocks and checks the reply. If it returns 0, you have a plain m-card (or nothing):
+  carry on as before.
+- **Keep the lease.** The knock lasts 1 s from the last call. Send any call, or `fmx_keepalive`, at least every
+  250 ms. If your firmware resets or goes quiet, the board quietly becomes an m-card again.
+- **Talk slowly.** The knock and every call go at 10 MHz or less, not the screen's usual 60 MHz. The client does this
+  through a `slow` hook you supply.
+- **Hand the card over cleanly.** Unmount your own filesystem, call `fmx_card(1)`, use the RP2354's file calls, then
+  `fmx_card(0)` and `fmx_card_wait()` before you mount again. The RP2354 never hands the card back mid-write.
+- **Main loop only.** These are screen-bus transfers: never call them from an interrupt.
+- **Free PSRAM at start-up.** The RP2354 keeps PSRAM through your firmware's reset: call `fmx_psram_reset` after
+  `fmx_open`. Your `data` hook must also take up to 136 bytes in one call (the largest op).
+
+Any FM-1 firmware with a screen driver can use FMX. `mic_example.c` has the hooks for fm1-base (with felucca-bsp's
+SPI helpers). No released FM-1 firmware uses FMX yet.
+
+## For RP2354 firmware developers
+
+The board's own firmware is in [`firmware/addon/`](firmware/addon/README.md): the bus listener and protocol, the
+mic, the screen, our own SD card driver with FatFs, the PSRAM driver, and USB (console, drive and picotool's reset).
 
 ```sh
-git clone --recursive https://github.com/kronicd/mvave_fm1_m_chip.git   # (the JLCPCB tool is a public submodule)
+git clone --recursive https://github.com/kronicd/mvave_fm1_m_chip.git
 cd mvave_fm1_m_chip
-sh .toolchain/fetch.sh          # the firmware toolchain: Arm GCC, Pico SDK, picotool, ... into .toolchain/
-sh .toolchain/fetch.sh pcb      # the PCB tools: Freerouting and Java, easyeda2kicad
+sh .toolchain/fetch.sh             # Arm GCC, the Pico SDK, picotool, ... into .toolchain/
+firmware/addon/build.sh            # -> firmware/addon/build/fmx_addon.uf2
+firmware/addon/build.sh pico2      # the same for a Pico 2 wired up for bring-up (no PSRAM)
+make -C firmware/addon/tests       # host tests: the protocol, PIO, mic, SD card, FatFs, PSRAM
 ```
 
-In an existing clone without the submodule: `git submodule update --init`.
+The pins are in [`firmware/addon/src/pins.h`](firmware/addon/src/pins.h). The expansion port's pins are free for
+your own use.
 
-You need KiCad 10 for the hardware. On macOS the scripts find it in `/Applications/KiCad/KiCad.app`; otherwise
-set `KICAD`. Below, `KIPY` means KiCad's own Python:
-`/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3`.
+## The hardware
 
-## The board (`hardware/sd-mic-board/`)
-
-### Schematic
-
-The schematic is generated: edit `netlist.py` (parts and nets) and `layout.py` (where they go on the sheet), never
-`sd-mic-board.kicad_sch` itself.
-
-```sh
-python3 hardware/tools/make_schematic.py hardware/sd-mic-board   # -> .kicad_sch, nets.txt, bom.csv
-hardware/tools/erc.sh hardware/sd-mic-board                      # KiCad's ERC, and a check against netlist.py
-```
-
-ERC's one expected warning is `same_local_global_label` on 3V3_FM1 (harmless). After a schematic change, bring
-the PCB up to date in KiCad with Tools > Update PCB from Schematic (F8), which keeps the layout.
-
-### PCB
-
-The board started out generated by `layout_pcb.py`, and is now edited by hand in KiCad. Two ways to build it:
-
-| Command | What it does |
-|---|---|
-| `hardware/tools/pcb.sh hardware/sd-mic-board` | Everything from scratch: outline, placement, autorouting, pours, DRC. **Replaces any hand edits.** |
-| `hardware/tools/pcb.sh hardware/sd-mic-board route` | Autoroutes the board **as saved**, keeping your placement and any locked tracks. Saves a copy first, as `sd-mic-board.kicad_pcb.before-route`. |
-| `$KIPY hardware/sd-mic-board/layout_pcb.py dsn` | Only writes `sd-mic-board.dsn` for Freerouting, from the board as saved |
-
-**Exporting for Freerouting:** don't use KiCad's File > Export > Specctra DSN. Its `.dsn` is missing things our
-board needs, so Freerouting would route over the inner planes and through areas it must stay out of. Use
-`layout_pcb.py dsn` (or `pcb.sh … route`, which runs it). It adds:
-
-- In1 (GND) and In2 (3V3) as **power** layers: Freerouting only drops vias into them, never tracks;
-- keep-outs under the RP2354 and over Raspberry Pi's copied regulator copper;
-- a 0.3 mm band along every board edge;
-- a ring around the mic's sound hole.
-
-Then run Freerouting on `sd-mic-board.dsn` yourself, or let `pcb.sh … route` do it. Notes for routing:
-
-- Save and close the board in KiCad before running any of these scripts.
-- Freerouting may rip up unlocked tracks. Lock (KiCad: U) hand routes you want to keep.
-- The decoupling caps' short tracks and vias, and Raspberry Pi's regulator corner, are locked on purpose: leave
-  them as they are, or move them together with their parts.
-- Freerouting always reports about 3 connections it can't make: they're inside Raspberry Pi's regulator corner
-  (VREG_LX to L1, 1V1, and some 3V3 / GND pins), joined by copied copper pours, which the `.dsn` keeps it out of.
-  KiCad counts the pours, so its DRC shows them connected. Don't route them.
-- After Freerouting, save its session as `sd-mic-board.ses` and run `$KIPY hardware/sd-mic-board/layout_pcb.py
-  finish` and `$KIPY hardware/tools/prune_dangling.py hardware/sd-mic-board` (or let `pcb.sh … route` do all of it).
-
-KiCad's DRC with the schematic check: `kicad-cli pcb drc --schematic-parity --severity-all --refill-zones
-hardware/sd-mic-board/sd-mic-board.kicad_pcb`. On the routed board it shows no errors and nothing unconnected, and
-11 expected warnings: narrow copper between Raspberry Pi's paired vias (3) and silk (8: the card socket's and the
-line-in jack's outlines past the board's edges, where they sit flush, and two outlines clipped by pads: J5's pin-1
-circle by Q2's, J1's by its own shield pad).
-
-### Ordering from JLCPCB
-
-```sh
-hardware/tools/fab.sh hardware/sd-mic-board     # -> hardware/sd-mic-board/fab/: gerbers zip, bom.csv, cpl.csv
-```
-
-`fab.sh` runs DRC first and stops on any error or unrouted connection (`FORCE=1` writes a preview anyway, not fit to
-order). It also corrects part rotations for JLCPCB's footprints (`jlc_cpl.json`, worked out by
-[`jlcpcb_tool`](https://github.com/kronicd/jlcpcb_tool), plus `jlc_cpl_fix.json` for the ones it can't see).
-Order settings and the checks to make first are in [`human_todo.md`](human_todo.md), section 3. In short: 4 layers,
-1.6 mm, LeadFree HASL (OSP forces Standard assembly), Economic assembly.
-
-Part prices and stock: `python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5`.
-
-### What's on the panel
-
-- **The main board**, on Optimist v7's outline (it fits where Optimist's SD board does), widened 6 mm at the neck
-  and head. Four layers: signals on top and bottom, GND on In1, 3V3 on In2. All parts on the top.
-- **The USB tab** (snaps off): a USB-A plug made of the board's own edge, the BOOTSEL and RESET buttons, and the 5 V
-  to 3.3 V supply for programming. Connect it to J6 on the main board with a short, straight 10-way 0.5 mm flat
-  cable, same-side contacts (type A), lying flat, to program or debug the board inside the FM-1, with the FM-1 on
-  or off: an ideal diode on the board (Q3) keeps USB's 3.3 V off the FM-1's (DESIGN.md, "Power").
-  The plug needs a 0.5 mm shim on its back to sit snugly in a socket.
-- **The expansion breakout** (snaps off): J8 takes a cable from J7 on the main board (the same kind as the USB
-  tab's) and brings out GPIO12–17 and GPIO28 (ADC2) on 2.54 mm holes, labelled.
-
-## Firmware
-
-| Folder | What |
-|---|---|
-| [`firmware/addon/`](firmware/addon/README.md) | The RP2354's firmware: an m-card until knocked; then the mic, the LCD, the card switch; a debug console on USB and UART |
-| [`firmware/common/`](firmware/common/README.md) | The protocol (`fmx_proto.h`) and the client for FM-1 firmware (`fmx_client.c`), with an example (`examples/mic_example.c`) |
-
-```sh
-firmware/addon/build.sh            # -> firmware/addon/build/fmx_addon.uf2 (the board)
-firmware/addon/build.sh pico2      # -> firmware/addon/build-pico2/fmx_addon.uf2 (a Pico 2 wired the same way)
-make -C firmware/addon/tests       # host tests
-```
-
-No FM-1 firmware uses the addon yet. Any FM-1 firmware with an LCD driver can, through `fmx_client.c`: see
-`firmware/common/README.md`. Possible bases: SLOOP, Optimist and fm1-base / felucca-bsp (in `refs/`).
+- **How it works and why:** [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md): the circuits, the
+  parts, the pin map, power, USB, the mic, the expansion port, and the open questions.
+- **Building and ordering it:** [`hardware/sd-mic-board/README.md`](hardware/sd-mic-board/README.md): the generated
+  schematic, the hand-edited PCB, routing, DRC, and the JLCPCB order (about $19 a board in parts, for 5).
+- **Before ordering:** [`human_todo.md`](human_todo.md). The longer work list is [`todo.md`](todo.md).
 
 ## The rest of the repo
 
 | Path | What |
 |---|---|
-| [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md) | The design: how it works and why, the parts, the pin map, power, USB, the mic, the layout, ordering |
-| [`docs/FINDINGS.md`](docs/FINDINGS.md) | What's known about the FM-1's hardware (community reverse engineering: there is no public schematic) |
-| `docs/fm1-board/` | Photos of the FM-1's board, and J12's pinout and case measurements |
+| [`docs/FINDINGS.md`](docs/FINDINGS.md) | What's known about the FM-1's hardware, from community reverse engineering. There's no public FM-1 schematic. |
+| `docs/fm1-board/` | Photos of the FM-1's board, J12's pinout and the case measurements |
 | `docs/soc-ac791n/` | Documents for the FM-1's SoC, the JieLi AC7911B |
 | [`docs/parts/`](docs/parts/README.md) | Datasheets for the board's parts, each with its source |
-| `hardware/tools/` | The scripts above, and `jlcpcb_tool/` (a submodule) |
-| `hardware/tray/sd-mic-tray.scad` | The printed tray the board sits in: Optimist's, with the mic's sound channel cut into its floor (`openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad`; not yet printed) |
-| `hardware/symbols/` | KiCad symbols: copies of KiCad's, and our own in `local/` |
-| `refs/` | Copies of the community FM-1 projects this builds on (`refs/README.md`; re-fetch with `refs/fetch.sh`) |
+| `hardware/tray/` | The printed tray, with the mic's sound channel (OpenSCAD; not yet printed) |
+| `refs/` | Copies of the community FM-1 projects this builds on ([`refs/README.md`](refs/README.md); fetch them with `sh refs/fetch.sh`) |
 | [`CREDITS.md`](CREDITS.md) | Designs, footprints, 3D models and documents from others, and their licences |
 
-The RP2354's corner of the board (its footprint and the core regulator's parts and copper) is copied from Raspberry
-Pi's RPI-RP2350A-MINIMAL_R4-S1 design (MIT); see [`CREDITS.md`](CREDITS.md).
+FMX builds on [m-card](https://github.com/jvitkauskas/m-card) (jvitkauskas) and [Optimist](https://github.com/w0ts/optimist)
+(w0ts), and its RP2354 corner is copied from Raspberry Pi's RP2350A minimal design. The board's hardware is GPL-3.0;
+see [`CREDITS.md`](CREDITS.md) for everyone's work and licences.

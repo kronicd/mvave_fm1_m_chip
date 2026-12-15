@@ -64,6 +64,6 @@ Start on a Pico 2 wired to an FM-1 (`firmware/addon/README.md`, "Bring-up on a P
       firmware changed.
 - [ ] `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` and `hardware/tools/erc.sh
       hardware/sd-mic-board` if `netlist.py` or `layout.py` changed (one expected warning, on 3V3_FM1).
-- [ ] KiCad's DRC with the schematic check if the board changed (`README.md`, "PCB").
+- [ ] KiCad's DRC with the schematic check if the board changed (`hardware/sd-mic-board/README.md`, "PCB").
 - [ ] `sh hardware/sd-mic-board/sim/usb_power.sh` and `sim/fm1_diode.sh` (ngspice) if either power path changes.
 - [ ] `git push` (`GIT_SSH_COMMAND='ssh -o BatchMode=yes' git push`).
