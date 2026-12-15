@@ -12,12 +12,6 @@ __pycache__/
 /firmware/addon/tests/test_sdemu
 /firmware/addon/tests/test_sdemu_buf
 /firmware/addon/tests/*.dSYM/
-/firmware/addon/tests/compat/test_fm1base
-/firmware/addon/tests/compat/test_optimist
-/firmware/addon/tests/compat/test_mboot
-/firmware/addon/tests/compat/test_mapps
-/firmware/addon/tests/compat/*.dSYM/
-/firmware/addon/tests/timing/*.elf
 /firmware/addon/tests/pio/pio_spi
 /firmware/addon/tests/pio/spi_target.pio.h
 /firmware/addon/tests/mic/mic_pdm

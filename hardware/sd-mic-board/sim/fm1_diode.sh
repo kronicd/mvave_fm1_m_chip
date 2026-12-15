@@ -5,7 +5,8 @@
 #   sh hardware/sd-mic-board/sim/fm1_diode.sh
 # Pass: on the FM-1's supply alone, at the board's worst case (160 mA), the rail stays above the RP2350's 3.135 V
 # (USB_OTP_VDD); with the FM-1 off (its rail a 33 ohm load, 100 mA) and the USB tab's 3.3 V on the board's rail, under
-# 10 uA flows back out through J12-7; with both on, the rail holds.
+# 10 uA flows back out through J12-7; with both on, the rail holds; and the FM-1 switched off with USB in (a transient:
+# .op starts from zero, the off state, and can't see a latch) lets J12-7 fall below 0.1 V.
 set -e
 cd "$(dirname "$0")"
 W=$(mktemp -d)
@@ -37,6 +38,29 @@ Vusb USB 0 3.3
 Rusb USB RAIL 0.01" "v(rail)")
     ok=$(awk -v r="$rail" 'BEGIN {print (r >= 3.135) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
     printf "Vth %s V, both on:                       3V3 = %.4f V  %s\n" "$vt" "$rail" "$ok"
+    # (the latch: the FM-1 on, USB in, then the FM-1 switched off, its supply gone and its loads left on J12-7. From
+    # there .op can't tell, it starts from zero: a transient does. Q3 must let go, J12-7 fall to nothing)
+    cat > "$W/t.cir" <<EOT
+* x
+.include pmos.lib
+Vfm FMS 0 3.3
+Sfm FMS FM CTL 0 SW1
+Vctl CTL 0 PWL(0 1 1m 1 1.01m 0)
+.model SW1 SW(Ron=0.01 Roff=1e9 Vt=0.5)
+Rfm FM 0 33
+Vusb USB 0 3.3
+Rusb USB RAIL 0.01
+$NET
+.tran 10u 3m
+.control
+run
+meas tran vafter FIND v(fm) AT=2.5m
+.endc
+.end
+EOT
+    v=$(cd "$W" && ngspice -b t.cir 2>/dev/null | awk '$1 == "vafter" {print $3}')
+    ok=$(awk -v v="$v" 'BEGIN {print (v < 0.1) ? "ok" : "FAIL"}'); [ "$ok" = ok ] || fail=1
+    printf "Vth %s V, FM-1 switched off with USB in: J12-7 = %s V after 1.5 ms  %s\n" "$vt" "$v" "$ok"
 done
 rm -rf "$W"
 [ $fail = 0 ] && echo "fm1 diode: ok" || { echo "fm1 diode: FAILED"; exit 1; }

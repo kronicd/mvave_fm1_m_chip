@@ -1,6 +1,6 @@
 #!/bin/sh
 # Re-fetch the reference repositories listed in README.md (shallow clones, as they were taken).
-# The compatibility tests (firmware/addon/tests/compat) compile fm1-base's and Optimist's SD code from here.
+# Reading only: nothing builds from here now (the compatibility tests, tests/compat, were removed in 64de708).
 #   sh refs/fetch.sh
 set -e
 cd "$(dirname "$0")"

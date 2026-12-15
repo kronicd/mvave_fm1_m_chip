@@ -164,7 +164,8 @@ all Basic parts: Q3 (AO3401A) from FB1's output (3V3_FB, its drain) onto 3V3 (it
 FM-1 to board; Q4 (2N7002), its gate on 3V3_FB, pulls Q3's gate low whenever the FM-1's 3.3 V is there, so Q3 is
 fully on (about 10 mV at 160 mA); without it R70 (100k) holds Q3 off and its body diode blocks the board's rail. A
 Schottky would drop 0.3–0.45 V and leave the RP2350's USB below its 3.135 V. `sim/fm1_diode.sh` checks it in ngspice:
-3.289 V at 160 mA from the FM-1, about 10 pA back into J12-7 with the FM-1 off and USB in. The LCD's own 3.3 V (J3
+3.289 V at 160 mA from the FM-1, about 10 pA back into J12-7 with the FM-1 off before USB went in. **But it latches**
+(below, "Which way to power it"): switched off with USB in, the FM-1 is fed through Q3 (its transient check fails). The LCD's own 3.3 V (J3
 pin 4) stays straight on J12-7.
 The mic has its own bead and caps (FB2, C40, C41). There is no 5 V on the board.
 
@@ -252,8 +253,20 @@ To program: hold BOOTSEL, tap RESET, copy the `.uf2` to the drive that appears.
 | Setup | What happens | OK? |
 |---|---|---|
 | Board out of the FM-1 (J2's cable unplugged), USB in | U7 powers the board alone (20–40 mA, up to about 160 mA with a card writing) | Yes: the way to flash it |
-| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the board's 3.3 V rail, each through its ideal diode; U7 carries only part of the board's own load, not the FM-1's | Yes, for debugging while it runs |
-| Board in the FM-1, FM-1 **off**, USB in | U7 powers the board alone: Q3 blocks it from J12-7. The switches still join the board to the FM-1's lines, so the board's pull-ups leak into the unpowered FM-1's pins, under 1 mA in all | Yes. (Before Q3, U7 would have tried to power the whole FM-1 through J12-7.) |
+| Board in the FM-1, FM-1 **on**, USB in | Both supplies feed the board's 3.3 V rail. Q1 and Q3 are both fully on, so the two are joined by milliohms: U7 (3.3 V ±2%) carries the FM-1's J12-7 loads too whenever the FM-1's rail is the lower (the wiki reads 3.2 V), up to its 200 mA | **Not as drawn** (2026-12-15 review): see below |
+| Board in the FM-1, FM-1 **off**, USB in | Meant: U7 powers the board alone, Q3 blocking J12-7. **As drawn, Q3 latches on** if the FM-1 was on when USB went in (or is switched off with USB in): Q4's gate senses 3V3_FB, which Q3 itself then holds at the rail, so U7 keeps feeding J12-7 and the switched-off FM-1. Only from cold (the FM-1 off before USB) does Q3 stay off | **No** (see below) |
+
+**Open: Q3 / Q4 latch (found in review, 2026-12-15; not fixed).** A MOSFET conducts both ways once on, and Q4's gate
+(3V3_FB) is Q3's own drain, so with USB on the rail Q3 holds itself on after the FM-1's supply goes. `sim/fm1_diode.sh`
+showed nothing because its `.op` starts from zero (the off state); its transient check (the FM-1 switched off with
+USB in) fails as drawn: J12-7 stays at 3.29 V. A fix needs Q4 to sense the FM-1's side where Q3 can't drive it (or
+to compare the two sides, as an ideal-diode controller does). Until then: plug USB in only with the FM-1 off and
+leave it off, or take the board out (or cut JP1) to debug on USB.
+
+**U7's heat.** The XC6206 in SOT-23 is rated 250 mW for the IC alone (500 mW on a 40 × 40 mm test board; this tab is
+far smaller). From 5 V it drops 1.7 V: 160 mA with a card writing is 0.27 W, over the IC-only figure, and its output
+limit is Pd / (Vin − Vout). Expect it hot, or its current to fold back, if the card writes for long on USB power;
+fine for flashing and the console (20–40 mA, 50–70 mW).
 
 `sim/usb_power.sh` checks the regulator side (the rail on USB, no current back into U7 without it), and
 `sim/fm1_diode.sh` the FM-1 side.
@@ -265,8 +278,10 @@ acoustic overload, bottom port, 3.5 × 2.65 mm LGA-5 (`../../docs/parts/MSM261DD
 TDK ICS-43432 (C574021, an I²S mic, 65 dBA SNR, `../../docs/parts/ICS-43432_datasheet.pdf`): $0.71 against $8.48, the
 board's dearest part, for a mic as quiet (66 dB(A) SNR against 65); still Extended, still Economic assembly. L/R to GND (the left channel: DATA
 changes after CLK falls, the RP2354 takes it as CLK rises). Its own supply as before: FB2 and C40 (1 µF) and C41
-(100 nF) by its VDD, which covers the datasheet's 0.1 µF. R40 (100k) still pulls DATA down: the datasheet asks for
-nothing, but the line floats while CLK is high and whenever the mic sleeps, and the pull-down keeps it at 0 then.
+(100 nF) by its VDD, which covers the datasheet's 0.1 µF. R40 (100k) pulls DATA down: the datasheet asks for
+nothing, and the line floats while CLK is high and whenever the mic sleeps. On A2 silicon a 100k pull-down can't
+hold it at 0 then (erratum E9, above: the pin sits near 2.2 V against anything weaker than 8.2k), which doesn't
+matter: the RP2354 only samples DATA while the mic drives it, at the end of CLK's low half.
 
 **PDM, and the decoding** (`firmware/addon/src/pdm_rx.pio`, `pdm.c`). The RP2354 makes CLK at 64 × the FM-1's rate,
 2.8235 MHz (PIO2 at 150 MHz / 26.5625, two instructions a CLK; the mic's standard mode is 1.1–4.8 MHz), and takes

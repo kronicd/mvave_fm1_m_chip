@@ -14,6 +14,10 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [x] Commit the routed board.
 - [ ] Look it over in KiCad: the tracks under U3's bottom edge round C16, and USB D+ / D- (they shouldn't run
       along or under L1, the regulator's switching node; crossing it is fine).
+- [ ] **Fix the Q3 / Q4 ideal diode before ordering** (review, 2026-12-15): it latches on, so with the USB tab in, a
+      switched-off FM-1 is fed through J12-7 (`sim/fm1_diode.sh`'s transient check fails: 3.29 V stays on J12-7).
+      Q4 senses 3V3_FB, which Q3 itself holds up. DESIGN.md, "Which way to power it while programming", has the
+      details and the workaround until then.
 
 ## 2. Check it against the real thing
 
