@@ -133,11 +133,17 @@ static void io_data(void *c, const uint8_t *p, unsigned n)
         bus_byte(true, p[i]);
     bus_deselect();
 }
+static unsigned miss_reads;                /* the next reads come before the reply is armed (lcd_bus.c drops it) */
 static void io_read(void *c, uint8_t *p, unsigned n)
 {
     (void)c;
     unsigned len = 0;
     const uint8_t *r = lp_reply(&eng, &len);
+    if (r && miss_reads) {
+        miss_reads--;
+        lp_reply_sent(&eng);
+        r = 0;
+    }
     bus_select();
     bus_byte(false, 0x00);
     if (r)
@@ -509,6 +515,14 @@ int main(void)
         fm1_unmount(0);
         fmx_card(&io, true);
         CHECK(fmx_fs_card_wait(&io, 3000) == 0, "up");
+        /* a status read missed (its reply armed late), right after a job is taken: the client asks again, so the
+         * job that is running isn't reported as "no answer" (and isn't then cut short by a hand-back) */
+        miss_reads = 1;
+        CHECK(fmx_fs_list(&io, "/", &n, 1000) == 0 && miss_reads == 0, "a LIST with its first status read missed");
+        miss_reads = 1;
+        CHECK(fmx_fs_card_wait(&io, 100) == 0 && miss_reads == 0, "fmx_fs_card_wait: a missed read asked again");
+        miss_reads = FMX_ASK_TRIES;
+        CHECK(fmx_fs_card_wait(&io, 100) == FMX_E_NO_ANSWER && miss_reads == 0, "every try missed: no answer");
         storage_set_usb(true);
         storage_msc_enable(true);                       /* the console's 'u': the host gets the card (the engine's own steps run in the delays) */
         io_delay(0, 20000);

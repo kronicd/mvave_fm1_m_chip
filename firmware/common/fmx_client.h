@@ -49,6 +49,9 @@ typedef struct {
  * addon this reads the line's pull-up (0xFF) and returns false, having sent only bytes an ST7789 ignores. */
 bool fmx_open(const fmx_io_t *io, fmx_id_t *id);
 bool fmx_id(const fmx_io_t *io, fmx_id_t *id);        /* fmx_open's question again (no knock) */
+/* fmx_id and fmx_fs_status ask again when the reply's sync byte doesn't come (a reply armed late), this many times in
+ * all, FMX_REPLY_TIMEOUT_MS + 1 ms apart: with no addon, fmx_open takes ~8 ms to say so */
+#define FMX_ASK_TRIES 3u
 
 void fmx_mic_start(const fmx_io_t *io, unsigned gain);
 void fmx_mic_stop(const fmx_io_t *io);

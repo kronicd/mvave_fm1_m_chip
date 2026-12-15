@@ -43,6 +43,11 @@ int32_t pdm_frame(pdm_t *p, uint32_t w0, uint32_t w1);
 /* Decode up to max samples from the DMA's ring (ring_words a power of 2; w_words: the words written since the start, a
  * running count). Skips ahead if the ring has lapped, or nearly. Returns the samples decoded (discarded ones too). */
 unsigned pdm_decode(pdm_t *p, const uint32_t *ring, uint32_t ring_words, uint64_t w_words, unsigned max);
+/* The words the DMA wrote since the last poll: its write index now and then (ring_words a power of 2), and the time
+ * between. The index alone can't show a whole lap: past half the ring's time, the laps it hid are counted from the
+ * clock (at rate_millihz samples a second, two words each), so pdm_decode sees how far behind it really is. */
+uint64_t pdm_ring_advance(uint32_t idx, uint32_t last_idx, uint32_t ring_words, uint64_t elapsed_us,
+                          uint32_t rate_millihz);
 uint32_t pdm_level(const pdm_t *p);               /* decoded samples waiting */
 /* Up to max samples into dst, oldest first; *seq the index of dst[0] since the start, *over: samples lost since the
  * last call */

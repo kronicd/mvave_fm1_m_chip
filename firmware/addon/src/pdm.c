@@ -173,6 +173,19 @@ unsigned pdm_decode(pdm_t *p, const uint32_t *ring, uint32_t ring_words, uint64_
     return n;
 }
 
+uint64_t pdm_ring_advance(uint32_t idx, uint32_t last_idx, uint32_t ring_words, uint64_t elapsed_us,
+                          uint32_t rate_millihz)
+{
+    uint64_t delta = (idx - last_idx) & (ring_words - 1u);
+    uint64_t ring_us = (uint64_t)ring_words * 1000000000u / (2u * (uint64_t)rate_millihz);
+    if (elapsed_us > ring_us / 2u) {           /* (sooner, the index is the whole story) */
+        uint64_t expect = elapsed_us * 2u * rate_millihz / 1000000000u;
+        if (expect > delta)
+            delta += (expect - delta + ring_words / 2u) / ring_words * ring_words;   /* whole laps, the nearest */
+    }
+    return delta;
+}
+
 uint32_t pdm_level(const pdm_t *p) { return p->pcm_w - p->pcm_r; }
 
 unsigned pdm_take(pdm_t *p, int16_t *dst, unsigned max, uint32_t *seq, bool *over)

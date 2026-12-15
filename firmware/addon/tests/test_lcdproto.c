@@ -231,11 +231,17 @@ static void io_data(void *c, const uint8_t *p, unsigned n)
     bus_deselect();
 }
 /* the read selection, as fm1_sd_open / fm1_sd_xfer / fm1_sd_close do it, against lcd_tx (lcd_bus.pio) */
+static unsigned miss_reads;    /* the next reads that come before the RP2354 has armed its reply (as lcd_bus.c drops it) */
 static void io_read(void *c, uint8_t *p, unsigned n)
 {
     (void)c;
     unsigned len = 0;
     const uint8_t *r = lp_reply(&eng, &len);   /* what lcd_bus.c armed lcd_tx with */
+    if (r && miss_reads) {
+        miss_reads--;
+        lp_reply_sent(&eng);                   /* armed too late: lcd_bus.c's reply_arm drops it */
+        r = 0;
+    }
     bus_select();
     bus_byte(false, 0x00);                     /* fm1_sd_open's NOP: lcd_tx lets it go by */
     if (r)
@@ -355,7 +361,7 @@ int main(void)
         CHECK(eng.st.ops == 0 && lp_reply(&eng, &(unsigned){0}) == 0, "an op ran without a knock");
         fmx_id_t id;
         CHECK(!fmx_id(&io, &id), "fmx_id answered without a knock");
-        CHECK(stray_reads == 1, "the unanswered read: %u", stray_reads);
+        CHECK(stray_reads == FMX_ASK_TRIES, "the unanswered reads (asked again): %u", stray_reads);
         /* a near-knock: NOP, then "FMX1" */
         io_cmd(0, 0x00);
         io_data(0, (const uint8_t *)"FMX1", 4);
@@ -408,8 +414,37 @@ int main(void)
               (unsigned)file_len);
         uint32_t data_len = (uint32_t)(file[40] | file[41] << 8 | file[42] << 16 | (uint32_t)file[43] << 24);
         CHECK(data_len == 4000, "WAV data size %u", (unsigned)data_len);
+
+        /* a recording owns the mic: MIC_READ answers none (seq 0) and the feed books no loss */
+        eng.rec_mic = true;
+        hwm.mic_avail = 0;
+        uint32_t lost0 = ring.lost, want_seq = ring.next_seq;
+        ring.r = ring.w;
+        CHECK(fmx_mic_pump(&io, &ring, 4) == 0 && ring.lost == lost0 && ring.next_seq == want_seq,
+              "pump while recording: nothing, no false gap (lost %u)", (unsigned)ring.lost);
+        CHECK(fmx_mic_record(&io, "REC/U.WAV", 100, 0) == 0, "fmx_mic_record stops when a recording has the mic");
+        eng.rec_mic = false;
+        /* the mic started again (from seq 0): a new sequence, not a loss */
+        fmx_mic_start(&io, 3);
+        hwm.mic_avail = 100;
+        CHECK(fmx_mic_pump(&io, &ring, 4) == 100 && ring.lost == lost0 && ring.next_seq == 100,
+              "after a restart: no false gap (lost %u, next %u)", (unsigned)ring.lost, (unsigned)ring.next_seq);
+        /* the ring full (the audio side not draining): a keepalive still goes, so the lease holds */
+        ring.w = ring.r + FMX_RING;
+        uint32_t ops = eng.st.ops;
+        CHECK(fmx_mic_pump(&io, &ring, 4) == 0 && eng.st.ops == ops + 1u, "a full ring: a keepalive (%u ops)",
+              (unsigned)(eng.st.ops - ops));
+        /* the mic stopped under the recorder (a lease lapse): fmx_mic_record ends instead of spinning */
         fmx_mic_close(&io);
         CHECK(!hwm.mic_on, "fmx_mic_close");
+        CHECK(fmx_mic_record(&io, "REC/V.WAV", 100, keep_going_feed) == 0, "fmx_mic_record ends when the mic is off");
+        /* a reply armed late: fmx_id asks again, past the reply's timeout */
+        miss_reads = 1;
+        fmx_id_t idr;
+        CHECK(fmx_id(&io, &idr) && idr.magic == FMX_MAGIC && miss_reads == 0, "fmx_id asks again after a missed read");
+        miss_reads = FMX_ASK_TRIES;
+        CHECK(!fmx_id(&io, &idr), "fmx_id gives up after FMX_ASK_TRIES");
+        miss_reads = 0;
     }
 
     /* 4. the display: the FM-1's own LCD traffic passed on, a fill, and back */

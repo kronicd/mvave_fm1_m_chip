@@ -37,7 +37,6 @@ static uint32_t last_idx;                  /* the DMA's write index at the last 
 static uint64_t w_words;                   /* words written since start */
 static uint64_t last_us;                   /* the time of the last poll: a lap the write index can't show (a poll
                                             * more than a ring, ~93 ms, late) is counted from the clock */
-#define RING_HALF_US 46000u                /* half the ring's time: checked past this, a lap rounds out clearly */
 
 void mic_init(void)
 {
@@ -104,14 +103,8 @@ void mic_poll(void)
     if (!running)
         return;
     uint32_t idx = (uint32_t)((dma_hw->ch[dma_ch].write_addr - (uintptr_t)ring) / 4u) % RING_WORDS;
-    uint32_t delta = (idx - last_idx) % RING_WORDS;
     uint64_t now = time_us_64();
-    if (now - last_us > RING_HALF_US) {    /* away long enough that the DMA may have lapped: whole laps from the clock */
-        uint64_t expect = (now - last_us) * (2u * (uint64_t)MIC_RATE_MILLIHZ) / 1000000000u;
-        if (expect > delta)
-            delta += (uint32_t)((expect - delta + RING_WORDS / 2u) / RING_WORDS) * RING_WORDS;
-    }
-    w_words += delta;
+    w_words += pdm_ring_advance(idx, last_idx, RING_WORDS, now - last_us, MIC_RATE_MILLIHZ);
     last_idx = idx;
     last_us = now;
     pdm_decode(&pdm, ring, RING_WORDS, w_words, w_words - pdm.r_words > 2u * 512u ? MIC_CHUNK_BEHIND : MIC_CHUNK);

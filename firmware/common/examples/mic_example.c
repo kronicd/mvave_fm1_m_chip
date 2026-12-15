@@ -61,12 +61,20 @@ int fmx_mic_pump(const fmx_io_t *io, fmx_ring_t *ring, unsigned max_reads)
 {
     int added = 0;
     static fmx_audio_t a;
+    if (FMX_RING - (ring->w - ring->r) < FMX_AUDIO_MAX) {
+        fmx_keepalive(io);                          /* (the ring is full, nothing read: the lease renewed anyway) */
+        return 0;
+    }
     while (max_reads-- && FMX_RING - (ring->w - ring->r) >= FMX_AUDIO_MAX) {
         int n = fmx_read_audio(io, &a, FMX_AUDIO_MAX);
         if (n < 0)
             return -1;
-        if (a.h.seq != ring->next_seq)              /* a gap: the addon's buffer ran over */
-            ring->lost += a.h.seq - ring->next_seq;
+        if (n == 0)
+            break;                                  /* none (or a recording has the mic): seq means nothing yet */
+        uint32_t gap = a.h.seq - ring->next_seq;
+        if (gap < 0x80000000u)                      /* a gap: the addon's buffer ran over */
+            ring->lost += gap;
+        /* (backwards: the mic was started again, from 0: a new sequence, not a loss) */
         ring->next_seq = a.h.seq + (uint32_t)n;
         for (int i = 0; i < n; i++)
             ring->s[(ring->w + (uint32_t)i) & (FMX_RING - 1u)] = a.samples[i];
@@ -111,7 +119,8 @@ static void wav_header(uint8_t h[44], uint32_t samples)
 
 /* Records `samples` mic samples (44118 a second) into a new WAV file on the card. The mic must be running
  * (fmx_mic_open). keep_going: called between reads, so the firmware keeps its UI and audio alive meanwhile and can
- * stop the recording early (return 0); may be 0. Returns the samples written, or -1 on an error.
+ * stop the recording early (return 0); may be 0. Returns the samples written (fewer if the mic stops, or the addon's own
+ * recording takes it: the file is finished all the same), or -1 on an error.
  *
  * The mic reads (LCD select) and the file's writes (the card, through FatFs and the firmware's own SD driver) take
  * turns on SPI1. The samples go to the file in 4 KiB chunks, which FatFs writes as whole sectors. */
@@ -137,10 +146,16 @@ long fmx_mic_record(const fmx_io_t *io, const char *path, uint32_t samples, int 
         int n = fmx_read_audio(io, &a, FMX_AUDIO_MAX);
         if (n < 0)
             goto fail;
+        if (!(a.h.flags & FMX_AUDIO_RUNNING) || (a.h.flags & FMX_AUDIO_RECORDING))
+            break;                                  /* the mic stopped (the lease), or a recording has it: the file ends */
+        if (n == 0)
+            continue;                               /* (none yet: the mic's first 30 ms are thrown away) */
         if (first) {                                /* start from whatever the mic has now */
             next_seq = a.h.seq;
             first = 0;
         }
+        if (a.h.seq - next_seq >= 0x80000000u)     /* backwards: the mic was started again, from 0 (no gap to pad) */
+            next_seq = a.h.seq;
         if (a.h.seq != next_seq) {                  /* samples were lost: pad with silence, so time stays right */
             uint32_t gap = a.h.seq - next_seq;
             while (gap-- && done + fill < samples) {

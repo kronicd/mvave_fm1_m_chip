@@ -422,6 +422,73 @@ int main(void)
     CHECK(seq_next == P.r_words / 2u - PDM_DISCARD, "the sequence keeps time: %u, after %u samples' PDM", seq_next,
           (unsigned)(P.r_words / 2u - PDM_DISCARD));
 
+    /* the start-up discard covers the datasheet's worst case (wake-up 20 ms, power-up 20 ms) with room to spare */
+    CHECK(PDM_DISCARD * 1000.0 / 44117.647 >= 29.9, "the discard: %.1f ms (the mic's wake-up is 20 ms at most)",
+          PDM_DISCARD * 1000.0 / 44117.647);
+
+    /* mic_poll's count of the DMA's words: the write index alone, and a lap it can't show (pdm_ring_advance) */
+    {
+        const uint32_t RW = RING, MHZ = 44117647u;  /* mic.c's ring, and the rate (in mHz) */
+        const double us_per_word = 1e6 / (2.0 * 44117.647);
+        /* a normal poll: the index's distance, wrapped */
+        CHECK(pdm_ring_advance(100, 50, RW, 1, MHZ) == 50, "a poll soon after: 50 words");
+        CHECK(pdm_ring_advance(10, RW - 10, RW, 1, MHZ) == 20, "across the wrap: 20 words");
+        /* up to half the ring's time: the clock isn't asked (a slow tick can't add a lap) */
+        CHECK(pdm_ring_advance(4000, 0, RW, (uint64_t)(4000 * us_per_word), MHZ) == 4000, "40 ms away: the index");
+        /* away a lap and a bit (the index shows only the bit): the lap counted */
+        uint64_t real = RW + 300u;
+        uint64_t got = pdm_ring_advance(300, 0, RW, (uint64_t)(real * us_per_word), MHZ);
+        CHECK(got == real, "a lap the index hid: %llu words (want %llu)", (unsigned long long)got,
+              (unsigned long long)real);
+        real = 3u * RW + 7000u;                         /* three laps and most of another, ~350 ms */
+        got = pdm_ring_advance(7000, 0, RW, (uint64_t)(real * us_per_word), MHZ);
+        CHECK(got == real, "three hidden laps: %llu (want %llu)", (unsigned long long)got, (unsigned long long)real);
+        /* the clock a little off either way (the poll's own jitter): still the right whole laps */
+        got = pdm_ring_advance(300, 0, RW, (uint64_t)((RW + 300u) * us_per_word) + 2000u, MHZ);
+        CHECK(got == RW + 300u, "the clock 2 ms late: %llu", (unsigned long long)got);
+        got = pdm_ring_advance(300, 0, RW, (uint64_t)((RW + 300u) * us_per_word) - 2000u, MHZ);
+        CHECK(got == RW + 300u, "the clock 2 ms early: %llu", (unsigned long long)got);
+        got = pdm_ring_advance(RW - 100u, 0, RW, (uint64_t)((RW - 100u) * us_per_word), MHZ);
+        CHECK(got == RW - 100u, "nearly a lap, no lap: %llu", (unsigned long long)got);
+
+        /* end to end: the decoder fed what mic_poll would count (the index and the clock), across a 150 ms stall */
+        reset(0.5, 1000.0, 0, 0);
+        uint64_t counted = 0, last_w = 0;
+        unsigned stalls = 0;
+        for (unsigned long cyc = 0; cyc < 128ul * N && !sm.bad; cyc++) {
+            pio_cycle(mic.data);
+            mic_edge();
+            while (sm.nfifo) {
+                ring[w_words++ % RING] = sm.fifo[0];
+                memmove(sm.fifo, sm.fifo + 1, --sm.nfifo * sizeof sm.fifo[0]);
+                unsigned now = (unsigned)(w_words / 2);
+                if (now >= 4000 && now < 4000 + 6615) /* 150 ms with no mic_poll */
+                    continue;
+                if (w_words % 4 == 0) {
+                    uint64_t el = (uint64_t)((w_words - last_w) * us_per_word);
+                    if (el > 50000u)
+                        stalls++;
+                    counted += pdm_ring_advance((uint32_t)(w_words % RING), (uint32_t)(last_w % RING), RING, el, MHZ);
+                    last_w = w_words;
+                    decoded += pdm_decode(&P, ring, RING, counted, counted - P.r_words > 2u * 512u ? 8u : 4u);
+                }
+                if (w_words % 256 == 0)
+                    take();
+            }
+        }
+        take();
+        CHECK(stalls == 1 && counted == last_w, "the stall's laps counted: %llu of %llu words",
+              (unsigned long long)counted, (unsigned long long)last_w);
+        CHECK(overruns == 1 && seq_gaps == 1 && seq_bad == 0, "one overrun, one jump forwards (%u, %u, %u)", overruns,
+              seq_gaps, seq_bad);
+        fit(seq_next - 2205, seq_next, 1000.0, &amp, &res, &mean);
+        CHECK(fabs(db(amp / want)) < 0.2 && db(amp / sqrt(2.0) / res) > 70.0,
+              "after the stall: the sine, not stale words (%.1f dB, SNR %.1f)", db(amp / want),
+              db(amp / sqrt(2.0) / res));
+    }
+    CHECK(src_has("../src/mic.c", "pdm_ring_advance(idx, last_idx, RING_WORDS, now - last_us, MIC_RATE_MILLIHZ)") == 1,
+          "mic.c counts the DMA's words with pdm_ring_advance");
+
     printf("pdm_rx.pio + pdm.c against an MSM261DDB019 model: %d checks, %d failed\n", checks, fails);
     free(out);
     free(mic.log);

@@ -27,11 +27,26 @@ static bool reply(const fmx_io_t *io, void *p, unsigned n)
     return true;
 }
 
+/* An op that only asks (ID, FS_STATUS: asking again changes nothing), asked up to FMX_ASK_TRIES times. A missed
+ * read leaves the addon's reply armed for the next selection until FMX_REPLY_TIMEOUT_MS, so each retry waits that out
+ * first (otherwise the retry's own op could be taken for the old reply's read). */
+static bool ask(const fmx_io_t *io, const uint8_t *cmd, unsigned n, void *p, unsigned len)
+{
+    for (unsigned i = 0; i < FMX_ASK_TRIES; i++) {
+        if (i)
+            io->delay_us(io->ctx, (FMX_REPLY_TIMEOUT_MS + 1u) * 1000u);
+        op(io, cmd[0], cmd + 1, n);
+        if (reply(io, p, len))
+            return true;
+    }
+    return false;
+}
+
 bool fmx_id(const fmx_io_t *io, fmx_id_t *id)
 {
+    static const uint8_t c[1] = {FMX_OP_ID};
     fmx_id_t t;
-    op(io, FMX_OP_ID, 0, 0);
-    if (!reply(io, &t, sizeof t) || t.magic != FMX_MAGIC || t.proto != FMX_PROTO_VERSION)
+    if (!ask(io, c, 0, &t, sizeof t) || t.magic != FMX_MAGIC || t.proto != FMX_PROTO_VERSION)
         return false;
     if (id)
         *id = t;
@@ -105,9 +120,8 @@ bool fmx_card_wait(const fmx_io_t *io, unsigned timeout_ms)
 /* ---- storage and PSRAM ----------------------------------------------------------------------------------------- */
 bool fmx_fs_status(const fmx_io_t *io, fmx_fs_status_t *s)
 {
-    uint8_t c[FMX_FS_ARGS] = {FMX_FS_STATUS};
-    op(io, FMX_OP_FS, c, sizeof c);
-    return reply(io, s, sizeof *s);
+    uint8_t c[1u + FMX_FS_ARGS] = {FMX_OP_FS, FMX_FS_STATUS};
+    return ask(io, c, FMX_FS_ARGS, s, sizeof *s);
 }
 
 int fmx_fs_wait(const fmx_io_t *io, fmx_fs_status_t *out, unsigned timeout_ms)
