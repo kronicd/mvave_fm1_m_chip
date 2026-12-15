@@ -14,11 +14,10 @@
 #define PIN_SEL_SD 6       /* U9: the card. High = the RP2354's */
 #define PIN_SEL_LCD 7      /* U8: the panel. High = the RP2354's */
 
-/* The ICS-43432 (I2S). BCLK and WS consecutive: the PIO side-sets both; the data pin is free-standing (in_pins).
- * All three on U3's left side, towards the mic (the data was on GPIO29 until 2026-12-14). */
-#define PIN_MIC_SD 11
-#define PIN_MIC_BCLK 9
-#define PIN_MIC_WS 10
+/* The MSM261DDB019 (PDM, L/R to GND). CLK is side-set; DATA is free-standing (in_pins). GPIO10, between them, is free
+ * (it was the I2S WS: 2026-12-15). Both on U3's left side, towards the mic (the data was on GPIO29 until 2026-12-14). */
+#define PIN_MIC_CLK 9      /* (the same on a Pico 2: both on its header) */
+#define PIN_MIC_DATA 11
 
 /* U11, 8 MB QSPI PSRAM (APS6404L) on the QSPI lines beside the internal flash: the QMI's chip select 1, GPIO_FUNC_XIP_CS1
  * (only GPIO0, 8, 19 or 47 can be). R60 holds it high (deselected) until set up. No driver yet. */

@@ -27,7 +27,8 @@ has run on real hardware. Expect the first boards to need fixes. What still has 
 - **More, for firmware that asks for it.** FM-1 firmware that knows about FMX sends a short "knock" on the screen's
   bus. After that it can use:
   - **An RP2354 coprocessor** (an RP2350 with 2 MB flash, 150 MHz, two cores) with **8 MB of PSRAM**.
-  - **A microphone** (TDK ICS-43432, 24-bit I²S), recorded to the card or streamed to the FM-1.
+  - **A microphone** (MEMSensing MSM261DDB019, PDM, decoded to 16-bit by the RP2354), recorded to the card or streamed
+    to the FM-1.
   - **The card on the RP2354's side:** the FM-1 hands it over, and the RP2354 lists, loads, saves and records files
     on it, and can load audio into PSRAM, edit it (for now, trimming), and serve it back to the FM-1 to play.
   - **The screen:** the RP2354 can take it over and draw on it, while the FM-1's own drawing still gets through.

@@ -20,8 +20,9 @@ __pycache__/
 /firmware/addon/tests/timing/*.elf
 /firmware/addon/tests/pio/pio_spi
 /firmware/addon/tests/pio/spi_target.pio.h
-/firmware/addon/tests/mic/mic_i2s
-/firmware/addon/tests/mic/i2s_rx.pio.h
+/firmware/addon/tests/mic/mic_pdm
+/firmware/addon/tests/mic/mic_pdm.dSYM
+/firmware/addon/tests/mic/pdm_rx.pio.h
 /firmware/addon/tests/pio/pio_dma
 /firmware/addon/tests/test_dmabus_stats
 /firmware/addon/tests/*/*.dSYM/

@@ -57,7 +57,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,
       **Economic** assembly, top side, 5 boards. If Economic is greyed out, change any setting and back.
 - [ ] In the assembly preview, check each part's rotation, especially U3 (the RP2354), J1 (the card socket), J2 and
-      J3 (the FPC sockets) and U5 (the mic). `fab.sh` already turns 9 parts for JLCPCB's footprints
+      J3 (the FPC sockets) and U5 (the mic: its pin 1 at the silkscreen's dot, the corner towards the bottom edge
+      and J1, so its port sits over the board's hole). `fab.sh` already turns 9 parts for JLCPCB's footprints
       (`jlc_cpl.json`, and `jlc_cpl_fix.json` by hand): check those landed right, above all **L1: its white
       polarity dot at the 1V1 end, C11's side** (Raspberry Pi's regulator depends on it), **D1: its cathode
       mark on the GND side**, and **U6** (the SRV05-4 ESD array on the tab): `jlc_cpl.py` couldn't check its pin
@@ -66,7 +67,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       socket.
 - [ ] On the first board: USB enumeration with the 22 Ω R12 / R13 (fit 27 Ω if it's marginal); scope the PSRAM's
       CE# and CLK against VDD on a cold boot (CE# within 200 mV of VDD, R60); with the FM-1 off and USB in, check
-      J12-7 stays at 0 V (Q3, the ideal diode, DESIGN.md "Power").
+      J12-7 stays at 0 V (Q3, the ideal diode, DESIGN.md "Power"); the mic: console `m`, then scope 2.82 MHz on
+      GPIO9 (U5's CLK) and DATA toggling on GPIO11, and `a` a few times while talking (the samples move; silence near 0).
 
 ## Optional, any time
 

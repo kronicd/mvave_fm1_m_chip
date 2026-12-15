@@ -39,6 +39,7 @@ add_executable(fmx_addon
     src/lcdproto.c
     src/panel.c
     src/mic.c
+    src/pdm.c
     src/sd_spi.c
     src/sd_board.c
     src/storage.c
@@ -53,7 +54,7 @@ target_include_directories(fmx_addon PRIVATE ${CMAKE_CURRENT_LIST_DIR}/src ${FAT
 # FatFs as ChaN wrote it: our warnings aren't its style (it is checked by its own tests, not ours)
 set_source_files_properties(${FATFS_DIR}/ff.c ${FATFS_DIR}/ffunicode.c PROPERTIES COMPILE_OPTIONS "-w")
 pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/lcd_bus.pio)
-pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/i2s_rx.pio)
+pico_generate_pio_header(fmx_addon ${CMAKE_CURRENT_LIST_DIR}/src/pdm_rx.pio)
 
 target_compile_options(fmx_addon PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_libraries(fmx_addon

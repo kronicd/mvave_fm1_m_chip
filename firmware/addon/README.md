@@ -19,7 +19,8 @@ RP2354 with LCD_CS low, so mic reads and card writes simply take turns on the bu
 **Status:** builds for the board and a Pico 2; the protocol passes its host tests, and `lcd_bus.pio` runs cycle by
 cycle in epio against a model of the FM-1 (words, markers, the knock at the slow clock, a reply, the release at CS
 rise). The SD driver, the storage side (FatFs, the hand-back, the USB drive's queue) and the PSRAM setup pass host
-tests against models of an SD card, the QMI and the APS6404L. **Not run on hardware.**
+tests against models of an SD card, the QMI and the APS6404L, and the mic's PDM receiver and decimator against a
+model of the mic. **Not run on hardware.**
 
 ## Layout
 
@@ -28,7 +29,8 @@ tests against models of an SD card, the QMI and the APS6404L. **Not run on hardw
 | `src/lcdproto.c`, `lcdproto.h` | The protocol engine: the knock, the ops, the replies, display mode's pass-through. Plain C, hardware free, host tested |
 | `src/lcd_bus.c`, `lcd_bus.h`, `lcd_bus.pio` | The FM-1's LCD bus: `lcd_rx` (PIO0) hears every byte with its D/C, and every CS rise, into a DMA ring; `lcd_tx` (PIO1) sends a reply in a read selection; `lcd_cs_watch` (PIO1) floats J12-2 at every CS rise; the switches' selects |
 | `src/panel.c`, `panel.h` | The ST7789V on SPI0 (through U8), for display mode: bytes passed on, fills |
-| `src/mic.c`, `i2s_rx.pio` | The ICS-43432: PIO2 is the I2S master at exactly the FM-1's 44117.647 Hz; DMA into a 32 KiB ring (~93 ms) |
+| `src/mic.c`, `pdm_rx.pio` | The MSM261DDB019 (PDM): PIO2 makes its 2.8235 MHz clock (64 x the FM-1's 44117.647 Hz, exactly) and takes its bits in; DMA into a 32 KiB ring (~93 ms); `mic_poll` decodes 4 samples a call (8 when behind), and throws away the first 20 ms (the mic's power-up) |
+| `src/pdm.c`, `pdm.h` | The PDM decimator: sinc^4 by 16 (byte tables), a 96-tap low-pass by 4 (SMLAD), a DC block, the decoded ring (~93 ms). About 15% of core 0 while the mic runs. Hardware free, host tested |
 | `src/main.c` | The main loop (core 0), core 1's loop, the watchdog, the LED, the debug console (output through a ring: never blocks the loop) |
 | `src/sd_spi.c`, `sd_spi.h` | The SD card in SPI mode, our own: init (CMD0, 8, ACMD41 with HCS, 58, 59, 16), SDSC and SDHC/SDXC, CRC7 / CRC16 both ways, single and multi block reads and writes (CMD17/18 + CMD12, CMD24/25 + the stop token, ACMD23), the spec's timeouts, retries, the CSD's size, aborting at a block boundary, and giving the card back as the FM-1 expects it. Hardware free (`sd_hal_t`), host tested |
 | `src/sd_board.c`, `sd_board.h` | `sd_spi.c`'s SPI1, CS and card detect on the board (pins.h), and the pins taken / let go |
@@ -41,7 +43,7 @@ tests against models of an SD card, the QMI and the APS6404L. **Not run on hardw
 | `third_party/tinyusb/` | TinyUSB at the SDK 2.1.1's pinned commit, fetched by `fetch_tinyusb.sh` (not committed) |
 | `src/pins.h` | Pins, as `netlist.py` |
 | `boards/fmx_addon.h` | The board for the SDK: RP2354A, 2 MB flash, LED on GPIO18 |
-| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the card's hand-back wait), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (the I2S receiver), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
+| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the card's hand-back wait), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (`pdm_rx.pio` against a sigma-delta model of the mic, then `pdm.c`: level, frequency, SNR, the band, DC, the start-up, overruns), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
 | `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on six hooks into the firmware's LCD driver), `examples/mic_example.c`, `card_example.c`, `edit_example.c` |
 
 ## Build
@@ -189,7 +191,8 @@ already in SPI mode: no power cycle), turns CRC checking on, and gives it to one
 
 ## Core 1, and the watchdog
 
-Core 0 keeps the bus loop (`lcd_bus_poll` several times a pass), the mic, the LED and the console. Core 1 runs
+Core 0 keeps the bus loop (`lcd_bus_poll` several times a pass), the mic (its decoding a few samples a pass, so a reply
+is still ready inside the FM-1's 50 us read delay), the LED and the console. Core 1 runs
 TinyUSB (its interrupt too) and the storage side in one loop. The card's waits (an init of up to a second, a 250 ms
 busy, a USB host's long write) are core 1's alone, so the protocol and the lease are never held up by them. The two
 cores share only single-writer flags, a one-sector mailbox and the console's rings (no locks, nothing waits for the

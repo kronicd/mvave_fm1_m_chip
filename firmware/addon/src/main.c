@@ -128,8 +128,7 @@ static bool h_mic_running(void *c) { (void)c; return mic_running(); }
 static unsigned h_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, bool *over)
 {
     (void)c;
-    mic_poll();
-    return mic_take(d, max, seq, over);
+    return mic_take(d, max, seq, over);   /* (what the loop's mic_poll has decoded: none decoded in a reply's time) */
 }
 static void h_led(void *c, unsigned m) { (void)c; led_mode = m; }
 static bool h_card_in(void *c) { (void)c; return card_in(); }

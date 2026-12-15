@@ -4,7 +4,8 @@
 #            through a model of the LCD bus, the mic, the panel and FatFs (test_lcdproto.c)
 #     pio    lcd_bus.pio assembled (pioasm), then run cycle by cycle in epio against a model of the FM-1 on the LCD bus
 #            (pio/lcd_bus.c): lcd_rx's words and markers, the knock at the slow clock, lcd_tx's reply, lcd_cs_watch
-#     mic    the mic's I2S receiver: i2s_rx.pio as assembled, against an ICS-43432 model, then mic.c's conversion
+#     mic    the mic's PDM receiver: pdm_rx.pio as assembled, against an MSM261DDB019 model (a sigma-delta), through a
+#            model of the DMA's ring into pdm.c, the decimator: level, frequency, SNR, the band, DC, the start-up, overruns
 #     sd     sd_spi.c against a model of an SD card in SPI mode (sdmodel.c): init, SDSC / SDHC, reads, writes, CRCs, faults
 #     storage  storage.c + diskio.c + the real FatFs (third_party/fatfs) over the same model: files, the hand-over and
 #            the hand-back rule, the USB drive's queue, one owner at a time, the FM-1's jobs (list, load, save, record, edit)
@@ -43,9 +44,10 @@ pio:
 
 mic:
 	@if command -v $(PIOASM) >/dev/null; then \
-	  $(PIOASM) -o c-sdk ../src/i2s_rx.pio mic/i2s_rx.pio.h && \
-	  $(CC) -std=gnu11 -O1 -g -Wall -Wextra -fsanitize=address,undefined -Imic -o mic/mic_i2s mic/mic_i2s.c && \
-	  ./mic/mic_i2s; \
+	  $(PIOASM) -o c-sdk ../src/pdm_rx.pio mic/pdm_rx.pio.h && \
+	  $(CC) -std=gnu11 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined -Imic -I../src -o mic/mic_pdm \
+	    mic/mic_pdm.c -lm && \
+	  ./mic/mic_pdm; \
 	else echo "mic: skipped (needs pioasm: sh .toolchain/fetch.sh, or PIOASM=)"; fi
 
 # FatFs (ChaN's, unmodified) built with its own, quiet flags and FF_USE_MKFS for the tests' formatting
@@ -97,6 +99,6 @@ psram:
 
 clean:
 	rm -rf test_sd test_sd.dSYM test_storage test_storage.dSYM test_psram test_psram.dSYM ff.o ffunicode.o
-	rm -rf test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_i2s mic/mic_i2s.dSYM mic/i2s_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
+	rm -rf test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_pdm mic/mic_pdm.dSYM mic/pdm_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
 
 .PHONY: all test pio mic sd storage psram wav fmx clean

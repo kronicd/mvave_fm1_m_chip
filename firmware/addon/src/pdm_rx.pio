@@ -1,0 +1,15 @@
+; PDM receiver: makes the MSM261DDB019's CLK and samples its DATA line.
+;
+; Side-set: CLK. in_base = DATA. ISR shifts left, autopush at 32: the first bit in a word is its bit 31.
+; Two instructions per CLK (low, then high): CLK = clk / 2. mic.c runs it at 128 x 44117.647 Hz, so CLK is 64 x the
+; FM-1's rate, 2.8235 MHz (the mic's standard mode is 1.1-4.8 MHz), and two words make one output sample.
+; L/R is tied low: the mic drives DATA after CLK falls and lets go (tri-state) after it rises. The IN shares its cycle
+; with CLK's rise, and reads the pin as it was just before (the input synchroniser's 2 system clocks), so it takes
+; the bit at the end of CLK's low half: the latch edge, about 170 ns after the mic began to drive it.
+
+.program pdm_rx
+.side_set 1
+.wrap_target
+    nop             side 0      ; CLK falls: the mic puts out its next bit
+    in pins, 1      side 1      ; CLK rises: take it
+.wrap
