@@ -65,8 +65,8 @@ sd: test_sd
 	./test_sd
 
 STORAGE_SRC = test_storage.c sdmodel.c ../src/sd_spi.c ../src/storage.c ../src/diskio.c ../src/wav.c
-test_storage: $(STORAGE_SRC) psram_mock.h sdmodel.h ../src/storage.h ../src/sd_spi.h ../src/wav.h ../src/psram.h ../../common/fmx_proto.h ff.o ffunicode.o
-	$(CC) $(CFLAGS) $(FFINC) -o $@ $(STORAGE_SRC) ff.o ffunicode.o
+test_storage: $(STORAGE_SRC) test_hooks.h psram_mock.h sdmodel.h ../src/storage.h ../src/sd_spi.h ../src/wav.h ../src/psram.h ../../common/fmx_proto.h ff.o ffunicode.o
+	$(CC) $(CFLAGS) $(FFINC) '-DSTO_TEST_BETWEEN(w)=sto_test_between(w)' -include test_hooks.h -o $@ $(STORAGE_SRC) ff.o ffunicode.o
 
 storage: test_storage
 	./test_storage

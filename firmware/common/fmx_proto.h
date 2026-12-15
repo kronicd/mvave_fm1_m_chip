@@ -59,8 +59,10 @@
  *     LOAD      a file into PSRAM, at the next free place: status.handle is where, status.size its length.
  *     SAVE      PSRAM [a, a + b) to a file (created, or overwritten).
  *     REC_START the mic (at the gain in flags) to a 16-bit mono WAV file, through a ring in PSRAM (SRAM if there is none)
- *               so that the card's latency doesn't lose samples. REC_STOP (or a samples limit in a, or the card going
- *               away) finishes it: the WAV's header gets its sizes. While it records the mic is the recorder's:
+ *               so that the card's latency doesn't lose samples. REC_STOP (or a samples limit in a, or a hand-back)
+ *               finishes it: the WAV's header gets its sizes. Its header is also updated and the file synced every
+ *               second, so a card pulled mid-take (or the power lost) keeps all but the last second of it. A recording
+ *               stops itself just under 4 GiB (about 13.5 h), as a WAV's 32-bit sizes need. While it records the mic is the recorder's:
  *               FMX_OP_MIC_START and MIC_STOP are ignored and MIC_READ answers no samples (FMX_AUDIO_RECORDING).
  *     EDIT      an operation on a WAV that LOAD put in PSRAM (PSRAM only: no card needed). FMX_EDIT_TRIM cuts samples off
  *               the start and the end. It moves no data: it parses the RIFF header and answers a new handle that is a

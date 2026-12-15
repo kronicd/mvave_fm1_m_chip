@@ -308,6 +308,12 @@ static sd_err_t init_card(sd_t *sd)
             e = SD_E_UNSUPPORTED;
     }
 out:
+    if (e != SD_OK && sd->crc_on) {         /* failed after CRC went on: off again, so the card goes back to the FM-1's
+                                             * driver (which sends no CRCs) as it was found */
+        uint8_t r1b;
+        (void)cmd(sd, CMD59, 0, &r1b);
+        sd->crc_on = false;
+    }
     finish(sd);
     return e;
 }

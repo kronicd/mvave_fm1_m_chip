@@ -168,7 +168,7 @@ static void exec(sdmodel_t *m)
         break;
     case 16:
         m->blocklen = arg;
-        q_put(m, arg == 512u ? r1 : (uint8_t)(r1 | 0x40u));
+        q_put(m, arg == 512u && !m->fail_cmd16 ? r1 : (uint8_t)(r1 | 0x40u));
         break;
     case 9:
     case 10: {

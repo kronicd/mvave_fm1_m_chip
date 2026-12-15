@@ -31,6 +31,10 @@
 #define STO_CHUNK 4096u                /* bytes a job moves per storage_step (a few ms: core 1 also runs TinyUSB) */
 #define STO_REC_SRAM 32768u            /* the recorder's ring in SRAM when there is no PSRAM (samples, a power of 2: 0.74 s) */
 #define STO_REC_PSRAM 131072u          /* ... in PSRAM (samples: 2.97 s) */
+#define STO_REC_SYNC 44118u             /* samples between a recording's header updates and f_syncs (1 s): what a card
+                                        * pulled mid-take loses at most */
+#define STO_REC_MAX 0x7FFFFF00u          /* samples a recording takes at most (~13.5 h): its WAV under 4 GiB, as the 32-bit
+                                        * RIFF sizes and FAT32 need */
 #define STO_REC_WRITE 1024u            /* samples waiting before the recorder writes (it writes what is there at the end) */
 
 typedef enum { STO_FM1 = 0, STO_ATTACH, STO_FATFS, STO_MSC } sto_state_t;

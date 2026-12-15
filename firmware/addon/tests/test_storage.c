@@ -146,6 +146,30 @@ static void rec_feed(unsigned n, uint32_t lost)    /* core 0's side: what lcdpro
     }
 }
 
+
+/* core 0, run by storage.c between two of core 1's reads (STO_TEST_BETWEEN): at 1, between the recorder's reading of
+ * rec_feed and of rec_w; at 2, between storage_step's reading of want and its acting on it */
+static void (*between_fn[3])(void);
+void sto_test_between(int where)
+{
+    void (*f)(void) = between_fn[where];
+    between_fn[where] = 0;                  /* (once) */
+    if (f)
+        f();
+}
+static void last_push_and_stop(void)        /* the limit's last block: pushed, then the feed cleared (as core 0 does) */
+{
+    rec_feed(100, 0);
+}
+static bool card_ready(void)
+{
+    storage_info_t i;
+    storage_get_info(&i);
+    return i.fs_type != 0;
+}
+static bool hold_answer;
+static void let_go_now(void) { hold_answer = storage_hold(false); }   /* the FM-1 asks for the card back right then */
+
 int main(void)
 {
     /* 1. nothing happens until the card is handed over, and a switch that isn't ours is never touched */
@@ -1036,6 +1060,126 @@ int main(void)
                   "its WAV is whole, with its sizes");
             CHECK(handback() < 100 && bad_releases == 0, "hand-back");
         }
+    }
+
+    /* J8. the review's fixes (2026-12-15): each fails against the code before it */
+    {
+        fmx_fs_status_t s;
+        fmx_fs_cmd_t c;
+        FIL f;
+        UINT n = 0;
+        static uint8_t wavb[44 + 2 * 120000];
+        setup(MODEL_SDHC, true);
+        CHECK(storage_hold(true), "want");
+        pump(5);
+        CHECK(mkfs_now(), "mkfs");
+        handback();
+        storage_hold(true);
+        pump(5);
+        CHECK(st() == STO_FATFS && card_ready(), "FatFs, mounted");
+
+        /* (a) the limit's last block lands between core 1 reading the feed (still on) and the count: core 1 must
+         * see that block, not close with it unwritten */
+        pmem_reset(true);
+        mic_i = 0;
+        c = mk(FMX_FS_REC_START, "ORD.WAV");
+        c.a = 2148;
+        CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START, a limit of 2148");
+        rec_feed(2048, 0);                               /* (past STO_REC_WRITE: written as it comes) */
+        pump(20);                                        /* (it can't finish: the feed is on) */
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_BUSY && s.done == 2048, "recording, the ring drained (%u written)", s.done);
+        between_fn[1] = last_push_and_stop;              /* the limit's last 100, and the feed off, mid-check */
+        run_job();
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_DONE && s.done == 2148 && s.lost == 0,
+              "the last block, pushed between the two reads, written: %u of 2148 (dropped %u)", s.done, s.lost);
+        CHECK(f_open(&f, "ORD.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 2 * 2148 && f_close(&f) == FR_OK, "and in the file");
+
+        /* (b) the FM-1's own ABORT writes everything it holds (the 32 KiB cap is the hand-back's: it waits) */
+        pmem_reset(true);
+        mic_i = 0;
+        c = mk(FMX_FS_REC_START, "AB.WAV");
+        CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START");
+        rec_feed(60000, 0);                              /* more than FMX_REC_FLUSH_MAX / 2 still in the ring */
+        c = mk(FMX_FS_ABORT, 0);
+        CHECK(storage_job_start(&c) == FMX_E_OK, "ABORT");
+        run_job();
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && s.done == 60000 && s.lost == 0,
+              "ABORTED, all 60000 written (%u, dropped %u)", s.done, s.lost);
+        CHECK(f_open(&f, "AB.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 120000 && f_read(&f, wavb, 44, &n) == FR_OK &&
+                  f_close(&f) == FR_OK && wavb[40] == (uint8_t)120000u && wavb[41] == (uint8_t)(120000u >> 8),
+              "its WAV whole, with its sizes");
+
+        /* (c) the card pulled mid-take: what was synced survives (it was 0 bytes long before) */
+        pmem_reset(true);
+        mic_i = 0;
+        c = mk(FMX_FS_REC_START, "SYNC.WAV");
+        CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START");
+        unsigned fed = 0;
+        while (fed < STO_REC_SYNC + 5000u) {
+            unsigned k = storage_rec_space();
+            k = k < 1000u ? k : 1000u;
+            rec_feed(k, 0);
+            fed += k;
+            pump(2);
+        }
+        pump(20);
+        m.present = false;                               /* pulled: no close, no header from here */
+        pump(3);
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NO_CARD, "card pulled: NO_CARD");
+        m.present = true;
+        wait_ms(STO_RETRY_MS + 1);
+        pump(5);
+        CHECK(st() == STO_FATFS, "the card back");
+        wav_info_t w;
+        bool opened = f_open(&f, "SYNC.WAV", FA_READ) == FR_OK;
+        uint32_t sz = opened ? (uint32_t)f_size(&f) : 0;
+        CHECK(opened && sz >= 44u + 2u * STO_REC_SYNC && f_read(&f, wavb, 44 + 2 * STO_REC_SYNC, &n) == FR_OK &&
+                  f_close(&f) == FR_OK && wav_parse(wavb, sz < sizeof wavb ? sz : sizeof wavb, &w) &&
+                  w.frames >= STO_REC_SYNC && 44u + 2u * w.frames <= sz,
+              "its first second synced: %u bytes, a valid WAV of %u samples", (unsigned)sz, opened ? (unsigned)w.frames : 0u);
+        int ok = 1;
+        for (unsigned i = 0; i < STO_REC_SYNC && ok; i++)
+            ok &= (int16_t)(wavb[44 + 2 * i] | wavb[45 + 2 * i] << 8) == ramp(i);
+        CHECK(ok, "and its samples are the mic's");
+
+        /* (d) no limit asked: the recording stops itself under 4 GiB (the WAV's 32-bit sizes) */
+        pmem_reset(true);
+        c = mk(FMX_FS_REC_START, "MAX.WAV");
+        CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START, no limit");
+        CHECK(44ull + 2ull * STO_REC_MAX < 0x100000000ull && STO_REC_MAX > 44118u * 3600u * 13u,
+              "the cap: %u samples (%.1f h), its WAV %llu bytes", STO_REC_MAX, STO_REC_MAX / 44118.0 / 3600.0,
+              44ull + 2ull * STO_REC_MAX);
+        CHECK(storage_rec_space() > 0, "space under the cap");
+        c = mk(FMX_FS_ABORT, 0);
+        storage_job_start(&c);
+        run_job();
+
+        /* (e) the hand-back while core 1 is between reading want (set) and acting on it: the card isn't said to be
+         * free until core 1 has seen the let-go (it was: core 1 then attached to a card the FM-1 had back) */
+        CHECK(handback() < 100 && st() == STO_FM1, "handed back");
+        CHECK(storage_hold(true), "want again");
+        hold_answer = true;
+        between_fn[2] = let_go_now;                     /* core 1 read want = true; now core 0 lets go */
+        storage_step();
+        CHECK(!hold_answer, "not free while core 1 may still act on the old want");
+        unsigned cmds = m.ncmds;
+        CHECK(handback() < 100 && st() == STO_FM1 && !pins_held, "free once core 1 has seen it");
+        CHECK(storage_hold(false), "and stays free");
+        (void)cmds;
+
+        /* (f) init failing after CRC went on (CMD16 refused, an SDSC card): CRC off again before the card goes back */
+        setup(MODEL_SDSC2, true);
+        m.fail_cmd16 = true;
+        CHECK(storage_hold(true), "want");
+        pump(3);
+        CHECK(st() == STO_ATTACH, "init failed: still attaching");
+        CHECK(!m.crc_on, "the card's CRC off again (the FM-1's driver sends none)");
+        CHECK(handback() < 100 && st() == STO_FM1, "handed back");
+        m.fail_cmd16 = false;
     }
 
     CHECK(bad_releases == 0, "pins were only released when held");

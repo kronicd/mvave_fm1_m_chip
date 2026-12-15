@@ -23,10 +23,11 @@
 #define SD_HZ_MAX 12500000u
 #endif
 
-/* Timeouts, in ms (SD Physical Layer spec: 4.6.2 for reads 100 ms, writes 250 ms; ACMD41 within 1 s) */
+/* Timeouts, in ms (SD Physical Layer spec 4.6.2: reads 100 ms; writes 250 ms for SDSC / SDHC, 500 ms for SDXC, which
+ * this driver can't tell from SDHC, so 500 for all; ACMD41 within 1 s) */
 #define SD_INIT_TIMEOUT_MS 1000u
 #define SD_READ_TIMEOUT_MS 100u            /* from the command's R1 to the data token */
-#define SD_WRITE_TIMEOUT_MS 250u           /* the card's busy after a block */
+#define SD_WRITE_TIMEOUT_MS 500u           /* the card's busy after a block */
 #define SD_BUSY_TIMEOUT_MS 500u            /* waiting for a card to be ready before a command */
 #define SD_NCR 8u                          /* bytes the card may take to answer a command (spec: 0..8) */
 #define SD_RETRIES 3u                      /* a block read or written again after a CRC error */
@@ -38,7 +39,7 @@ typedef enum {
     SD_E_TIMEOUT,      /* no response, no data token, or busy for too long */
     SD_E_CRC,          /* a data block's CRC16, or the card says it saw a bad CRC (command or data) */
     SD_E_CMD,          /* an unexpected R1 (illegal command, error bits) */
-    SD_E_UNSUPPORTED,  /* the card doesn't take 2.7..3.6 V, or answers CMD8 wrongly */
+    SD_E_UNSUPPORTED,  /* the card's OCR has neither 3.2..3.3 nor 3.3..3.4 V (the board's 3.3 V), or it answers CMD8 wrongly */
     SD_E_TOKEN,        /* a data error token (the card couldn't read the block) */
     SD_E_WRITE,        /* the card rejected a block (write error) */
     SD_E_RANGE,        /* sector or count outside the card */

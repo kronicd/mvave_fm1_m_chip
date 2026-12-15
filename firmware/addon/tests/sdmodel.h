@@ -40,6 +40,7 @@ typedef struct {
     bool read_no_token;                    /* reads never send a data token */
     bool no_response;                      /* commands get no answer at all */
     bool never_ready;                      /* ACMD41 never leaves idle */
+    bool fail_cmd16;                       /* CMD16 is refused (a parameter error): init fails after CRC went on */
     unsigned write_resp_crc;               /* the next n written blocks are answered "CRC error" (and not stored) */
     unsigned write_resp_err;               /* ... "write error" */
     bool stuck_busy;                       /* after a block, busy for ever */

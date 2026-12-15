@@ -9,6 +9,9 @@
 #include "wav.h"
 
 #define FENCE() atomic_thread_fence(memory_order_seq_cst)
+#ifndef STO_TEST_BETWEEN
+#define STO_TEST_BETWEEN(where) ((void)0)  /* (the host tests run core 0's side here, to try the cross-core orders) */
+#endif
 
 static const storage_hw_t *hw;
 static sd_t sd;
@@ -27,6 +30,9 @@ static volatile bool wr_failed;
 static volatile uint32_t attaches, msc_reads, msc_writes;
 /* core 0 -> core 1 */
 static volatile bool want;
+static volatile uint32_t want_seq, want_ack; /* core 0 counts each change of want; core 1 echoes the count it acted on, so
+                                             * "the card is free" (STO_FM1) is only believed once core 1 has seen the
+                                             * let-go: before, it may have read want still set and be about to attach */
 static volatile bool usb_host, msc_enabled = false, ejected;   /* (the USB drive off until the console's `u`: a host plugged in for debugging must not take the card from FatFs) */
 
 static uint32_t next_try;
@@ -86,6 +92,7 @@ static volatile uint32_t rec_lost;         /* core 0's: samples the mic lost, or
 static uint32_t rec_limit, rec_dropped;    /* (a samples limit, 0 none; samples a hand-back didn't write) */
 static bool rec_psram;
 static size_t rec_mark;
+static uint32_t rec_synced;                /* core 1's: j_done at the last rec_sync */
 
 sd_t *storage_sd(void) { return &sd; }
 
@@ -95,6 +102,7 @@ void storage_init(const storage_hw_t *h)
     sd_setup(&sd, &h->sd);
     state = STO_FM1;
     want = false;
+    want_seq = want_ack = 0;
     msc_up = false;
     atomic_store(&wr_req, 2);
     atomic_store(&rd_req, 0);
@@ -180,6 +188,27 @@ static void job_file_close(bool card_ok)
     jf_open = false;                       /* (a card that isn't there: nothing to write it to; unmounting drops the file) */
 }
 
+/* the header's sizes as far as the take has got, and the file synced: a card pulled (or the power lost) mid-take
+ * leaves a whole WAV of all but the last STO_REC_SYNC samples, where an unsynced file would be 0 bytes long */
+static FRESULT rec_sync(void)
+{
+    uint8_t h[WAV_HDR];
+    UINT bw;
+    FSIZE_t at = f_tell(&jf);
+    wav_header(h, FMX_REC_RATE, 1, j_done * 2u);
+    FRESULT r = f_lseek(&jf, 0);
+    if (r == FR_OK)
+        r = f_write(&jf, h, sizeof h, &bw);
+    if (r == FR_OK && bw != sizeof h)
+        r = FR_DISK_ERR;
+    if (r == FR_OK)
+        r = f_lseek(&jf, at);
+    if (r == FR_OK)
+        r = f_sync(&jf);
+    rec_synced = j_done;
+    return r;
+}
+
 /* the recording ends: what the ring still holds is written (up to cap samples: a hand-back is waiting), then the header's
  * sizes and the close. Then the ring is given back. */
 static uint8_t rec_close(bool card_ok, uint32_t cap)
@@ -226,7 +255,7 @@ static uint8_t rec_close(bool card_ok, uint32_t cap)
 }
 
 /* the job ends now, before the card goes (a hand-back, the USB drive, the card pulled): cleanly if the card is still there */
-static void job_abort(uint8_t why, bool card_ok)
+static void job_abort(uint8_t why, bool card_ok, uint32_t rec_cap)
 {
     job_pickup();
     if (!j_active || jreq.cmd == FMX_FS_EDIT)      /* (an EDIT needs no card: it runs on) */
@@ -249,7 +278,7 @@ static void job_abort(uint8_t why, bool card_ok)
         job_file_close(card_ok);           /* (the file stays as far as it got) */
         break;
     case FMX_FS_REC_START: {
-        uint8_t e = rec_close(card_ok, FMX_REC_FLUSH_MAX / 2u);
+        uint8_t e = rec_close(card_ok, rec_cap);
         job_end(FMX_JOB_ERROR, e ? e : why);   /* (the WAV is whole: ABORTED says it ended early) */
         return;
     }
@@ -266,11 +295,11 @@ static void job_step(void)
         return;
     uint8_t k = jreq.cmd;
     if (k != FMX_FS_EDIT && state != STO_FATFS) {      /* the card went (or never was ours) before the job could start */
-        job_abort(state == STO_MSC ? FMX_E_USB : state == STO_FM1 ? FMX_E_NOT_OURS : FMX_E_NO_CARD, false);
+        job_abort(state == STO_MSC ? FMX_E_USB : state == STO_FM1 ? FMX_E_NOT_OURS : FMX_E_NO_CARD, false, 0);
         return;
     }
     if (j_abort && k != FMX_FS_REC_START) {
-        job_abort(FMX_E_ABORTED, true);
+        job_abort(FMX_E_ABORTED, true, 0);
         return;
     }
     switch (k) {
@@ -414,20 +443,24 @@ static void job_step(void)
                 return;
             }
             j_done = 0;
+            rec_synced = 0;
             j_stage = 1;
             return;
         }
-        if (j_abort) {
-            job_abort(FMX_E_ABORTED, true);
+        if (j_abort) {                                  /* (the FM-1's own ABORT: nothing waits, all of it written) */
+            job_abort(FMX_E_ABORTED, true, UINT32_MAX);
             return;
         }
+        bool feed = rec_feed;                           /* (feed, then the count: core 0 pushes, then clears the feed, */
+        FENCE();                                        /* so a stop seen here comes with every sample before it) */
+        STO_TEST_BETWEEN(1);
         uint32_t avail = rec_w - rec_r;
-        if (!rec_feed && avail == 0) {                  /* stopped (or the limit reached) and everything written */
+        if (!feed && avail == 0) {                      /* stopped (or the limit reached) and everything written */
             uint8_t e = rec_close(true, 0);
             job_end(e ? FMX_JOB_ERROR : FMX_JOB_DONE, e);
             return;
         }
-        if (avail >= STO_REC_WRITE || (!rec_feed && avail)) {
+        if (avail >= STO_REC_WRITE || (!feed && avail)) {
             uint32_t n = avail > STO_CHUNK / 2u ? STO_CHUNK / 2u : avail;
             uint32_t run = rec_size - (rec_r & (rec_size - 1u));
             if (n > run)
@@ -441,6 +474,11 @@ static void job_step(void)
             rec_r += n;
             j_done += n;
             j_size = j_done * 2u;
+            if (j_done - rec_synced >= STO_REC_SYNC && rec_sync() != FR_OK) {
+                uint8_t e = rec_close(true, 0);         /* (a card pulled mid-take keeps all but the last second) */
+                job_end(FMX_JOB_ERROR, e ? e : FMX_E_IO);
+                return;
+            }
         }
         break;
     }
@@ -491,7 +529,7 @@ static void mark_changed(void)
 
 static void unmount_fatfs(uint8_t why, bool card_ok)
 {
-    job_abort(why, card_ok);               /* (the files are closed before FatFs lets go of them) */
+    job_abort(why, card_ok, FMX_REC_FLUSH_MAX / 2u);   /* (the files closed before FatFs lets go; a hand-back waits) */
     if (fs.fs_type)
         (void)f_mount(0, "", 0);           /* (nothing is open between jobs: no file is left half written) */
     fs.fs_type = 0;
@@ -662,11 +700,23 @@ static void service_msc(void)
     }
 }
 
+static void storage_step_as(bool w);
+
 void storage_step(void)
 {
     storage_touch();
+    uint32_t seq = want_seq;
+    FENCE();
     bool w = want;
     FENCE();
+    STO_TEST_BETWEEN(2);
+    storage_step_as(w);
+    FENCE();
+    want_ack = seq;                        /* (everything this step did, it did knowing want as of seq) */
+}
+
+static void storage_step_as(bool w)
+{
     if (!w) {
         if (state != STO_FM1)
             detach();
@@ -716,6 +766,8 @@ bool storage_hold(bool w)
             sd.abort = false;
             FENCE();
             want = true;
+            FENCE();
+            want_seq++;
         }
         return true;
     }
@@ -725,8 +777,11 @@ bool storage_hold(bool w)
             sd_abort(&sd);                 /* a multi block transfer ends at its next block boundary (a FatFs job's chunk, a few
                                             * ms, is let finish: core 1 closes its files first, and that needs the card) */
         FENCE();
+        want_seq++;
     }
-    return state == STO_FM1;
+    uint32_t seq = want_seq;
+    FENCE();
+    return want_ack == seq && state == STO_FM1;   /* (core 1 has stepped since the let-go, and is on the FM-1's side) */
 }
 
 void storage_set_usb(bool host)
@@ -963,7 +1018,7 @@ uint8_t storage_job_start(const fmx_fs_cmd_t *c)
             rec_size = STO_REC_SRAM;
         }
         rec_w = rec_r = rec_lost = rec_dropped = 0;
-        rec_limit = c->a;
+        rec_limit = c->a && c->a < STO_REC_MAX ? c->a : STO_REC_MAX;   /* (a WAV's sizes are 32 bits, FAT32's files too) */
         FENCE();
         rec_feed = true;
     }
