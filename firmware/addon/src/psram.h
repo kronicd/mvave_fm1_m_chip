@@ -47,6 +47,10 @@ void *psram_alloc(size_t bytes, size_t align);     /* 0 if it doesn't fit (or no
 void psram_reset(void);                            /* everything allocated is forgotten */
 size_t psram_used(void);
 size_t psram_available(void);
+void psram_trim(size_t used);                      /* the arena back to a psram_used() taken earlier (the last allocations are freed) */
+/* handles for the FM-1 (FMX_FS_*): an offset in the window. psram_at: its address, 0 if beyond the chip; psram_off: the other way */
+void *psram_at(uint32_t off);
+uint32_t psram_off(const void *p);
 
 /* The self-test, in slices (the main loop keeps polling the bus between them). Writes and reads back the whole window:
  * address-derived words through the uncached alias, the complement through the cached one (then cache clean, and

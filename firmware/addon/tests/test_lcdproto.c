@@ -12,11 +12,13 @@
 
 #include "../../common/fmx_client.h"
 #include "../src/lcdproto.h"
+#include "../src/storage.h"
 #include "ff.h"
 
-static int fails;
+static int fails, checks;
 #define CHECK(c, ...)                                                                                                 \
     do {                                                                                                              \
+        checks++;                                                                                                     \
         if (!(c)) {                                                                                                   \
             printf("FAIL %s:%d: ", __FILE__, __LINE__);                                                               \
             printf(__VA_ARGS__);                                                                                      \
@@ -103,6 +105,87 @@ static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_displ
 static lp_t eng;
 static uint32_t clock_ms;      /* the time lp_tick is given */
 static void tick(uint32_t ms) { clock_ms += ms; lp_tick(&eng, clock_ms); }
+
+
+/* ---- storage.h's core 0 side, modelled (the real one is tested in test_storage.c and, with this engine, test_fmx.c) ---- */
+static struct {
+    unsigned starts;
+    fmx_fs_cmd_t last;
+    uint8_t start_err;                     /* what storage_job_start answers */
+    fmx_fs_status_t st;                    /* what storage_job_status gives */
+    bool rec_on;
+    unsigned room;                         /* storage_rec_space */
+    int16_t rec_buf[8192];
+    unsigned rec_n, rec_pushes;
+    uint32_t rec_lost;
+    uint8_t mem[1024];                     /* the PSRAM that is allocated */
+    uint8_t mem_err;                       /* what a mem read / write answers (0: the bytes) */
+    uint32_t last_wr_addr;
+    unsigned wr_n;
+    unsigned total_entries;
+    uint8_t list_err;
+} sm;
+
+uint8_t storage_job_start(const fmx_fs_cmd_t *c)
+{
+    sm.starts++;
+    sm.last = *c;
+    if (sm.start_err)
+        return sm.start_err;
+    if (c->cmd == FMX_FS_REC_START)
+        sm.rec_on = true;
+    if (c->cmd == FMX_FS_REC_STOP || c->cmd == FMX_FS_ABORT)
+        sm.rec_on = false;
+    return 0;
+}
+void storage_job_status(fmx_fs_status_t *o) { *o = sm.st; }
+void storage_list_page(unsigned first, unsigned max, fmx_fs_page_t *pg)
+{
+    memset(pg, 0, sizeof *pg);
+    pg->err = sm.list_err;
+    pg->total = (uint16_t)sm.total_entries;
+    unsigned n = first < sm.total_entries ? sm.total_entries - first : 0;
+    if (n > max)
+        n = max;
+    for (unsigned i = 0; i < n; i++) {
+        pg->e[i].size = (first + i) * 100u;
+        pg->e[i].flags = (first + i) % 2u ? FMX_ENT_DIR : 0;
+        snprintf(pg->e[i].name, sizeof pg->e[i].name, "FILE%03u", first + i);
+    }
+    pg->count = (uint16_t)n;
+}
+uint8_t storage_mem_read(uint32_t addr, void *dst, unsigned n)
+{
+    if (sm.mem_err)
+        return sm.mem_err;
+    if (addr + n > sizeof sm.mem)
+        return FMX_E_RANGE;
+    memcpy(dst, sm.mem + addr, n);
+    return 0;
+}
+uint8_t storage_mem_write(uint32_t addr, const void *src, unsigned n)
+{
+    sm.last_wr_addr = addr;
+    sm.wr_n++;
+    if (sm.mem_err)
+        return sm.mem_err;
+    if (addr + n > sizeof sm.mem)
+        return FMX_E_RANGE;
+    memcpy(sm.mem + addr, src, n);
+    return 0;
+}
+bool storage_rec_active(void) { return sm.rec_on; }
+unsigned storage_rec_space(void) { return sm.rec_on ? sm.room : 0; }
+void storage_rec_push(const int16_t *s, unsigned n, uint32_t lost)
+{
+    sm.rec_pushes++;
+    sm.rec_lost += lost;
+    if (n > sm.room)
+        n = sm.room;
+    sm.room -= n;
+    for (unsigned i = 0; i < n && sm.rec_n < 8192u; i++)
+        sm.rec_buf[sm.rec_n++] = s[i];
+}
 
 /* ---- the bus between them ------------------------------------------------------------------------------------ */
 static unsigned stray_reads;
@@ -230,6 +313,7 @@ FRESULT f_close(FIL *f)
 static void reset(void)
 {
     memset(&hwm, 0, sizeof hwm);
+    memset(&sm, 0, sizeof sm);
     hwm.card_in = true;
     hwm.hold_released = true;
     lp_init(&eng, &mhw);
@@ -588,6 +672,325 @@ int main(void)
         CHECK(fmx_card_wait(&io, 20), "then true");
     }
 
-    printf(fails ? "test_lcdproto: %d FAILED\n" : "test_lcdproto: all passed\n", fails);
+
+    /* 13. FMX_OP_FS (F9h) and FMX_OP_MEM_WRITE (FBh): the framing. Fixed lengths, FAh is still the panel's */
+    reset();
+    {
+        static const uint8_t args[] = FMX_OP_ARGS;
+        CHECK(sizeof args == FMX_OP_LAST - FMX_OP_FIRST + 1u, "FMX_OP_ARGS covers F0h..FBh");
+        CHECK(args[FMX_OP_FS - FMX_OP_FIRST] == 52 && args[FMX_OP_MEM_WRITE - FMX_OP_FIRST] == 136 &&
+                  args[0xFA - FMX_OP_FIRST] == FMX_ARGS_NONE && FMX_ARGS_MAX == 136,
+              "the table");
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_fs_cmd_t c;
+        memset(&c, 0, sizeof c);
+        c.cmd = FMX_FS_STATUS;
+        unsigned n;
+        io_cmd(0, FMX_OP_FS);
+        io_data(0, (const uint8_t *)&c, FMX_FS_ARGS - 1u);          /* one byte short, then another command */
+        uint8_t one = 1;
+        io_cmd(0, FMX_OP_LED);
+        io_data(0, &one, 1);
+        CHECK(eng.st.bad_args == 1 && hwm.led == 1 && lp_reply(&eng, &n) == 0, "a short FMX_OP_FS is dropped (bad_args %u)",
+              (unsigned)eng.st.bad_args);
+        io_cmd(0, FMX_OP_FS);
+        io_data(0, (const uint8_t *)&c, FMX_FS_ARGS);
+        const uint8_t *r = lp_reply(&eng, &n);
+        CHECK(r && r[0] == FMX_SYNC && n == 1u + sizeof(fmx_fs_status_t), "FMX_FS_STATUS answers: %u bytes", n);
+        lp_reply_sent(&eng);
+        fmx_mem_wr_t w;
+        memset(&w, 0, sizeof w);
+        w.len = 4;
+        io_cmd(0, FMX_OP_MEM_WRITE);
+        io_data(0, (const uint8_t *)&w, FMX_MEM_WR_ARGS - 1u);
+        io_cmd(0, FMX_OP_LED);
+        io_data(0, &one, 1);
+        CHECK(eng.st.bad_args == 2 && sm.wr_n == 0, "a short FMX_OP_MEM_WRITE is dropped");
+        /* FAh is the ST7789's PROMEN: in display mode it goes to the panel as before, and is not an op */
+        fmx_display(&io, true);
+        hwm.npanel = 0;
+        unsigned ops = eng.st.ops;
+        io_cmd(0, 0xFA);
+        io_data(0, &one, 1);
+        io_cmd(0, 0xFC);
+        io_cmd(0, 0xFE);
+        CHECK(hwm.npanel == 4 && eng.st.ops == ops, "FAh / FCh / FEh still go to the panel (%u bytes, %u ops)", hwm.npanel,
+              (unsigned)(eng.st.ops - ops));
+        io_cmd(0, 0x2C);
+        CHECK(hwm.npanel == 5, "and ordinary commands");
+        fmx_display(&io, false);
+    }
+
+    /* 14. FMX_FS_STATUS: the job's state from storage, rej from the last command; the card gates the card jobs */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        sm.st.state = FMX_JOB_DONE;
+        sm.st.kind = FMX_FS_LOAD;
+        sm.st.card = FMX_CARD_FATFS;
+        sm.st.psram_size = 8u << 20;
+        sm.st.psram_free = 1234567;
+        sm.st.handle = 0x1000;
+        sm.st.size = 777;
+        fmx_fs_status_t s;
+        CHECK(fmx_fs_status(&io, &s) && s.state == FMX_JOB_DONE && s.kind == FMX_FS_LOAD && s.card == FMX_CARD_FATFS &&
+                  s.psram_size == (8u << 20) && s.psram_free == 1234567 && s.handle == 0x1000 && s.size == 777 && s.rej == 0,
+              "status");
+        unsigned ops = eng.st.ops;
+        unsigned entries = 99;
+        CHECK(fmx_fs_list(&io, "/", &entries, 10) == FMX_E_NOT_OURS && sm.starts == 0 && entries == 99,
+              "a card job before FMX_OP_CARD 1: not ours, storage not asked");
+        CHECK(fmx_fs_save(&io, "A.BIN", 0, 10, 10) == FMX_E_NOT_OURS && fmx_rec_start(&io, "R.WAV", 0, 0) == FMX_E_NOT_OURS &&
+                  fmx_fs_load(&io, "A.BIN", 0, 0, 0, 10) == FMX_E_NOT_OURS && sm.starts == 0 && !eng.rec_mic && !hwm.mic_on,
+              "load, save, rec likewise");
+        CHECK(eng.st.ops > ops, "(they were sent)");
+        char longpath[FMX_PATH_MAX + 1];
+        memset(longpath, 'x', FMX_PATH_MAX);
+        longpath[FMX_PATH_MAX] = 0;
+        ops = eng.st.ops;
+        CHECK(fmx_fs_load(&io, longpath, 0, 0, 0, 10) == FMX_E_ARG && eng.st.ops == ops, "a path of 32 characters: refused by the client");
+        fmx_card(&io, true);
+        CHECK(hwm.card, "card handed over");
+        sm.st.state = FMX_JOB_DONE;
+        uint32_t handle = 0, size = 0;
+        CHECK(fmx_fs_load(&io, "DIR/SONG.WAV", 5000, &handle, &size, 10) == 0 && handle == 0x1000 && size == 777 && sm.starts == 1,
+              "load: taken, done, the handle and size from the status");
+        CHECK(sm.last.cmd == FMX_FS_LOAD && !strcmp(sm.last.path, "DIR/SONG.WAV") && sm.last.a == 5000 && sm.last.b == 0 &&
+                  sm.last.n == 0 && sm.last.flags == 0,
+              "storage got the block as sent (path NUL padded)");
+        sm.start_err = FMX_E_BUSY;
+        CHECK(fmx_fs_save(&io, "OUT.BIN", 64, 500, 10) == FMX_E_BUSY && sm.last.cmd == FMX_FS_SAVE && sm.last.a == 64 && sm.last.b == 500,
+              "a job that storage refuses: its error, from rej");
+        sm.start_err = 0;
+        sm.st.state = FMX_JOB_ERROR;
+        sm.st.err = FMX_E_NO_FS;
+        CHECK(fmx_fs_list(&io, "", &entries, 10) == FMX_E_NO_FS, "a job that fails: its err");
+        sm.st.state = FMX_JOB_BUSY;
+        CHECK(fmx_fs_wait(&io, 0, 10) == FMX_E_TIMEOUT && fmx_fs_wait(&io, 0, 0) == FMX_E_TIMEOUT, "still busy at the timeout");
+        sm.st.state = FMX_JOB_IDLE;
+        CHECK(fmx_psram_free(&io, 64) == 0 && sm.last.cmd == FMX_FS_FREE && sm.last.a == 64 && fmx_psram_reset(&io) == 0 &&
+                  sm.last.cmd == FMX_FS_RESET && fmx_fs_abort(&io) == 0 && sm.last.cmd == FMX_FS_ABORT,
+              "free, reset, abort");
+        fmx_card(&io, false);
+        CHECK(!hwm.card, "card back");
+        sm.starts = 0;
+        CHECK(fmx_psram_reset(&io) == 0 && fmx_edit(&io, FMX_EDIT_TRIM, FMX_EDIT_MS, 0x100, 4000, 10, 20, &s, 10) == 0 && sm.starts == 2 &&
+                  sm.last.cmd == FMX_FS_EDIT && sm.last.n == FMX_EDIT_TRIM && sm.last.flags == FMX_EDIT_MS && sm.last.a == 0x100 &&
+                  sm.last.b == 4000 && sm.last.c == 10 && sm.last.d == 20,
+              "reset and edit need no card");
+        sm.st.state = FMX_JOB_IDLE;
+        CHECK(fmx_fs_status(&io, &s) && s.rej == 0, "rej 0 after a command that was taken");
+        {
+            uint8_t blk[FMX_FS_ARGS];
+            memset(blk, 0, sizeof blk);
+            blk[0] = 99;                                    /* a sub-command nobody has: storage says ARG */
+            sm.start_err = FMX_E_ARG;
+            io_cmd(0, FMX_OP_FS);
+            io_data(0, blk, sizeof blk);
+            CHECK(fmx_fs_status(&io, &s) && s.rej == FMX_E_ARG, "an unknown sub-command: rej ARG");
+        }
+    }
+
+    /* 15. LIST_READ pages */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        sm.total_entries = 20;
+        static fmx_fs_entry_t e[20];
+        unsigned n = 0;
+        CHECK(fmx_fs_list_read(&io, 0, e, 20, &n) == 0 && n == 20 && !strcmp(e[13].name, "FILE013") && e[13].flags == FMX_ENT_DIR &&
+                  e[7].size == 700 && !strcmp(e[0].name, "FILE000"),
+              "paged read of 20: %u", n);
+        CHECK(fmx_fs_list_read(&io, 15, e, 20, &n) == 0 && n == 5 && !strcmp(e[0].name, "FILE015"), "from 15: the last five (%u)", n);
+        CHECK(fmx_fs_list_read(&io, 25, e, 20, &n) == 0 && n == 0, "past the end: none");
+        for (unsigned want = 0; want <= 8; want++) {        /* the reply is sized for the count asked, 1..6 (else 6) */
+            fmx_fs_cmd_t c;
+            memset(&c, 0, sizeof c);
+            c.cmd = FMX_FS_LIST_READ;
+            c.n = (uint16_t)want;
+            io_cmd(0, FMX_OP_FS);
+            io_data(0, (const uint8_t *)&c, sizeof c);
+            unsigned len;
+            const uint8_t *r = lp_reply(&eng, &len);
+            unsigned k = want >= 1 && want <= FMX_LIST_PAGE ? want : FMX_LIST_PAGE;
+            CHECK(r && len == 1u + 8u + k * sizeof(fmx_fs_entry_t) && len <= 1u + sizeof(fmx_audio_t), "list reply for %u: %u bytes", want, len);
+            lp_reply_sent(&eng);
+        }
+        sm.list_err = FMX_E_NO_JOB;
+        CHECK(fmx_fs_list_read(&io, 0, e, 6, &n) == FMX_E_NO_JOB, "no listing: the error");
+    }
+
+    /* 16. MEM_READ: chunks, sizes, errors */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        for (unsigned i = 0; i < sizeof sm.mem; i++)
+            sm.mem[i] = (uint8_t)(i * 3u);
+        static uint8_t buf[700];
+        unsigned reps = eng.st.replies;
+        CHECK(fmx_mem_read(&io, 10, buf, 600) == 0 && !memcmp(buf, sm.mem + 10, 600), "600 bytes");
+        CHECK(eng.st.replies - reps == 3, "in three reads (256, 256, 88): %u", (unsigned)(eng.st.replies - reps));
+        fmx_fs_cmd_t c;
+        memset(&c, 0, sizeof c);
+        c.cmd = FMX_FS_MEM_READ;
+        c.a = 0;
+        for (unsigned want = 1; want <= 300; want += 99) {
+            c.n = (uint16_t)want;
+            io_cmd(0, FMX_OP_FS);
+            io_data(0, (const uint8_t *)&c, sizeof c);
+            unsigned len;
+            const uint8_t *r = lp_reply(&eng, &len);
+            unsigned k = want <= FMX_MEM_MAX ? want : FMX_MEM_MAX;
+            CHECK(r && len == 1u + 4u + k && len <= 1u + 4u + FMX_MEM_MAX && !memcmp(r + 5, sm.mem, k), "mem reply for %u: %u bytes", want, len);
+            lp_reply_sent(&eng);
+        }
+        CHECK(fmx_mem_read(&io, 1000, buf, 100) == FMX_E_RANGE, "beyond what is allocated: RANGE");
+        sm.mem_err = FMX_E_NO_PSRAM;
+        memset(buf, 0x55, sizeof buf);
+        CHECK(fmx_mem_read(&io, 0, buf, 10) == FMX_E_NO_PSRAM && buf[0] == 0x55, "no PSRAM: the error, no data");
+        c.n = 4;
+        io_cmd(0, FMX_OP_FS);
+        io_data(0, (const uint8_t *)&c, sizeof c);
+        unsigned len;
+        const uint8_t *r = lp_reply(&eng, &len);
+        CHECK(r && r[3] == FMX_E_NO_PSRAM && r[1] == 0 && r[2] == 0 && !r[5] && !r[6], "(len 0, err in the header, the data zeroed)");
+        lp_reply_sent(&eng);
+        /* the reply is read well within the reply timeout: 261 bytes at the read clock, vs FMX_REPLY_TIMEOUT_MS */
+        CHECK((1u + 4u + FMX_MEM_MAX) * 8u * 1000u / (FMX_READ_HZ_MAX / 1000u) < FMX_REPLY_TIMEOUT_MS * 1000u / 10u,
+              "the biggest reply takes under a tenth of the reply timeout");
+    }
+
+    /* 17. MEM_WRITE: blocks, padding, busy, errors */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        static uint8_t src[300];
+        for (unsigned i = 0; i < sizeof src; i++)
+            src[i] = (uint8_t)(255u - i);
+        CHECK(fmx_mem_write(&io, 5, src, 300) == 0 && sm.wr_n == 3 && !memcmp(sm.mem + 5, src, 300) && sm.mem[305] == 0,
+              "300 bytes in blocks of 128, 128, 44 (the padding isn't written): %u blocks", sm.wr_n);
+        sm.st.state = FMX_JOB_BUSY;
+        unsigned wr = sm.wr_n;
+        CHECK(fmx_mem_write(&io, 0, src, 10) == FMX_E_BUSY && sm.wr_n == wr, "a job is busy: nothing sent");
+        sm.st.state = FMX_JOB_DONE;
+        CHECK(fmx_mem_write(&io, 2000, src, 10) == FMX_E_RANGE, "out of range: RANGE");
+        sm.mem_err = FMX_E_NO_PSRAM;
+        CHECK(fmx_mem_write(&io, 0, src, 10) == FMX_E_NO_PSRAM, "no PSRAM");
+        sm.mem_err = 0;
+        fmx_mem_wr_t w;
+        memset(&w, 0, sizeof w);
+        wr = sm.wr_n;
+        for (unsigned bad = 0; bad < 2; bad++) {
+            w.len = bad ? FMX_MEM_WR_MAX + 1u : 0u;
+            io_cmd(0, FMX_OP_MEM_WRITE);
+            io_data(0, (const uint8_t *)&w, sizeof w);
+            fmx_fs_status_t s;
+            CHECK(fmx_fs_status(&io, &s) && s.rej == FMX_E_ARG && sm.wr_n == wr, "a length of %u: ARG, not written", w.len);
+        }
+    }
+
+    /* 18. a recording owns the mic: the feed into storage's ring, the other mic ops ignored, the end */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_card(&io, true);
+        sm.room = 5000;
+        sm.st.state = FMX_JOB_BUSY;
+        sm.st.kind = FMX_FS_REC_START;
+        CHECK(fmx_rec_start(&io, "R.WAV", 3, 0) == 0 && hwm.mic_on && hwm.gain == 3 && sm.last.cmd == FMX_FS_REC_START &&
+                  sm.last.flags == 3 && eng.rec_mic && !strcmp(sm.last.path, "R.WAV"),
+              "REC_START starts the mic at its gain");
+        hwm.mic_avail = 600;
+        tick(1);
+        int ok = sm.rec_n == 600;
+        for (unsigned i = 0; i < sm.rec_n; i++)
+            ok &= sm.rec_buf[i] == mic_value(i);
+        CHECK(ok, "the mic's samples reached the ring: %u", sm.rec_n);
+        fmx_mic_stop(&io);
+        fmx_mic_start(&io, 1);
+        CHECK(hwm.mic_on && hwm.gain == 3, "MIC_START / MIC_STOP are ignored while it records");
+        fmx_audio_t a;
+        hwm.mic_avail = 50;
+        CHECK(fmx_read_audio(&io, &a, 100) == 0 && (a.h.flags & FMX_AUDIO_RECORDING) && hwm.mic_avail == 50, "MIC_READ: no samples, RECORDING");
+        hwm.mic_lost = 50;                                  /* the mic's ring ran over */
+        hwm.mic_avail = 100;
+        unsigned before = sm.rec_n;
+        tick(1);
+        CHECK(sm.rec_lost == 50 && sm.rec_n - before == 100 && sm.rec_buf[before] == mic_value(650), "a gap in the mic's sequence is passed on (lost %u, %u samples)", (unsigned)sm.rec_lost,
+              sm.rec_n - before);
+        sm.room = 10;
+        hwm.mic_avail = 500;
+        before = sm.rec_n;
+        tick(1);
+        CHECK(sm.rec_n - before == 10 && hwm.mic_avail == 490, "no more is taken than the ring has room for");
+        sm.room = 1000;
+        hwm.mic_avail = 30;
+        before = sm.rec_n;
+        sm.st.state = FMX_JOB_DONE;
+        sm.st.done = 1234;
+        sm.st.lost = 7;
+        uint32_t samples = 0, lost = 0;
+        CHECK(fmx_rec_stop(&io, &samples, &lost, 10) == 0 && samples == 1234 && lost == 7, "REC_STOP: the status's numbers");
+        CHECK(sm.rec_n - before >= 30 && !hwm.mic_on && !eng.rec_mic && !sm.rec_on, "the mic's last samples went in first, then it stopped");
+        /* the recording ends by itself (storage's limit, a failure, the card going): the mic follows */
+        sm.st.state = FMX_JOB_BUSY;
+        CHECK(fmx_rec_start(&io, "R.WAV", 0, 1000) == 0 && hwm.mic_on && sm.last.a == 1000, "again, with a limit");
+        sm.rec_on = false;
+        tick(1);
+        CHECK(!hwm.mic_on && !eng.rec_mic, "storage's ring no longer wanted: the mic is stopped");
+        /* a refused start leaves the mic alone */
+        sm.start_err = FMX_E_BUSY;
+        CHECK(fmx_rec_start(&io, "R.WAV", 0, 0) == FMX_E_BUSY && !hwm.mic_on, "refused: no mic");
+        sm.start_err = 0;
+        /* the mic is the FM-1's again when no recording runs */
+        fmx_mic_start(&io, 2);
+        CHECK(hwm.mic_on && hwm.gain == 2, "MIC_START works again");
+        fmx_mic_stop(&io);
+        /* the lease lapsing stops the mic of a recording; the card's hand-back is the rest of the lease's story (test 12) */
+        CHECK(fmx_rec_start(&io, "R.WAV", 0, 0) == 0 && hwm.mic_on, "record");
+        tick(FMX_LEASE_MS + 10);
+        CHECK(!eng.knocked && !hwm.mic_on && !eng.rec_mic, "the lease lapsed: the mic is stopped");
+        CHECK(!hwm.card && hwm.hold_calls > 0 && !hwm.hold_want, "and the card's owner is told to let go");
+    }
+
+    /* 19. every new op renews the lease */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        fmx_fs_cmd_t c;
+        memset(&c, 0, sizeof c);
+        c.cmd = FMX_FS_FREE;
+        tick(FMX_LEASE_MS - 100);
+        io_cmd(0, FMX_OP_FS);
+        io_data(0, (const uint8_t *)&c, sizeof c);
+        tick(FMX_LEASE_MS - 100);
+        CHECK(eng.knocked, "FMX_OP_FS renewed the lease");
+        fmx_mem_wr_t w;
+        memset(&w, 0, sizeof w);
+        w.len = 1;
+        io_cmd(0, FMX_OP_MEM_WRITE);
+        io_data(0, (const uint8_t *)&w, sizeof w);
+        tick(FMX_LEASE_MS - 100);
+        CHECK(eng.knocked, "FMX_OP_MEM_WRITE too");
+        tick(200);
+        CHECK(!eng.knocked, "and it lapses after");
+    }
+
+    /* 20. no addon answering: the storage calls say so */
+    reset();
+    {
+        fmx_fs_status_t s;
+        fmx_fs_entry_t e[2];
+        unsigned n;
+        uint8_t buf[4];
+        CHECK(!fmx_fs_status(&io, &s) && fmx_fs_wait(&io, 0, 5) == FMX_E_NO_ANSWER && fmx_fs_card_wait(&io, 5) == FMX_E_NO_ANSWER &&
+                  fmx_fs_list_read(&io, 0, e, 2, &n) == FMX_E_NO_ANSWER && fmx_mem_read(&io, 0, buf, 4) == FMX_E_NO_ANSWER &&
+                  fmx_mem_write(&io, 0, buf, 4) == FMX_E_NO_ANSWER && fmx_psram_reset(&io) == FMX_E_NO_ANSWER &&
+                  fmx_rec_stop(&io, 0, 0, 5) == FMX_E_NO_ANSWER,
+              "not knocked: no sync byte, FMX_E_NO_ANSWER");
+    }
+
+    printf("test_lcdproto: %d checks, ", checks);
+    printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails != 0;
 }

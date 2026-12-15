@@ -1,5 +1,7 @@
 # Addon firmware (RP2354), switching design
 
+FMX (FM-1 eXpansion) is the protocol between the FM-1 and this firmware.
+
 Firmware for the board's RP2354A (`hardware/sd-mic-board/`, [`DESIGN.md`](../../hardware/sd-mic-board/DESIGN.md)).
 
 **By default the board is an m-card.** Two bus switches (U8: the LCD, U9: the card) start on the FM-1's side, so the
@@ -30,16 +32,17 @@ tests against models of an SD card, the QMI and the APS6404L. **Not run on hardw
 | `src/main.c` | The main loop (core 0), core 1's loop, the watchdog, the LED, the debug console (output through a ring: never blocks the loop) |
 | `src/sd_spi.c`, `sd_spi.h` | The SD card in SPI mode, our own: init (CMD0, 8, ACMD41 with HCS, 58, 59, 16), SDSC and SDHC/SDXC, CRC7 / CRC16 both ways, single and multi block reads and writes (CMD17/18 + CMD12, CMD24/25 + the stop token, ACMD23), the spec's timeouts, retries, the CSD's size, aborting at a block boundary, and giving the card back as the FM-1 expects it. Hardware free (`sd_hal_t`), host tested |
 | `src/sd_board.c`, `sd_board.h` | `sd_spi.c`'s SPI1, CS and card detect on the board (pins.h), and the pins taken / let go |
-| `src/storage.c`, `storage.h` | Who has the card on the RP2354's side (FatFs or the USB drive, one at a time), the hand-over and the hand-back, the drive's one-deep queue, FatFs jobs for the console. Runs on core 1. Hardware free, host tested |
+| `src/storage.c`, `storage.h` | Who has the card on the RP2354's side (FatFs or the USB drive, one at a time), the hand-over and the hand-back, the drive's one-deep queue, FatFs jobs for the console, and the FM-1's jobs (LIST, LOAD, SAVE, REC, EDIT: a chunk per `storage_step`; the recorder's ring). Runs on core 1. Hardware free, host tested |
 | `src/diskio.c`, `src/ffconf.h` | FatFs's disk layer over `sd_spi.c`, and its configuration (exFAT, LFN in a static buffer, no RTC: 2026-01-01) |
 | `src/usb_dev.c`, `usb_dev.h`, `tusb_config.h` | TinyUSB on core 1: a composite device, CDC (the console) + MSC (the card), its descriptors, the console's rings to core 0 |
-| `src/psram.c`, `psram.h` | U11 (APS6404L) on QMI window 1: reset, ID, QPI, the timing, the window at 0x11000000; a bump allocator; the self-test in slices |
+| `src/psram.c`, `psram.h` | U11 (APS6404L) on QMI window 1: reset, ID, QPI, the timing, the window at 0x11000000; a bump allocator (`psram_trim` gives the last allocations back, `psram_at` / `psram_off` turn the FM-1's handles into addresses and back); the self-test in slices |
+| `src/wav.c`, `wav.h` | RIFF / WAVE: the parser behind `FMX_FS_EDIT` (16-bit PCM mono or stereo, any rate, chunks before the data skipped) and the recorder's 44-byte header. Plain C, host tested |
 | `third_party/fatfs/` | ChaN's FatFs R0.15 (patch 1), unmodified, with its licence and a README (source, SHA-256s) |
 | `third_party/tinyusb/` | TinyUSB at the SDK 2.1.1's pinned commit, fetched by `fetch_tinyusb.sh` (not committed) |
 | `src/pins.h` | Pins, as `netlist.py` |
 | `boards/fmx_addon.h` | The board for the SDK: RP2354A, 2 MB flash, LED on GPIO18 |
-| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the card's hand-back wait), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (the I2S receiver), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip) |
-| `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on six hooks into the firmware's LCD driver), `examples/mic_example.c` |
+| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the card's hand-back wait), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (the I2S receiver), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
+| `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on six hooks into the firmware's LCD driver), `examples/mic_example.c`, `card_example.c`, `edit_example.c` |
 
 ## Build
 
@@ -94,7 +97,8 @@ the FM-1 feeding back into the regulator; the regulator may carry part of the FM
   10 MHz (15 cycles a bit at 150 MHz; 11 is where it breaks, `tests/pio/lcd_bus.c`). At the stock firmware's 60 MHz
   LCD clock it garbles what it hears, which doesn't matter: only an exact knock at the slow clock (an ST7789 NOP,
   then the data "FMX2") wakes it, so the FM-1 sends the knock and every op at <= 10 MHz (`fmx_io_t.slow`).
-- **Ops** are commands F0h..F8h (no ST7789 command uses them) with fixed-size data, which may come in a separate
+- **Ops** are commands F0h..F9h and FBh (no ST7789V command uses them: its last are EC, FAh, FCh, FEh; FAh is skipped by
+  `FMX_OP_ARGS` and still passed to the panel) with fixed-size data (up to 136 bytes), which may come in a separate
   selection (fm1-base's `lcd_cmd` / `lcd_data` raise CS in between).
 - **Replies.** After an op that answers, `lcd_tx` is armed once the ring is drained, and only if the read hasn't
   begun (if it has, the reply is dropped and counted as late: the FM-1 reads 0xFF and asks again). In the next
@@ -144,6 +148,45 @@ already in SPI mode: no power cycle), turns CRC checking on, and gives it to one
 - **No card in the socket**, or one that won't initialise: tried again every 500 ms while the card is the RP2354's.
   A card pulled out while in use drops the drive / FatFs at once.
 
+## The FM-1's storage jobs and the PSRAM
+
+`FMX_OP_FS` (F9h) carries a sub-command (`../common/fmx_proto.h`, `fmx_fs_cmd_t`), `FMX_OP_MEM_WRITE` (FBh) PSRAM bytes. Core
+0 (`lcdproto.c`) decodes them and calls `storage.h`'s core 0 side, which never waits:
+
+- **Jobs** (`storage_job_start`): LIST (a directory into a 128 entry table, 40 bytes each, read back 6 a page), LOAD (a file
+  into PSRAM, 64-byte aligned, at most the caller's limit and what is free), SAVE (PSRAM to a file, created or overwritten),
+  REC_START (below) and EDIT. One at a time; a second is refused (`FMX_E_BUSY`). Core 1 posts the job's state last, after its
+  results (`fmx_fs_status_t`: state IDLE / BUSY / DONE / ERROR, `err`, the handle and size, bytes done, entries, the card's owner,
+  PSRAM size and free; `rej` is lcdproto's: why the last command wasn't taken). Each `storage_step` moves at most `STO_CHUNK`
+  (4 KiB, a few ms) or 16 directory entries, so TinyUSB on the same core is never starved and a hand-back waits for a chunk
+  at most.
+- **What they need.** LIST / LOAD / SAVE / REC need FatFs to own the card (state `STO_FATFS`): `FMX_E_NOT_OURS` before U9
+  is on the RP2354's side (lcdproto checks the switch, storage the owner), `FMX_E_NO_CARD` while it is attaching or no card is
+  in, `FMX_E_USB` if the drive has it, `FMX_E_NO_FS` for a card FatFs can't mount. EDIT, FREE, RESET and MEM_READ / WRITE need
+  only the PSRAM (`FMX_E_NO_PSRAM` without it) and no job running. A Pico 2 build has no PSRAM: LOAD, SAVE of PSRAM, EDIT and
+  MEM are refused; recording still works (SRAM ring).
+- **The PSRAM arena** belongs to the running job: LOAD allocates on core 1, a recording's ring is allocated at the post and
+  given back (`psram_trim`) when it ends, and core 0 touches the arena (MEM ops, FREE, RESET) only while no job runs. A handle is
+  an offset in the window; ops reject anything outside what is allocated. The console's PSRAM self-test is skipped while the
+  arena is in use (it overwrites the whole window).
+- **Recording** (`REC_START`): lcdproto starts the mic at the gain given and, every `lp_tick` while the recording wants
+  samples (`storage_rec_active`), moves what the mic has into storage's ring (`storage_rec_space` / `storage_rec_push`): 128 Ki
+  samples in PSRAM (2.97 s), 32 Ki in SRAM without it (0.74 s). A gap in the mic's sequence is padded with silence where
+  the ring has room and counted as lost, so the file keeps its time. Core 1 writes the ring out in up to 4 KiB writes (once
+  1024 samples wait) to a WAV with a header of zeros, and at the end writes the sizes into the header and closes. `REC_STOP`
+  stops the feed and the mic (after one last drain of the mic), core 1 writes what is left; the job is DONE when the file is
+  closed. A samples limit (`a`) stops it by itself. The mic belongs to the recorder meanwhile (`MIC_START` / `MIC_STOP` are
+  ignored, `MIC_READ` answers none, flag `FMX_AUDIO_RECORDING`), and goes off when the recording ends for any reason.
+- **EDIT** parses the WAV in PSRAM (`wav.c`) and answers a window on its PCM (the trim moves the start and cuts the length: no
+  copy, so it takes no time and no PSRAM); the format comes back in the status. It is a core 1 job like the others, runs without
+  the card, and leaves room for in-place edits (gain, fade, reverse: `FMX_E_UNSUPPORTED` today).
+- **The hand-back** (`FMX_OP_CARD 0`, a new knock, the lease, a card pulled, the USB drive taking over) runs `job_abort` before
+  FatFs is unmounted: a recording is finished (up to `FMX_REC_FLUSH_MAX` / 2 samples of its ring written, the rest dropped and
+  counted as lost, then the header and the close), a LOAD stops at its chunk and gives its PSRAM back, a SAVE closes its file
+  as far as it got, a LIST closes its directory; the job ends ERROR (`FMX_E_ABORTED`, `FMX_E_NO_CARD` or `FMX_E_USB`).
+  While a FatFs job is busy `storage_hold(false)` does not set the SD driver's abort flag (that would fail the very writes
+  that close the files); the chunk in hand is a few ms. A card that is gone is not written to. The PSRAM keeps its contents.
+
 ## Core 1, and the watchdog
 
 Core 0 keeps the bus loop (`lcd_bus_poll` several times a pass), the mic, the LED and the console. Core 1 runs
@@ -178,9 +221,11 @@ has no PSRAM code (stubs: size 0).
   board: that PIO1's `set pindirs` from `lcd_cs_watch` overrides `lcd_tx`'s (the datasheet's per-pin merge: the higher
   SM wins a same-cycle write, a later write replaces an earlier one); that PIO0 reads GPIO22 while its function is PIO1;
   the margin of the polls against the real FM-1's 10 MHz clock and the 150R / 470R in the lines.
-- Storage: FatFs has no users on the board yet besides the console's `l` (the mic recording to the card on the
-  RP2354's side is the obvious next one; it must close its file between `storage_step`s, as `l` does). No DMA for the
-  card's blocks (polled SPI, 12.5 MHz). The drive writes one sector per CMD24.
+- Storage: the FM-1's jobs are new and host tested only. No DMA for the card's blocks (polled SPI, 12.5 MHz), so a recording
+  competes with nothing but the SD's own speed; whether a 12.5 MHz SPI card keeps up with 88 KB/s plus FatFs's overhead in
+  the worst case (a 250 ms busy) is what the ring's 0.74 s / 2.97 s is for, and is not measured. The drive writes one sector
+  per CMD24. A recording's header holds zeros until it is finished: power lost mid-recording leaves a WAV with no sizes.
+  The PSRAM's contents are the FM-1's after a re-knock (it must reset it itself); nothing frees them if the FM-1 never does.
 - The PSRAM self-test checks the whole 8 MB but not its speed; the timing's margins are the datasheet's, not measured.
 - Open questions for the first board, storage: the card at 12.5 MHz through U9 and the 150R (`SD_HZ_MAX`); the
   card-detect level (`CARD_DET_PRESENT_LEVEL`); that the FM-1's driver copes with a card handed back in the state

@@ -7,6 +7,8 @@
  * After an op that answers, lp_reply() has the reply (FMX_SYNC first) for the next read selection; lcd_bus.c sends
  * it, ignores the bytes it hears meanwhile (lp_byte drops them while a reply is out), and calls lp_reply_sent(). A
  * reply nobody reads within FMX_REPLY_TIMEOUT_MS is dropped (lp_tick).
+ * The storage ops (FMX_OP_FS, FMX_OP_MEM_WRITE) call storage.h's core 0 side, which posts jobs for core 1 and never waits; while a
+ * recording runs lp_tick moves the mic's samples (lp_hw_t.mic_take) into its ring (storage_rec_push) and stops the mic when it ends.
  * The knock is a lease: every valid op renews it, and FMX_LEASE_MS without one is as if the FM-1 had gone: lp_release.
  * The switches change only between transfers: an op (or the lease) only says which side each should be on, and
  * lp_deselect / lp_tick make it so, once bus_idle says LCD_CS is high. The card's goes back only after card_hold says
@@ -54,7 +56,7 @@ typedef struct {
     bool sw_display, sw_card;   /* who has them: the switches as they are (they follow display, card between transfers) */
     bool forwarding;       /* display mode: the current command is the panel's (passed on, with its data) */
     uint8_t op;            /* the op collecting its data, 0 if none */
-    uint8_t args[16];
+    uint8_t args[FMX_ARGS_MAX];
     unsigned nargs;
     bool reply_out;        /* a reply waits for (or is in) its read selection */
     bool reply_reading;    /* its read selection has begun (lp_reply_started) */
@@ -63,6 +65,10 @@ typedef struct {
     uint32_t lease_ms;     /* when the last valid op came */
     uint8_t reply[1 + sizeof(fmx_audio_t)];
     unsigned reply_len;
+    uint8_t fs_rej;        /* FMX_E_* of the last FMX_OP_FS / FMX_OP_MEM_WRITE job command (FMX_FS_STATUS's rej) */
+    bool rec_mic;          /* a recording (FMX_FS_REC_START) owns the mic: lp_tick feeds its ring from it */
+    bool rec_first;        /* ... and has not taken a sample yet */
+    uint32_t rec_seq;      /* the mic's sequence number expected next */
     lp_stats_t st;
 } lp_t;
 

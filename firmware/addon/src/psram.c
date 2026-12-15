@@ -212,6 +212,14 @@ void *psram_alloc(size_t bytes, size_t align)
 void psram_reset(void) { arena_used = 0; }
 size_t psram_used(void) { return arena_used; }
 size_t psram_available(void) { return size_bytes - arena_used; }
+/* the last allocations given back (a mark taken from psram_used earlier); a mark above what is used does nothing */
+void psram_trim(size_t used)
+{
+    if (used < arena_used)
+        arena_used = used;
+}
+void *psram_at(uint32_t off) { return size_bytes && off < size_bytes ? PSRAM_CACHED() + off : 0; }
+uint32_t psram_off(const void *p) { return (uint32_t)((const uint8_t *)p - (const uint8_t *)PSRAM_CACHED()); }
 
 /* ---- the self-test ---------------------------------------------------------------------------------------------- */
 enum { T_WRITE_UC, T_VERIFY_UC, T_WRITE_C, T_VERIFY_AFTER_CLEAN, T_BYTES_WRITE, T_BYTES_VERIFY_C, T_DONE };
@@ -340,6 +348,9 @@ void *psram_alloc(size_t bytes, size_t align) { (void)bytes; (void)align; return
 void psram_reset(void) {}
 size_t psram_used(void) { return 0; }
 size_t psram_available(void) { return 0; }
+void psram_trim(size_t used) { (void)used; }
+void *psram_at(uint32_t off) { (void)off; return 0; }
+uint32_t psram_off(const void *p) { (void)p; return 0; }
 void psram_test_begin(psram_test_t *t) { t->phase = 0; t->pos = t->errors = 0; t->first_bad = t->expect = t->got = 0; t->t_us = 0; t->done = true; }
 bool psram_test_step(psram_test_t *t, uint32_t budget_bytes) { (void)budget_bytes; return t->done; }
 

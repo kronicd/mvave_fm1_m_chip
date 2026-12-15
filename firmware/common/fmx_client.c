@@ -1,5 +1,6 @@
 #include "fmx_client.h"
 
+#include <stddef.h>
 #include <string.h>
 
 /* a command and its data, at the slow clock the RP2354 can follow (then the panel's again) */
@@ -99,4 +100,264 @@ bool fmx_card_wait(const fmx_io_t *io, unsigned timeout_ms)
             return false;
         io->delay_us(io->ctx, FMX_CARD_POLL_MS * 1000u);
     }
+}
+
+/* ---- storage and PSRAM ----------------------------------------------------------------------------------------- */
+bool fmx_fs_status(const fmx_io_t *io, fmx_fs_status_t *s)
+{
+    uint8_t c[FMX_FS_ARGS] = {FMX_FS_STATUS};
+    op(io, FMX_OP_FS, c, sizeof c);
+    return reply(io, s, sizeof *s);
+}
+
+int fmx_fs_wait(const fmx_io_t *io, fmx_fs_status_t *out, unsigned timeout_ms)
+{
+    fmx_fs_status_t s;
+    for (unsigned t = 0;; t += FMX_FS_POLL_MS) {
+        if (!fmx_fs_status(io, &s))
+            return FMX_E_NO_ANSWER;
+        if (s.state != FMX_JOB_BUSY) {
+            if (out)
+                *out = s;
+            return s.state == FMX_JOB_ERROR ? (s.err ? s.err : FMX_E_IO) : 0;
+        }
+        if (t >= timeout_ms)
+            return FMX_E_TIMEOUT;
+        io->delay_us(io->ctx, FMX_FS_POLL_MS * 1000u);
+    }
+}
+
+int fmx_fs_card_wait(const fmx_io_t *io, unsigned timeout_ms)
+{
+    fmx_fs_status_t s;
+    for (unsigned t = 0;; t += FMX_FS_POLL_MS) {
+        if (!fmx_fs_status(io, &s))
+            return FMX_E_NO_ANSWER;
+        if (s.card == FMX_CARD_FATFS)
+            return 0;
+        if (s.card == FMX_CARD_USB)
+            return FMX_E_USB;
+        if (t >= timeout_ms)
+            return s.card == FMX_CARD_FM1 ? FMX_E_NOT_OURS : FMX_E_NO_CARD;
+        io->delay_us(io->ctx, FMX_FS_POLL_MS * 1000u);
+    }
+}
+
+/* a command block: the sub-command, its path (cut short: FMX_E_ARG) */
+static bool fs_cmd(fmx_fs_cmd_t *c, unsigned cmd, const char *path)
+{
+    memset(c, 0, sizeof *c);
+    c->cmd = (uint8_t)cmd;
+    if (path) {
+        size_t n = strlen(path);
+        if (n >= FMX_PATH_MAX)
+            return false;
+        memcpy(c->path, path, n);
+    }
+    return true;
+}
+
+/* send it, and ask whether it was taken: 0 (the job runs), or why not */
+static int fs_start(const fmx_io_t *io, const fmx_fs_cmd_t *c)
+{
+    fmx_fs_status_t s;
+    op(io, FMX_OP_FS, (const uint8_t *)c, sizeof *c);
+    if (!fmx_fs_status(io, &s))
+        return FMX_E_NO_ANSWER;
+    return s.rej;
+}
+
+static int fs_run(const fmx_io_t *io, const fmx_fs_cmd_t *c, fmx_fs_status_t *s, unsigned timeout_ms)
+{
+    int e = fs_start(io, c);
+    return e ? e : fmx_fs_wait(io, s, timeout_ms);
+}
+
+int fmx_fs_list(const fmx_io_t *io, const char *path, unsigned *entries, unsigned timeout_ms)
+{
+    fmx_fs_cmd_t c;
+    fmx_fs_status_t s;
+    if (!fs_cmd(&c, FMX_FS_LIST, path))
+        return FMX_E_ARG;
+    int e = fs_run(io, &c, &s, timeout_ms);
+    if (!e && entries)
+        *entries = s.entries;
+    return e;
+}
+
+int fmx_fs_list_read(const fmx_io_t *io, unsigned first, fmx_fs_entry_t *out, unsigned max, unsigned *n)
+{
+    static fmx_fs_page_t pg;
+    unsigned got = 0;
+    while (got < max) {
+        fmx_fs_cmd_t c;
+        unsigned want = max - got < FMX_LIST_PAGE ? max - got : FMX_LIST_PAGE;
+        fs_cmd(&c, FMX_FS_LIST_READ, 0);
+        c.a = first + got;
+        c.n = (uint16_t)want;
+        op(io, FMX_OP_FS, (const uint8_t *)&c, sizeof c);
+        if (!reply(io, &pg, offsetof(fmx_fs_page_t, e) + want * sizeof pg.e[0]))
+            return FMX_E_NO_ANSWER;
+        if (pg.err)
+            return pg.err;
+        if (pg.count > want)
+            return FMX_E_IO;
+        memcpy(out + got, pg.e, pg.count * sizeof pg.e[0]);
+        got += pg.count;
+        if (pg.count < want)
+            break;                                      /* (the end of the listing) */
+    }
+    if (n)
+        *n = got;
+    return 0;
+}
+
+int fmx_fs_load(const fmx_io_t *io, const char *path, uint32_t max_bytes, uint32_t *handle, uint32_t *size, unsigned timeout_ms)
+{
+    fmx_fs_cmd_t c;
+    fmx_fs_status_t s;
+    if (!fs_cmd(&c, FMX_FS_LOAD, path))
+        return FMX_E_ARG;
+    c.a = max_bytes;
+    int e = fs_run(io, &c, &s, timeout_ms);
+    if (!e) {
+        if (handle)
+            *handle = s.handle;
+        if (size)
+            *size = s.size;
+    }
+    return e;
+}
+
+int fmx_fs_save(const fmx_io_t *io, const char *path, uint32_t handle, uint32_t len, unsigned timeout_ms)
+{
+    fmx_fs_cmd_t c;
+    if (!fs_cmd(&c, FMX_FS_SAVE, path))
+        return FMX_E_ARG;
+    c.a = handle;
+    c.b = len;
+    return fs_run(io, &c, 0, timeout_ms);
+}
+
+int fmx_mem_read(const fmx_io_t *io, uint32_t addr, void *dst, uint32_t len)
+{
+    static fmx_fs_mem_t m;
+    uint8_t *d = dst;
+    while (len) {
+        fmx_fs_cmd_t c;
+        unsigned n = len < FMX_MEM_MAX ? len : FMX_MEM_MAX;
+        fs_cmd(&c, FMX_FS_MEM_READ, 0);
+        c.a = addr;
+        c.n = (uint16_t)n;
+        op(io, FMX_OP_FS, (const uint8_t *)&c, sizeof c);
+        if (!reply(io, &m, offsetof(fmx_fs_mem_t, data) + n))
+            return FMX_E_NO_ANSWER;
+        if (m.err)
+            return m.err;
+        if (m.len != n)
+            return FMX_E_IO;
+        memcpy(d, m.data, n);
+        d += n;
+        addr += n;
+        len -= n;
+    }
+    return 0;
+}
+
+int fmx_mem_write(const fmx_io_t *io, uint32_t addr, const void *src, uint32_t len)
+{
+    static fmx_mem_wr_t w;
+    fmx_fs_status_t s;
+    const uint8_t *p = src;
+    /* a job can only start from the FM-1, so one that isn't busy now can't turn up while the blocks go out: each block's
+     * result (the status's rej) is then the same for all of them or worse for the later ones, and the last one's is enough */
+    if (!fmx_fs_status(io, &s))
+        return FMX_E_NO_ANSWER;
+    if (s.state == FMX_JOB_BUSY)
+        return FMX_E_BUSY;
+    while (len) {
+        unsigned n = len < FMX_MEM_WR_MAX ? len : FMX_MEM_WR_MAX;
+        memset(&w, 0, sizeof w);
+        w.addr = addr;
+        w.len = (uint16_t)n;
+        memcpy(w.data, p, n);
+        op(io, FMX_OP_MEM_WRITE, (const uint8_t *)&w, sizeof w);
+        p += n;
+        addr += n;
+        len -= n;
+    }
+    if (!fmx_fs_status(io, &s))
+        return FMX_E_NO_ANSWER;
+    return s.rej;
+}
+
+static int fs_simple(const fmx_io_t *io, unsigned cmd, uint32_t a)
+{
+    fmx_fs_cmd_t c;
+    fs_cmd(&c, cmd, 0);
+    c.a = a;
+    return fs_start(io, &c);
+}
+
+int fmx_psram_free(const fmx_io_t *io, uint32_t handle) { return fs_simple(io, FMX_FS_FREE, handle); }
+int fmx_psram_reset(const fmx_io_t *io) { return fs_simple(io, FMX_FS_RESET, 0); }
+int fmx_fs_abort(const fmx_io_t *io) { return fs_simple(io, FMX_FS_ABORT, 0); }
+
+int fmx_rec_start(const fmx_io_t *io, const char *path, unsigned gain, uint32_t max_samples)
+{
+    fmx_fs_cmd_t c;
+    if (!fs_cmd(&c, FMX_FS_REC_START, path))
+        return FMX_E_ARG;
+    c.flags = (uint8_t)(gain > 8u ? 8u : gain);
+    c.a = max_samples;
+    return fs_start(io, &c);
+}
+
+int fmx_rec_stop(const fmx_io_t *io, uint32_t *samples, uint32_t *lost, unsigned timeout_ms)
+{
+    fmx_fs_status_t s;
+    int e = fs_simple(io, FMX_FS_REC_STOP, 0);
+    if (e == FMX_E_NO_JOB) {                            /* nothing running: it may have ended by itself (its limit, a failure) */
+        e = fmx_fs_wait(io, &s, timeout_ms);
+        if (e == FMX_E_NO_ANSWER || e == FMX_E_TIMEOUT)
+            return e;
+        if (s.kind != FMX_FS_REC_START)
+            return FMX_E_NO_JOB;
+    } else if (e) {
+        return e;
+    } else {
+        e = fmx_fs_wait(io, &s, timeout_ms);
+    }
+    if (e == FMX_E_NO_ANSWER || e == FMX_E_TIMEOUT)
+        return e;
+    if (samples)
+        *samples = s.done;
+    if (lost)
+        *lost = s.lost;
+    return e;
+}
+
+int fmx_edit(const fmx_io_t *io, unsigned edit, unsigned flags, uint32_t handle, uint32_t size, uint32_t c, uint32_t d,
+             fmx_fs_status_t *res, unsigned timeout_ms)
+{
+    fmx_fs_cmd_t k;
+    fs_cmd(&k, FMX_FS_EDIT, 0);
+    k.n = (uint16_t)edit;
+    k.flags = (uint8_t)flags;
+    k.a = handle;
+    k.b = size;
+    k.c = c;
+    k.d = d;
+    return fs_run(io, &k, res, timeout_ms);
+}
+
+int fmx_wav_info(const fmx_io_t *io, uint32_t handle, uint32_t size, fmx_fs_status_t *res, unsigned timeout_ms)
+{
+    return fmx_edit(io, FMX_EDIT_INFO, 0, handle, size, 0, 0, res, timeout_ms);
+}
+
+int fmx_wav_trim(const fmx_io_t *io, uint32_t handle, uint32_t size, uint32_t start, uint32_t end, bool ms,
+                 fmx_fs_status_t *res, unsigned timeout_ms)
+{
+    return fmx_edit(io, FMX_EDIT_TRIM, ms ? FMX_EDIT_MS : 0, handle, size, start, end, res, timeout_ms);
 }

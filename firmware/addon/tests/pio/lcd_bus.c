@@ -26,6 +26,16 @@ typedef unsigned int uint;
 
 #include "../../src/lcdproto.c"             /* the engine behind it (plain C) */
 
+/* storage.h's core 0 side, which the engine's storage ops call: nothing here sends those ops (test_lcdproto.c and test_fmx.c do) */
+uint8_t storage_job_start(const fmx_fs_cmd_t *c) { (void)c; return FMX_E_NO_FS; }
+void storage_job_status(fmx_fs_status_t *o) { memset(o, 0, sizeof *o); }
+void storage_list_page(unsigned first, unsigned max, fmx_fs_page_t *pg) { (void)first; (void)max; memset(pg, 0, sizeof *pg); }
+uint8_t storage_mem_read(uint32_t addr, void *dst, unsigned n) { (void)addr; (void)dst; (void)n; return FMX_E_NO_PSRAM; }
+uint8_t storage_mem_write(uint32_t addr, const void *src, unsigned n) { (void)addr; (void)src; (void)n; return FMX_E_NO_PSRAM; }
+bool storage_rec_active(void) { return false; }
+unsigned storage_rec_space(void) { return 0; }
+void storage_rec_push(const int16_t *s, unsigned n, uint32_t lost) { (void)s; (void)n; (void)lost; }
+
 #define CS 19                               /* (pins.h) */
 #define SCK 20
 #define MOSI 21

@@ -63,7 +63,9 @@ unknown, 10 GND. Pins 6, 8 and 9 pass straight through, with test pads TP1–TP3
 
 **How the FM-1 reaches the RP2354** (the knock, the ops, the replies: `firmware/common/fmx_proto.h`). While LCD_CS
 is low the FM-1 is talking to the LCD; the RP2354 hears it too. The knock is an ST7789 NOP followed by the data
-"FMX2"; the ops are commands F0h–F8h, which no ST7789 command uses, so the panel ignores all of it. The RP2354's
+"FMX2"; the ops are commands F0h–F9h and FBh, which no ST7789V command uses (its last commands are ECh, FAh, FCh and
+FEh, from section 9.2 of the datasheet in `docs/parts/`), so the panel ignores all of it. FAh, FCh and FEh stay the
+panel's: display mode still passes them on. (FMX stands for "FM-1 eXpansion".) The RP2354's
 receiver polls rather than waits, so it follows an SPI clock of up to 10 MHz (15 PIO cycles a bit at 150 MHz; it
 breaks below 11): the FM-1 sends the knock and every op at 10 MHz or less, not at the panel's 60 MHz (which the
 RP2354 only garbles, harmlessly). A reply comes back on J12-2 in a read selection, also clocked at 10 MHz or less:
@@ -326,8 +328,20 @@ Core 0 runs the bus loop, the mic and the console; core 1 runs the storage side 
 init of up to 1 s, a 250 ms busy) never hold up the protocol or the lease. USB has the console (CDC), the drive (MSC)
 and picotool's reset interface.
 
-Not written yet: S/PDIF out on GPIO19, anything on the board that uses FatFs beyond the console's listing (a mic
-recording to the card on the RP2354's side), DMA for the card's blocks.
+**The card's files and the PSRAM** (FMX_OP_FS, F9h, and FMX_OP_MEM_WRITE, FBh). With the card on the RP2354's side and
+FatFs owning it, FM-1 firmware can ask the RP2354 to list a directory, load a file into the PSRAM, save PSRAM to a file,
+record the mic to a WAV, and edit (trim) a WAV that's in PSRAM, then read the PSRAM back over the LCD bus (256 bytes a
+read, 128 a write). Op numbers are nearly gone, so FMX_OP_FS is one op with a fixed 52-byte sub-command block (paths are
+32-byte NUL-padded fields). The work runs on core 1 a chunk (4 KiB) at a time and never holds up the bus; the FM-1 polls a
+status reply until the job is done. One job at a time; a command that can't be taken is refused at once with an error
+code. A recording goes through a ring in PSRAM (SRAM without it: 2.97 s / 0.74 s of slack for the card's latency). The
+hand-back (FMX_OP_CARD 0, a new knock, the lease running out, a card pulled) ends the job first: a recording is finished
+with its WAV header written, a LOAD or SAVE stops at a chunk, files are closed, then FatFs unmounts and U9 goes back as
+before. The PSRAM's contents stay through a hand-back (FM-1 firmware frees them with FMX_FS_RESET at its start).
+
+Not written yet: S/PDIF out on GPIO19, DMA for the card's blocks, WAV edits beyond trim (gain, fade, reverse: numbers
+reserved), and anything measured on a real board (the storage jobs, the recorder's ring and the 261-byte reply are
+host tested only).
 
 ## Board layout
 
@@ -420,7 +434,10 @@ companion-program model are still to agree (`../../todo.md`).
 6. The firmware's storage side, on the first board: the card at 12.5 MHz from the RP2354 through U9's B side
    (`SD_HZ_MAX`); the TF-01A's card-detect level; whether the FM-1's card driver takes the card back as the RP2354
    leaves it (idle, CRC off, no new init); the PSRAM's RXDELAY at 75 MHz and the 38h quad write in QPI mode (the
-   datasheet lists 38h under SPI mode only; 02h is the fallback).
+   datasheet lists 38h under SPI mode only; 02h is the fallback). Also: whether a 12.5 MHz card keeps up with a
+   recording (88 KB/s plus FatFs's overhead) through a worst-case 250 ms busy (the ring is sized for it: 0.74 s in
+   SRAM, 2.97 s in PSRAM); and whether core 0 copies a 256-byte MEM_READ reply out of the PSRAM within the 50 µs read
+   delay (estimated at about 10 µs; a late reply is dropped and the FM-1 asks again).
 
 ## Licence
 

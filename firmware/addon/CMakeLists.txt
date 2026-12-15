@@ -44,6 +44,7 @@ add_executable(fmx_addon
     src/storage.c
     src/diskio.c
     src/psram.c
+    src/wav.c
     src/usb_dev.c
     ${FATFS_DIR}/ff.c
     ${FATFS_DIR}/ffunicode.c

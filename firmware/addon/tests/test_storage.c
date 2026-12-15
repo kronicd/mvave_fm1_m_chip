@@ -8,7 +8,9 @@
 
 #include "ff.h"
 #include "sdmodel.h"
+#include "../src/psram.h"
 #include "../src/storage.h"
+#include "../src/wav.h"
 
 static int fails, checks;
 #define CHECK(c, ...)                                                                                                 \
@@ -102,6 +104,46 @@ static bool mkfs_now(void)                  /* as the core 1 context: format the
     static BYTE work[4096];
     MKFS_PARM opt = {FM_ANY, 0, 0, 0, 0};
     return f_mkfs("", &opt, work, sizeof work) == FR_OK;
+}
+
+
+#include "psram_mock.h"
+
+static fmx_fs_cmd_t mk(unsigned cmd, const char *path)
+{
+    fmx_fs_cmd_t c;
+    memset(&c, 0, sizeof c);
+    c.cmd = (uint8_t)cmd;
+    if (path)
+        strncpy(c.path, path, FMX_PATH_MAX - 1);
+    return c;
+}
+
+static unsigned run_job(void)               /* core 1 steps until the job isn't busy */
+{
+    unsigned n = 0;
+    fmx_fs_status_t s;
+    do {
+        storage_step();
+        storage_job_status(&s);
+        n++;
+    } while (s.state == FMX_JOB_BUSY && n < 100000);
+    return n;
+}
+
+static uint32_t mic_i;                      /* the fake mic: a ramp, sample i = ramp(i) */
+static int16_t ramp(uint32_t i) { return (int16_t)(i * 7u + 3u); }
+static void rec_feed(unsigned n, uint32_t lost)    /* core 0's side: what lcdproto's pump does with mic samples */
+{
+    int16_t b[256];
+    while (n) {
+        unsigned k = n < 256 ? n : 256;
+        for (unsigned i = 0; i < k; i++)
+            b[i] = ramp(mic_i++);
+        storage_rec_push(b, k, lost);
+        lost = 0;
+        n -= k;
+    }
 }
 
 int main(void)
@@ -373,6 +415,627 @@ int main(void)
         wait_ms(10);
         storage_step();
         CHECK(!storage_stalled((uint32_t)(m.now_ns / 1000000ull) + 100u), "alive");
+    }
+
+
+    /* ===== the FM-1's jobs (FMX_OP_FS): LIST, LOAD, SAVE, REC, EDIT, the PSRAM ===== */
+    {
+        fmx_fs_status_t s;
+        fmx_fs_cmd_t c;
+        static uint8_t pat[100 * 1024 + 7];
+        for (size_t k = 0; k < sizeof pat; k++)
+            pat[k] = (uint8_t)(k * 13 + (k >> 7));
+
+        /* J1. what can be posted when: the card's owner decides */
+        setup(MODEL_SDHC, true);
+        pmem_reset(true);
+        c = mk(FMX_FS_LIST, "/");
+        CHECK(storage_job_start(&c) == FMX_E_NOT_OURS, "the card is the FM-1's: NOT_OURS");
+        storage_hold(true);
+        ours = false;
+        pump(3);
+        CHECK(storage_job_start(&c) == FMX_E_NO_CARD, "attaching (U9 not ours yet): NO_CARD");
+        ours = true;
+        pump(5);
+        CHECK(st() == STO_FATFS && storage_job_start(&c) == FMX_E_NO_FS, "a blank card: NO_FS");
+        CHECK(mkfs_now(), "format");
+        handback();
+        storage_hold(true);
+        pump(5);
+        c = mk(FMX_FS_LIST, "/");
+        CHECK(storage_job_start(&c) == FMX_E_OK, "listing posted");
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_BUSY && s.kind == FMX_FS_LIST && s.card == FMX_CARD_FATFS, "busy at once, before core 1 has run");
+        fmx_fs_cmd_t c2 = mk(FMX_FS_LOAD, "X");
+        CHECK(storage_job_start(&c2) == FMX_E_BUSY && storage_job_start(&c) == FMX_E_BUSY, "one job at a time");
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_BUSY && s.kind == FMX_FS_LIST, "a refused command changes nothing");
+        run_job();
+        storage_job_status(&s);
+        CHECK(s.state == FMX_JOB_DONE && s.entries == 0, "an empty root");
+        c = mk(FMX_FS_LIST, 0);
+        memset(c.path, 'a', FMX_PATH_MAX);
+        CHECK(storage_job_start(&c) == FMX_E_ARG, "a path without its NUL: ARG");
+        c = mk(FMX_FS_LOAD, "");
+        CHECK(storage_job_start(&c) == FMX_E_ARG, "an empty path: ARG");
+        c = mk(99, "x");
+        CHECK(storage_job_start(&c) == FMX_E_ARG, "an unknown sub-command: ARG");
+        c = mk(FMX_FS_STATUS, 0);
+        CHECK(storage_job_start(&c) == FMX_E_ARG, "(STATUS is not a job)");
+        c = mk(FMX_FS_REC_STOP, 0);
+        CHECK(storage_job_start(&c) == FMX_E_NO_JOB, "REC_STOP with no recording");
+        c = mk(FMX_FS_ABORT, 0);
+        CHECK(storage_job_start(&c) == FMX_E_NO_JOB, "ABORT with nothing running");
+
+        /* J2. LIST: names, sizes, dirs, long names cut, paging, the table's limit */
+        {
+            FIL f;
+            UINT n;
+            CHECK(f_open(&f, "SONG.WAV", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, pat, 1234, &n) == FR_OK && f_close(&f) == FR_OK, "file");
+            CHECK(f_open(&f, "A long file name that is longer than thirty-one characters.txt", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK &&
+                      f_write(&f, "hi", 2, &n) == FR_OK && f_close(&f) == FR_OK,
+                  "long name");
+            CHECK(f_mkdir("MANY") == FR_OK && f_mkdir("EMPTY") == FR_OK, "dirs");
+            for (unsigned i = 0; i < 140; i++) {
+                char nm[32];
+                snprintf(nm, sizeof nm, "MANY/F%03u.TXT", i);
+                CHECK(f_open(&f, nm, FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, nm, 3, &n) == FR_OK && f_close(&f) == FR_OK, "many %u", i);
+            }
+            c = mk(FMX_FS_LIST, "/");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "list /");
+            unsigned steps = run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.entries == 4 && !(s.flags & FMX_FSF_TRUNC), "root: %u entries", s.entries);
+            static fmx_fs_page_t pg;
+            storage_list_page(0, 6, &pg);
+            int seen_song = 0, seen_long = 0, seen_dir = 0;
+            for (unsigned i = 0; i < pg.count; i++) {
+                if (!strcmp(pg.e[i].name, "SONG.WAV") && pg.e[i].size == 1234 && !pg.e[i].flags)
+                    seen_song = 1;
+                if (!strncmp(pg.e[i].name, "A long file name that is longer", 31) && strlen(pg.e[i].name) == 31 && (pg.e[i].flags & FMX_ENT_TRUNC))
+                    seen_long = 1;
+                if (!strcmp(pg.e[i].name, "MANY") && (pg.e[i].flags & FMX_ENT_DIR))
+                    seen_dir = 1;
+            }
+            CHECK(pg.err == 0 && pg.count == 4 && pg.total == 4 && seen_song && seen_long && seen_dir, "the root's entries (song %d long %d dir %d)", seen_song,
+                  seen_long, seen_dir);
+            storage_list_page(2, 6, &pg);
+            CHECK(pg.count == 2 && pg.total == 4, "from entry 2: two");
+            storage_list_page(4, 6, &pg);
+            CHECK(pg.count == 0 && pg.err == 0, "past the end: none");
+            (void)steps;
+            c = mk(FMX_FS_LIST, "MANY");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "list MANY");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_BUSY, "busy");
+            storage_list_page(0, 6, &pg);
+            CHECK(pg.err == FMX_E_BUSY, "no pages while it lists");
+            unsigned one = 0;
+            storage_step();
+            storage_job_status(&s);
+            one = s.state == FMX_JOB_BUSY;
+            CHECK(one, "a step does not finish a 140 entry directory (core 1 stays free for USB)");
+            steps = run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.entries == FMX_LIST_MAX && (s.flags & FMX_FSF_TRUNC) && steps >= 6, "more than the table keeps: %u, truncated, %u steps", s.entries, steps);
+            storage_list_page(126, 6, &pg);
+            CHECK(pg.count == 2 && pg.total == FMX_LIST_MAX && (pg.flags & FMX_FSF_TRUNC), "the last page");
+            c = mk(FMX_FS_LIST, "EMPTY");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "list EMPTY");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.entries == 0, "an empty directory");
+            c = mk(FMX_FS_LIST, "NOPE");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "list NOPE");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NOT_FOUND, "no such directory");
+            storage_list_page(0, 6, &pg);
+            CHECK(pg.err == FMX_E_NO_JOB, "and no listing to read");
+        }
+
+        /* J3. LOAD into PSRAM, MEM_READ / MEM_WRITE */
+        {
+            FIL f;
+            UINT n = 0;
+            CHECK(f_open(&f, "BIG.BIN", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, pat, sizeof pat, &n) == FR_OK && f_close(&f) == FR_OK, "BIG.BIN");
+            CHECK(f_open(&f, "ZERO.BIN", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_close(&f) == FR_OK, "ZERO.BIN");
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            size_t used0 = psram_used();
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load");
+            unsigned steps = run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.size == sizeof pat && s.done == sizeof pat && s.handle % 64 == 0 &&
+                      !memcmp(pmem + s.handle, pat, sizeof pat),
+                  "loaded: handle %u size %u", s.handle, s.size);
+            CHECK(steps >= sizeof pat / STO_CHUNK, "in chunks of %u (%u steps)", STO_CHUNK, steps);
+            CHECK(psram_used() == s.handle + sizeof pat && psram_used() > used0, "the arena grew by the file");
+            uint32_t h1 = s.handle;
+            uint8_t buf[300];
+            CHECK(storage_mem_read(h1 + 5, buf, 300) == FMX_E_OK && !memcmp(buf, pat + 5, 300), "MEM_READ");
+            CHECK(storage_mem_read(h1 + (uint32_t)sizeof pat - 10, buf, 10) == FMX_E_OK && !memcmp(buf, pat + sizeof pat - 10, 10), "up to the last byte");
+            CHECK(storage_mem_read(h1 + (uint32_t)sizeof pat - 9, buf, 10) == FMX_E_RANGE, "one past what is allocated: RANGE");
+            CHECK(storage_mem_read(0xFFFFFFF0u, buf, 32) == FMX_E_RANGE && storage_mem_read(0, buf, 0) == FMX_E_RANGE, "addresses that wrap, no length: RANGE");
+            memset(buf, 0xEE, sizeof buf);
+            CHECK(storage_mem_write(h1 + 100, buf, 200) == FMX_E_OK && !memcmp(pmem + h1 + 100, buf, 200) && pmem[h1 + 99] == pat[99] &&
+                      pmem[h1 + 300] == pat[300],
+                  "MEM_WRITE");
+            memcpy(pmem + h1, pat, sizeof pat);
+            c = mk(FMX_FS_LOAD, "ZERO.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load an empty file");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.size == 0, "empty: done, size 0");
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load again");
+            storage_job_status(&s);
+            CHECK(storage_mem_read(h1, buf, 4) == FMX_E_BUSY && storage_mem_write(h1, buf, 4) == FMX_E_BUSY, "MEM ops wait for the job");
+            fmx_fs_cmd_t fr = mk(FMX_FS_FREE, 0);
+            CHECK(storage_job_start(&fr) == FMX_E_BUSY, "FREE not while a job runs");
+            run_job();
+            uint32_t h2;
+            storage_job_status(&s);
+            h2 = s.handle;
+            CHECK(h2 >= h1 + sizeof pat && !memcmp(pmem + h2, pat, sizeof pat), "a second copy, after the first (a bump arena)");
+            fr = mk(FMX_FS_FREE, 0);
+            fr.a = h2;
+            CHECK(storage_job_start(&fr) == FMX_E_OK && psram_used() == h2, "FREE from the second handle: it is given back, the first kept");
+            fr.a = h2 + 1;
+            CHECK(storage_job_start(&fr) == FMX_E_RANGE, "FREE beyond what is used: RANGE");
+            fr = mk(FMX_FS_RESET, 0);
+            CHECK(storage_job_start(&fr) == FMX_E_OK && psram_used() == 0, "RESET: everything");
+            CHECK(storage_mem_read(0, buf, 4) == FMX_E_RANGE, "nothing allocated: RANGE");
+            /* too big for what is free, over the caller's limit, or no such file: nothing is taken */
+            void *hog = psram_alloc(sizeof pmem - 50000, 64);
+            CHECK(hog != 0, "(fill the PSRAM)");
+            size_t used = psram_used();
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load into a full PSRAM");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NO_MEM && psram_used() == used, "NO_MEM, the arena as it was");
+            psram_reset();
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            c.a = 1000;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load with a limit");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NO_MEM && psram_used() == 0, "bigger than the limit: NO_MEM");
+            c = mk(FMX_FS_LOAD, "NOFILE.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load a missing file");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NOT_FOUND && psram_used() == 0, "NOT_FOUND");
+            pmem_reset(false);
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_NO_PSRAM && storage_mem_read(0, buf, 4) == FMX_E_NO_PSRAM, "no PSRAM: NO_PSRAM");
+            fr = mk(FMX_FS_RESET, 0);
+            CHECK(storage_job_start(&fr) == FMX_E_NO_PSRAM, "RESET too");
+            pmem_reset(true);
+        }
+
+        /* J4. SAVE from PSRAM to a file */
+        {
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load");
+            run_job();
+            storage_job_status(&s);
+            uint32_t h = s.handle;
+            c = mk(FMX_FS_SAVE, "OUT.BIN");
+            c.a = h + 10;
+            c.b = 70000;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "save 70000 bytes from handle + 10");
+            unsigned steps = run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.done == 70000 && steps >= 70000 / STO_CHUNK, "saved in chunks (%u steps)", steps);
+            FIL f;
+            static uint8_t back[sizeof pat];
+            UINT n = 0;
+            CHECK(f_open(&f, "OUT.BIN", FA_READ) == FR_OK && f_size(&f) == 70000 && f_read(&f, back, 70000, &n) == FR_OK && n == 70000 &&
+                      !memcmp(back, pat + 10, 70000) && f_close(&f) == FR_OK,
+                  "the file is the PSRAM's bytes");
+            c = mk(FMX_FS_SAVE, "OUT.BIN");     /* overwritten, shorter */
+            c.a = h;
+            c.b = 100;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "save over it");
+            run_job();
+            CHECK(f_open(&f, "OUT.BIN", FA_READ) == FR_OK && f_size(&f) == 100 && f_close(&f) == FR_OK, "overwritten: 100 bytes");
+            c.b = 0;
+            CHECK(storage_job_start(&c) == FMX_E_RANGE, "no bytes: RANGE");
+            c.b = 10;
+            c.a = (uint32_t)psram_used() - 5;
+            CHECK(storage_job_start(&c) == FMX_E_RANGE, "beyond what is allocated: RANGE");
+            c = mk(FMX_FS_SAVE, "NODIR/X.BIN");
+            c.b = 10;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "save into a missing directory");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NOT_FOUND, "NOT_FOUND");
+            fmx_fs_cmd_t rs = mk(FMX_FS_RESET, 0);
+            CHECK(storage_job_start(&rs) == FMX_E_OK, "reset");
+        }
+
+        /* J5. recording to a WAV: through the PSRAM ring, and the SRAM one */
+        for (int sram = 0; sram < 2; sram++) {
+            pmem_reset(!sram);
+            size_t used = psram_used();
+            mic_i = 0;
+            char nm[16];
+            snprintf(nm, sizeof nm, "REC%d.WAV", sram);
+            c = mk(FMX_FS_REC_START, nm);
+            CHECK(storage_job_start(&c) == FMX_E_OK && storage_rec_active(), "%s: REC_START", sram ? "SRAM ring" : "PSRAM ring");
+            CHECK(sram || psram_used() > used, "(the ring is in PSRAM: %u bytes)", (unsigned)(psram_used() - used));
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_BUSY && s.kind == FMX_FS_REC_START && s.rate == FMX_REC_RATE && s.channels == 1 && s.bits == 16, "busy, 16-bit mono at 44118");
+            unsigned want = 300000;                 /* a few ring lengths: it wraps */
+            unsigned fed = 0, guard = 0;
+            while (fed < want && guard++ < 100000) {
+                unsigned sp = storage_rec_space();
+                unsigned k = sp < 700u ? sp : 700u;
+                if (k > want - fed)
+                    k = want - fed;
+                rec_feed(k, 0);
+                fed += k;
+                storage_step();
+            }
+            CHECK(fed == want, "fed %u samples", fed);
+            c = mk(FMX_FS_REC_STOP, 0);
+            CHECK(storage_job_start(&c) == FMX_E_OK && !storage_rec_active(), "REC_STOP: no more samples wanted");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_BUSY, "(busy until the file is closed)");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.err == 0 && s.done == want && s.lost == 0 && s.size == want * 2u, "done: %u samples, lost %u", s.done, s.lost);
+            CHECK(psram_used() == used, "the ring is given back");
+            static uint8_t wavb[44 + 2 * 300000];
+            FIL f;
+            UINT n = 0;
+            CHECK(f_open(&f, nm, FA_READ) == FR_OK && f_size(&f) == 44 + 2 * want && f_read(&f, wavb, sizeof wavb, &n) == FR_OK && n == 44 + 2 * want &&
+                      f_close(&f) == FR_OK,
+                  "the file: %u bytes", n);
+            wav_info_t w;
+            CHECK(wav_parse(wavb, n, &w) && w.frames == want && w.rate == FMX_REC_RATE && w.channels == 1 && w.data_off == 44, "a valid WAV with every sample counted");
+            int ok = 1;
+            for (unsigned i = 0; i < want; i++)
+                ok &= (int16_t)(wavb[44 + 2 * i] | wavb[45 + 2 * i] << 8) == ramp(i);
+            CHECK(ok, "and the samples are the mic's, in order, across the ring's wrap");
+        }
+        pmem_reset(true);
+        {   /* a limit, silence for a lost stretch, a ring that fills, and a file that can't be made */
+            mic_i = 0;
+            c = mk(FMX_FS_REC_START, "LIM.WAV");
+            c.a = 3000;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START with a limit of 3000 samples");
+            rec_feed(1000, 0);
+            rec_feed(100, 40);                      /* the mic lost 40 before these: 40 samples of silence */
+            CHECK(storage_rec_space() == 3000 - 1140, "space follows the limit (%u)", storage_rec_space());
+            rec_feed(1860, 0);
+            CHECK(storage_rec_space() == 0 && !storage_rec_active(), "the limit reached: the feed stops by itself");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.done == 3000 && s.lost == 40, "done by itself: %u samples, %u lost", s.done, s.lost);
+            FIL f;
+            static uint8_t wavb[44 + 6000];
+            UINT n = 0;
+            CHECK(f_open(&f, "LIM.WAV", FA_READ) == FR_OK && f_read(&f, wavb, sizeof wavb, &n) == FR_OK && n == 44 + 6000 && f_close(&f) == FR_OK, "file");
+            CHECK((wavb[44 + 2 * 1000] | wavb[45 + 2 * 1000]) == 0 && (wavb[44 + 2 * 1039] | wavb[45 + 2 * 1039]) == 0 &&
+                      (int16_t)(wavb[44 + 2 * 1040] | wavb[45 + 2 * 1040] << 8) == ramp(1000),
+                  "the 40 samples of silence are in the file, the mic's go on after them");
+            /* the ring fills when core 1 doesn't run: what doesn't fit is not taken */
+            c = mk(FMX_FS_REC_START, "FULL.WAV");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "again");
+            unsigned total = 0, k;
+            while ((k = storage_rec_space()) != 0) {
+                rec_feed(k < 5000 ? k : 5000, 0);
+                total += k < 5000 ? k : 5000;
+            }
+            CHECK(total == STO_REC_PSRAM && storage_rec_space() == 0 && storage_rec_active(), "a full ring (%u samples): no room, still recording", total);
+            int16_t junk[10] = {0};
+            storage_rec_push(junk, 10, 5);
+            storage_job_status(&s);
+            CHECK(s.lost >= 5, "a push into a full ring is counted as lost");
+            c = mk(FMX_FS_REC_STOP, 0);
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.done == STO_REC_PSRAM, "everything in the ring was written (%u)", s.done);
+            c = mk(FMX_FS_REC_START, "NODIR/R.WAV");
+            size_t used = psram_used();
+            CHECK(storage_job_start(&c) == FMX_E_OK, "a path that can't be made");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_NOT_FOUND && !storage_rec_active() && psram_used() == used, "NOT_FOUND, no recording, the ring given back");
+            c = mk(FMX_FS_REC_START, "R2.WAV");
+            storage_job_start(&c);
+            fmx_fs_cmd_t again = mk(FMX_FS_REC_START, "R3.WAV");
+            CHECK(storage_job_start(&again) == FMX_E_BUSY, "a second recording: BUSY");
+            c = mk(FMX_FS_ABORT, 0);
+            CHECK(storage_job_start(&c) == FMX_E_OK, "ABORT");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && psram_used() == used, "a recording aborted: ABORTED, ring given back");
+            CHECK(f_open(&f, "R2.WAV", FA_READ) == FR_OK && f_size(&f) == 44 && f_close(&f) == FR_OK, "(its file is a header, whole)");
+        }
+
+        /* J6. EDIT: the WAV parsed in PSRAM, trimmed as a window on its PCM */
+        {
+            pmem_reset(true);
+            FIL f;
+            UINT n;
+            static uint8_t wf[44 + 40 + 2 * 1000 + 100];
+            size_t at = 0;
+            /* RIFF, a LIST chunk (odd size, padded) before fmt's and the data, 1000 stereo frames? no: 500 stereo frames at 22050 */
+            memcpy(wf, "RIFF\0\0\0\0WAVE", 12);
+            at = 12;
+            memcpy(wf + at, "LIST", 4);
+            wf[at + 4] = 5;
+            memset(wf + at + 8, 'L', 5);
+            at += 8 + 6;
+            memcpy(wf + at, "fmt ", 4);
+            wf[at + 4] = 16;
+            wf[at + 8] = 1;
+            wf[at + 10] = 2;
+            wf[at + 12] = 0x22;
+            wf[at + 13] = 0x56;                      /* 22050 */
+            wf[at + 22] = 16;
+            at += 8 + 16;
+            memcpy(wf + at, "data", 4);
+            wf[at + 4] = (uint8_t)(500 * 4);
+            wf[at + 5] = (uint8_t)((500 * 4) >> 8);
+            at += 8;
+            size_t pcm = at;
+            for (unsigned i = 0; i < 500 * 4; i++)
+                wf[at++] = (uint8_t)(i * 5 + 1);
+            memcpy(wf + at, "LIST", 4);
+            wf[at + 4] = 4;
+            at += 12;                                /* a chunk after the data */
+            CHECK(f_open(&f, "S.WAV", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, wf, (UINT)at, &n) == FR_OK && f_close(&f) == FR_OK, "S.WAV");
+            c = mk(FMX_FS_LOAD, "S.WAV");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "load it");
+            run_job();
+            storage_job_status(&s);
+            uint32_t h = s.handle, sz = s.size;
+            CHECK(s.state == FMX_JOB_DONE && sz == at, "loaded");
+            c = mk(FMX_FS_EDIT, 0);
+            c.n = FMX_EDIT_INFO;
+            c.a = h;
+            c.b = sz;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "INFO");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 500 && s.rate == 22050 && s.channels == 2 && s.bits == 16 && s.size == 2000 && s.handle == h + pcm,
+                  "format: %u frames, %u Hz, %u ch; the PCM at +%u", s.frames, s.rate, s.channels, s.handle - h);
+            /* trim 100 frames off the front, 50 off the back */
+            c.n = FMX_EDIT_TRIM;
+            c.c = 100;
+            c.d = 50;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "TRIM 100, 50");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 350 && s.size == 1400 && s.handle == h + pcm + 400 && s.rate == 22050 && s.channels == 2,
+                  "trimmed: %u frames at +%u", s.frames, s.handle - h);
+            uint8_t chunk[1400];
+            CHECK(storage_mem_read(s.handle, chunk, 1400) == FMX_E_OK && !memcmp(chunk, wf + pcm + 400, 1400), "its bytes are the slice of the file's PCM");
+            /* zero trims: the whole PCM */
+            c.c = c.d = 0;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 500 && s.size == 2000 && s.handle == h + pcm, "zero trims: identity");
+            /* in milliseconds: 10 ms of 22050 Hz = 220 frames (220.5, down) */
+            c.flags = FMX_EDIT_MS;
+            c.c = 10;
+            c.d = 1000;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_RANGE, "1000 ms off the end of 22 ms: RANGE");
+            c.d = 5;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 500 - 220 - 110 && s.handle == h + pcm + 220 * 4, "milliseconds: %u frames", s.frames);
+            /* the bounds: start + end must leave a frame */
+            c.flags = 0;
+            c.c = 300;
+            c.d = 200;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_RANGE, "start + end == length: RANGE");
+            c.c = 300;
+            c.d = 199;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 1 && s.size == 4 && s.handle == h + pcm + 1200, "one frame left is fine");
+            c.c = 0xFFFFFFFFu;
+            c.d = 0xFFFFFFFFu;
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_RANGE, "sums that would wrap: RANGE");
+            c.c = 5;
+            c.d = 5;
+            c.n = FMX_EDIT_GAIN;
+            CHECK(storage_job_start(&c) == FMX_E_UNSUPPORTED, "GAIN: reserved");
+            c.n = 77;
+            CHECK(storage_job_start(&c) == FMX_E_ARG, "an unknown edit: ARG");
+            c.n = FMX_EDIT_TRIM;
+            c.b = sz + 1000;
+            CHECK(storage_job_start(&c) == FMX_E_RANGE, "a region beyond what is allocated: RANGE");
+            c.b = 8;
+            CHECK(storage_job_start(&c) == FMX_E_RANGE, "a region too small to be a WAV: RANGE");
+            c.a = h;
+            c.b = 20;                                /* (inside, but not a WAV: the RIFF header, then nothing) */
+            CHECK(storage_job_start(&c) == FMX_E_OK, "a region that is not a WAV");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_FORMAT, "FORMAT");
+            /* a file that is not a WAV at all */
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            c = mk(FMX_FS_EDIT, 0);
+            c.n = FMX_EDIT_INFO;
+            c.a = s.handle;
+            c.b = s.size;
+            CHECK(storage_job_start(&c) == FMX_E_OK, "INFO on BIG.BIN");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_FORMAT, "FORMAT: not RIFF");
+            /* EDIT needs no card: the hand-back first, and with the USB drive as the card's owner */
+            c = mk(FMX_FS_EDIT, 0);
+            c.n = FMX_EDIT_TRIM;
+            c.a = h;
+            c.b = sz;
+            c.c = 100;
+            c.d = 50;
+            CHECK(handback() < 100 && st() == STO_FM1, "hand-back");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "EDIT with the card the FM-1's");
+            pump(2);
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_DONE && s.frames == 350, "runs without the card (core 1 steps even then)");
+            CHECK(storage_mem_read(s.handle, chunk, 1400) == FMX_E_OK && !memcmp(chunk, wf + pcm + 400, 1400), "bytes still there after the hand-back");
+            c = mk(FMX_FS_LIST, "/");
+            CHECK(storage_job_start(&c) == FMX_E_NOT_OURS, "(a card job isn't)");
+            storage_hold(true);
+            pump(5);
+        }
+
+        /* J7. a hand-back, a card pulled, the USB drive: each ends the job first, whole */
+        {
+            FIL f;
+            UINT n = 0;
+            static uint8_t wavb[44 + 2 * 40000];
+            pmem_reset(true);
+            mic_i = 0;
+            /* (a) a recording with a lot unwritten in its ring when the FM-1 asks for the card back */
+            c = mk(FMX_FS_REC_START, "HB.WAV");
+            CHECK(storage_job_start(&c) == FMX_E_OK, "record");
+            rec_feed(5000, 0);
+            pump(4);
+            storage_job_status(&s);
+            uint32_t before = s.done;
+            rec_feed(30000, 0);
+            CHECK(!storage_hold(false), "hand-back asked (core 1 hasn't run)");
+            CHECK(handback() < 100 && st() == STO_FM1, "handed back");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && s.done >= before && s.done - before <= FMX_REC_FLUSH_MAX / 2u &&
+                      s.done + s.lost == 35000 && s.lost > 0 && psram_used() == 0 && !storage_rec_active(),
+                  "ABORTED: %u samples written, %u dropped, the ring given back", s.done, s.lost);
+            CHECK(!release_saw_open && !release_saw_crc && !pins_held, "the card was idle when the pins went");
+            uint32_t kept = s.done;
+            CHECK(storage_hold(true) && (pump(5), st() == STO_FATFS), "handed over again");
+            CHECK(f_open(&f, "HB.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 2 * kept && f_read(&f, wavb, sizeof wavb, &n) == FR_OK && f_close(&f) == FR_OK, "the WAV: %u bytes", n);
+            wav_info_t w;
+            int ok = wav_parse(wavb, n, &w) && w.frames == kept && w.rate == FMX_REC_RATE;
+            for (unsigned i = 0; ok && i < kept; i++)
+                ok &= (int16_t)(wavb[44 + 2 * i] | wavb[45 + 2 * i] << 8) == ramp(i);
+            CHECK(ok, "whole: a valid header with the sizes, the samples in order");
+
+            /* (b) a LOAD, (c) a SAVE, (d) a LIST, (e) a job not yet picked up */
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            storage_job_start(&c);
+            pump(3);
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_BUSY && s.done > 0 && s.done < sizeof pat, "a load under way (%u of %u)", s.done, (unsigned)sizeof pat);
+            CHECK(handback() < 100 && st() == STO_FM1 && !release_saw_open, "handed back");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && psram_used() == 0, "the load stopped at its chunk, ABORTED, the arena as it was");
+            storage_hold(true);
+            pump(5);
+            c = mk(FMX_FS_LOAD, "BIG.BIN");
+            storage_job_start(&c);
+            run_job();
+            storage_job_status(&s);
+            uint32_t h = s.handle;
+            CHECK(s.state == FMX_JOB_DONE && f_unlink("BIG.BIN") != FR_LOCKED, "the file wasn't left open: the same file loads, and can be removed");
+            CHECK(f_open(&f, "BIG.BIN", FA_WRITE | FA_CREATE_ALWAYS) == FR_OK && f_write(&f, pat, sizeof pat, &n) == FR_OK && f_close(&f) == FR_OK, "(restored)");
+            c = mk(FMX_FS_SAVE, "PART.BIN");
+            c.a = h;
+            c.b = sizeof pat;
+            storage_job_start(&c);
+            pump(4);
+            storage_job_status(&s);
+            uint32_t got = s.done;
+            CHECK(s.state == FMX_JOB_BUSY && got > 0 && got < sizeof pat, "a save under way (%u)", got);
+            CHECK(handback() < 100 && st() == STO_FM1, "handed back");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && s.done == got, "ABORTED at %u bytes", s.done);
+            storage_hold(true);
+            pump(5);
+            CHECK(f_open(&f, "PART.BIN", FA_READ) == FR_OK && f_size(&f) == got && f_close(&f) == FR_OK, "the file is as far as it got, closed");
+            c = mk(FMX_FS_LIST, "MANY");
+            storage_job_start(&c);
+            pump(2);
+            CHECK(handback() < 100, "hand-back during a listing");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED, "ABORTED");
+            storage_hold(true);
+            pump(5);
+            c = mk(FMX_FS_LIST, "/");
+            storage_job_start(&c);                  /* posted, core 1 hasn't picked it up */
+            CHECK(handback() < 100, "hand-back with a job posted");
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED, "it ended too (not left busy)");
+            storage_hold(true);
+            pump(5);
+            c = mk(FMX_FS_LOAD, "BIG.BIN");        /* (f) the ABORT command */
+            size_t um = psram_used();
+            storage_job_start(&c);
+            pump(2);
+            c = mk(FMX_FS_ABORT, 0);
+            CHECK(storage_job_start(&c) == FMX_E_OK, "ABORT");
+            run_job();
+            storage_job_status(&s);
+            CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && psram_used() == um, "the load ended ABORTED, the arena as before");
+
+            /* (g) the card taken out while recording: nothing more is written, the job fails, the ring is given back */
+            pmem_reset(true);
+            mic_i = 0;
+            c = mk(FMX_FS_REC_START, "PULL.WAV");
+            storage_job_start(&c);
+            rec_feed(4000, 0);
+            pump(3);
+            m.present = false;
+            unsigned cmds = m.ncmds;
+            pump(3);
+            storage_job_status(&s);
+            CHECK(st() == STO_ATTACH && s.state == FMX_JOB_ERROR && s.err == FMX_E_NO_CARD && !storage_rec_active() && psram_used() == 0 && !pins_held,
+                  "card pulled: NO_CARD, no recording, let go");
+            CHECK(m.ncmds == cmds, "nothing was sent to the card that is not there");
+            m.present = true;
+            wait_ms(STO_RETRY_MS + 1);
+            pump(5);
+            CHECK(st() == STO_FATFS, "and found again");
+
+            /* (h) the USB drive takes the card: the recording is finished first */
+            pmem_reset(true);
+            mic_i = 0;
+            c = mk(FMX_FS_REC_START, "USB.WAV");
+            storage_job_start(&c);
+            rec_feed(3000, 0);
+            pump(3);
+            storage_set_usb(true);
+            storage_msc_enable(true);
+            pump(4);
+            storage_job_status(&s);
+            CHECK(st() == STO_MSC && s.state == FMX_JOB_ERROR && s.err == FMX_E_USB && s.done > 0 && s.card == FMX_CARD_USB, "the host has the card: USB, %u samples kept", s.done);
+            c = mk(FMX_FS_LIST, "/");
+            CHECK(storage_job_start(&c) == FMX_E_USB, "no card jobs while the drive has it");
+            c = mk(FMX_FS_RESET, 0);
+            CHECK(storage_job_start(&c) == FMX_E_OK, "(the PSRAM is free to manage)");
+            uint32_t kept2 = s.done;
+            storage_msc_enable(false);
+            storage_set_usb(false);
+            pump(5);
+            CHECK(st() == STO_FATFS && f_open(&f, "USB.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 2 * kept2 && f_read(&f, wavb, 44, &n) == FR_OK && f_close(&f) == FR_OK &&
+                      wavb[40] == (uint8_t)(2 * kept2) && wavb[41] == (uint8_t)((2 * kept2) >> 8),
+                  "its WAV is whole, with its sizes");
+            CHECK(handback() < 100 && bad_releases == 0, "hand-back");
+        }
     }
 
     CHECK(bad_releases == 0, "pins were only released when held");

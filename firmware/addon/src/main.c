@@ -240,6 +240,10 @@ static void psram_info(void)
         con_printf("  self-test running: phase %u\n", ptest.phase);
         return;
     }
+    if (psram_used()) {                    /* the self-test writes the whole window: not over what the FM-1 has put there */
+        con_printf("  self-test skipped: the arena is in use (the FM-1's data); FMX_FS_RESET first\n");
+        return;
+    }
     psram_test_begin(&ptest);
     psram_testing = true;
     con_printf("  self-test: the whole window, in slices (the bus keeps going)\n");

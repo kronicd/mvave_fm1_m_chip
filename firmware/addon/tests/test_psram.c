@@ -181,7 +181,7 @@ int main(void)
     CHECK(!(host_xip.ctrl & XIP_CTRL_WRITABLE_M1_BITS), "not writable");
     CHECK(!chip_qpi, "no 35h sent");
     CHECK(ntxn == 4 && !(host_qmi.direct_csr & QMI_DIRECT_CSR_EN_BITS), "direct mode off again");
-    CHECK(psram_alloc(16, 4) == 0 && psram_available() == 0, "no arena");
+    CHECK(psram_alloc(16, 4) == 0 && psram_available() == 0 && psram_at(0) == 0, "no arena");
     psram_clock_changed();
     CHECK(host_qmi.m[1].timing == 0, "a clock change doesn't touch an absent window");
     reset();
@@ -224,6 +224,20 @@ int main(void)
         CHECK(psram_alloc(1, 1) == 0, "full");
         psram_reset();
         CHECK(psram_used() == 0 && psram_alloc(0, 1) == 0 && psram_alloc(8, 8) == host_window, "reset");
+        /* the FM-1's handles: offsets in the window; trim gives the last allocations back */
+        psram_reset();
+        size_t mark = psram_used();
+        uint8_t *d = psram_alloc(1000, 64);
+        CHECK(psram_off(d) == 0 && psram_at(psram_off(d) + 10) == d + 10 && psram_at(PSRAM_BYTES) == 0 && psram_at(PSRAM_BYTES - 1) == host_window + PSRAM_BYTES - 1,
+              "psram_off / psram_at");
+        uint8_t *e2 = psram_alloc(500, 64);
+        CHECK(psram_off(e2) == 1024 && psram_used() == 1524, "a second place at 1024");
+        psram_trim(1024);
+        CHECK(psram_used() == 1024 && psram_alloc(10, 1) == e2, "trim: the last one is free again");
+        psram_trim(5000);
+        CHECK(psram_used() == 1034, "a mark above what is used does nothing");
+        psram_trim(mark);
+        CHECK(psram_used() == 0 && psram_available() == PSRAM_BYTES, "trim to the start");
     }
 
     /* 7. the self-test, in slices, clean and with a flipped bit */

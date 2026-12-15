@@ -11,6 +11,9 @@ tests/pio/*.dSYM/
 tests/test_sd
 tests/test_storage
 tests/test_psram
+tests/test_wav
+tests/test_fmx
+tests/test_lcdproto
 tests/*.dSYM/
 tests/*.o
 third_party/tinyusb/

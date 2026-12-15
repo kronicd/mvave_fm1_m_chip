@@ -202,7 +202,8 @@ fail:
 static void fm1base_cmd(void *c, uint8_t b) { (void)c; lcd_cmd(b); }
 static void fm1base_data(void *c, const uint8_t *p, unsigned n)
 {
-    static uint8_t buf[16] __attribute__((aligned(4)));   /* (lcd_data's DMA: a buffer in RAM, 4-byte aligned) */
+    static uint8_t buf[FMX_ARGS_MAX] __attribute__((aligned(4)));   /* (lcd_data's DMA: a buffer in RAM, 4-byte aligned; the storage
+                                                                     * ops send up to FMX_MEM_WR_ARGS bytes at once) */
     (void)c;
     if (n > sizeof buf)
         n = sizeof buf;

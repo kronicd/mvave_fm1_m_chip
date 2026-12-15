@@ -1,13 +1,16 @@
 #include "lcdproto.h"
 
+#include <stddef.h>
 #include <string.h>
 
+#include "storage.h"
+
 #define FW_MAJOR 2
-#define FW_MINOR 0
+#define FW_MINOR 1                 /* 2.1: the storage ops (FMX_OP_FS, FMX_OP_MEM_WRITE) */
 
 static const uint8_t op_args[] = FMX_OP_ARGS;
 
-static bool is_fmx_op(uint8_t c) { return c >= FMX_OP_FIRST && c <= FMX_OP_LAST; }
+static bool is_fmx_op(uint8_t c) { return c >= FMX_OP_FIRST && c <= FMX_OP_LAST && op_args[c - FMX_OP_FIRST] != FMX_ARGS_NONE; }
 
 void lp_init(lp_t *p, const lp_hw_t *hw)
 {
@@ -57,6 +60,95 @@ static void apply_switches(lp_t *p)
     }
 }
 
+/* the recording's feed: the mic's samples into storage's ring (a gap in the mic's sequence is silence there, and counted) */
+static void rec_pump(lp_t *p)
+{
+    const lp_hw_t *h = p->hw;
+    static int16_t buf[FMX_AUDIO_MAX];
+    for (unsigned i = 0; i < 4u; i++) {                 /* (a few blocks a pass: the loop comes round again at once) */
+        unsigned room = storage_rec_space();
+        if (!room)
+            break;
+        unsigned want = room < FMX_AUDIO_MAX ? room : FMX_AUDIO_MAX;
+        uint32_t seq = 0;
+        bool over = false;
+        unsigned n = h->mic_take(h->ctx, buf, want, &seq, &over);
+        uint32_t lost = p->rec_first ? 0u : seq - p->rec_seq;
+        p->rec_first = false;
+        p->rec_seq = seq + n;
+        if (n || lost)
+            storage_rec_push(buf, n, lost);
+        if (n < want)
+            break;
+    }
+}
+
+static void rec_mic_stop(lp_t *p)
+{
+    if (p->rec_mic)
+        p->hw->mic_stop(p->hw->ctx);
+    p->rec_mic = false;
+}
+
+/* FMX_OP_FS's sub-commands that answer, and the ones that start something */
+static void run_fs(lp_t *p)
+{
+    fmx_fs_cmd_t c;
+    memcpy(&c, p->args, sizeof c);
+    switch (c.cmd) {
+    case FMX_FS_STATUS: {
+        fmx_fs_status_t s;
+        storage_job_status(&s);
+        s.rej = p->fs_rej;
+        put_reply(p, &s, sizeof s);
+        return;
+    }
+    case FMX_FS_LIST_READ: {
+        static fmx_fs_page_t pg;
+        unsigned n = c.n >= 1u && c.n <= FMX_LIST_PAGE ? c.n : FMX_LIST_PAGE;
+        storage_list_page(c.a, n, &pg);
+        put_reply(p, &pg, offsetof(fmx_fs_page_t, e) + n * sizeof pg.e[0]);
+        return;
+    }
+    case FMX_FS_MEM_READ: {
+        static fmx_fs_mem_t m;
+        unsigned n = c.n >= 1u && c.n <= FMX_MEM_MAX ? c.n : FMX_MEM_MAX;
+        m.pad = 0;
+        m.err = storage_mem_read(c.a, m.data, n);
+        m.len = m.err ? 0u : (uint16_t)n;
+        if (m.err)
+            memset(m.data, 0, n);
+        put_reply(p, &m, offsetof(fmx_fs_mem_t, data) + n);
+        return;
+    }
+    case FMX_FS_LIST:
+    case FMX_FS_LOAD:
+    case FMX_FS_SAVE:
+    case FMX_FS_REC_START:
+        if (!p->sw_card) {                              /* (the switch isn't on the RP2354's side yet, or any more) */
+            p->fs_rej = FMX_E_NOT_OURS;
+            return;
+        }
+        break;
+    case FMX_FS_REC_STOP:
+        if (p->rec_mic)
+            rec_pump(p);                                /* what the mic holds goes in first */
+        break;
+    default:
+        break;
+    }
+    p->fs_rej = storage_job_start(&c);
+    if (p->fs_rej)
+        return;
+    if (c.cmd == FMX_FS_REC_START) {                    /* the recorder owns the mic: (re)started at its gain */
+        p->hw->mic_start(p->hw->ctx, c.flags > 8u ? 8u : c.flags);
+        p->rec_mic = true;
+        p->rec_first = true;
+    } else if (c.cmd == FMX_FS_REC_STOP || c.cmd == FMX_FS_ABORT) {
+        rec_mic_stop(p);
+    }
+}
+
 static void run_op(lp_t *p)
 {
     const lp_hw_t *h = p->hw;
@@ -78,10 +170,12 @@ static void run_op(lp_t *p)
         break;
     }
     case FMX_OP_MIC_START:
-        h->mic_start(h->ctx, a[0] > 8u ? 8u : a[0]);
+        if (!p->rec_mic)                    /* (a recording owns the mic) */
+            h->mic_start(h->ctx, a[0] > 8u ? 8u : a[0]);
         break;
     case FMX_OP_MIC_STOP:
-        h->mic_stop(h->ctx);
+        if (!p->rec_mic)
+            h->mic_stop(h->ctx);
         break;
     case FMX_OP_MIC_READ: {
         static fmx_audio_t au;
@@ -90,9 +184,10 @@ static void run_op(lp_t *p)
             max = FMX_AUDIO_MAX;
         memset(&au, 0, sizeof au);
         bool over = false;
-        unsigned n = h->mic_take(h->ctx, au.samples, max, &au.h.seq, &over);
+        unsigned n = p->rec_mic ? 0u : h->mic_take(h->ctx, au.samples, max, &au.h.seq, &over);
         au.h.count = (uint16_t)n;
-        au.h.flags = (uint8_t)((h->mic_running(h->ctx) ? FMX_AUDIO_RUNNING : 0) | (over ? FMX_AUDIO_OVERRUN : 0));
+        au.h.flags = (uint8_t)((h->mic_running(h->ctx) ? FMX_AUDIO_RUNNING : 0) | (over ? FMX_AUDIO_OVERRUN : 0) |
+                               (p->rec_mic ? FMX_AUDIO_RECORDING : 0));
         put_reply(p, &au, sizeof au.h + 2u * max);       /* the size asked for: the FM-1 reads exactly that */
         break;
     }
@@ -116,6 +211,15 @@ static void run_op(lp_t *p)
         break;
     case FMX_OP_KEEPALIVE:              /* the lease, renewed above */
         break;
+    case FMX_OP_FS:
+        run_fs(p);
+        break;
+    case FMX_OP_MEM_WRITE: {
+        fmx_mem_wr_t w;
+        memcpy(&w, a, sizeof w);
+        p->fs_rej = w.len >= 1u && w.len <= FMX_MEM_WR_MAX ? storage_mem_write(w.addr, w.data, w.len) : FMX_E_ARG;
+        break;
+    }
     }
     p->op = 0;
 }
@@ -128,6 +232,7 @@ static void knock_reset(lp_t *p)
     p->display = p->card = false;
     p->forwarding = false;
     p->op = 0;
+    p->fs_rej = 0;
     p->reply_out = p->reply_reading = false;
 }
 
@@ -213,6 +318,7 @@ void lp_release(lp_t *p)
     if (p->hw->mic_running(p->hw->ctx))
         p->hw->mic_stop(p->hw->ctx);
     p->knocked = false;
+    p->rec_mic = false;                 /* (the mic is stopped above; the recording ends with the card's hand-back) */
     p->knock_pos = 0;
     p->display = p->card = false;
     p->forwarding = false;
@@ -233,4 +339,10 @@ void lp_tick(lp_t *p, uint32_t now_ms)
         lp_release(p);
     }
     apply_switches(p);
+    if (p->rec_mic) {
+        if (storage_rec_active())
+            rec_pump(p);
+        else
+            rec_mic_stop(p);            /* the recording ended (its limit, a failure, the card going): the mic with it */
+    }
 }

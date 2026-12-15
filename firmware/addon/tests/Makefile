@@ -7,8 +7,10 @@
 #     mic    the mic's I2S receiver: i2s_rx.pio as assembled, against an ICS-43432 model, then mic.c's conversion
 #     sd     sd_spi.c against a model of an SD card in SPI mode (sdmodel.c): init, SDSC / SDHC, reads, writes, CRCs, faults
 #     storage  storage.c + diskio.c + the real FatFs (third_party/fatfs) over the same model: files, the hand-over and
-#            the hand-back rule, the USB drive's queue, one owner at a time
+#            the hand-back rule, the USB drive's queue, one owner at a time, the FM-1's jobs (list, load, save, record, edit)
 #     psram  psram.c's init sequence against a mocked QMI (and a model of the APS6404L), the timing for 150 MHz
+#     wav    wav.c: the RIFF parser the RP2354 runs on a loaded file (FMX_FS_EDIT), the recorder's header
+#     fmx    the storage ops end to end: fmx_client.c and the card / edit examples against lcdproto.c, storage.c, FatFs, the SD model, a mic and a PSRAM model
 CC ?= cc
 TOOLCHAIN := $(abspath ../../../.toolchain)
 ifeq ($(shell uname -s)-$(shell uname -m),Linux-x86_64)
@@ -21,7 +23,7 @@ PIOASM ?= pioasm
 EPIO ?=
 EPIO_LIB ?= $(EPIO)/libepio.a
 
-all: test pio mic sd storage psram
+all: test pio mic sd storage psram wav fmx
 
 SRC = test_lcdproto.c ../src/lcdproto.c ../../common/fmx_client.c
 test_lcdproto: $(SRC) ../src/*.h ../../common/*.h ../../common/examples/mic_example.c stub/ff.h
@@ -60,12 +62,27 @@ test_sd: test_sd.c sdmodel.c sdmodel.h ../src/sd_spi.c ../src/sd_spi.h
 sd: test_sd
 	./test_sd
 
-STORAGE_SRC = test_storage.c sdmodel.c ../src/sd_spi.c ../src/storage.c ../src/diskio.c
-test_storage: $(STORAGE_SRC) sdmodel.h ../src/storage.h ../src/sd_spi.h ff.o ffunicode.o
+STORAGE_SRC = test_storage.c sdmodel.c ../src/sd_spi.c ../src/storage.c ../src/diskio.c ../src/wav.c
+test_storage: $(STORAGE_SRC) psram_mock.h sdmodel.h ../src/storage.h ../src/sd_spi.h ../src/wav.h ../src/psram.h ../../common/fmx_proto.h ff.o ffunicode.o
 	$(CC) $(CFLAGS) $(FFINC) -o $@ $(STORAGE_SRC) ff.o ffunicode.o
 
 storage: test_storage
 	./test_storage
+
+# wav.c: the RIFF parser (FMX_FS_EDIT) and the recorder's header
+test_wav: test_wav.c ../src/wav.c ../src/wav.h
+	$(CC) $(CFLAGS) -o $@ test_wav.c ../src/wav.c
+
+wav: test_wav
+	./test_wav
+
+# the FM-1's side (fmx_client.c, the examples) against lcdproto.c, storage.c and FatFs, over models of the bus, the card, the mic and the PSRAM
+FMX_SRC = test_fmx.c sdmodel.c ../src/sd_spi.c ../src/storage.c ../src/diskio.c ../src/wav.c ../src/lcdproto.c ../../common/fmx_client.c
+test_fmx: $(FMX_SRC) sdmodel.h psram_mock.h ../src/*.h ../../common/*.h ../../common/examples/*.c ff.o ffunicode.o
+	$(CC) $(CFLAGS) $(FFINC) -o $@ $(FMX_SRC) ff.o ffunicode.o
+
+fmx: test_fmx
+	./test_fmx
 
 # psram.c's QMI sequence on the host: needs the SDK's register headers (PICO_SDK_PATH, or .toolchain/pico-sdk)
 PICO_SDK_PATH ?= $(TOOLCHAIN)/pico-sdk
@@ -80,6 +97,6 @@ psram:
 
 clean:
 	rm -rf test_sd test_sd.dSYM test_storage test_storage.dSYM test_psram test_psram.dSYM ff.o ffunicode.o
-	rm -rf test_lcdproto test_lcdproto.dSYM mic/mic_i2s mic/mic_i2s.dSYM mic/i2s_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
+	rm -rf test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_i2s mic/mic_i2s.dSYM mic/i2s_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
 
-.PHONY: all test pio mic sd storage psram clean
+.PHONY: all test pio mic sd storage psram wav fmx clean

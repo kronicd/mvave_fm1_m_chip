@@ -21,12 +21,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "../../common/fmx_proto.h"
 #include "sd_spi.h"
 
 #define STO_RETRY_MS 500u              /* between attempts to initialise a card that wouldn't */
 #define STO_STALL_MS 5000u             /* core 1 silent this long: storage_stalled (the main loop stops feeding the watchdog) */
 #define STO_READAHEAD 8u               /* sectors a drive read fetches at once */
 #define STO_LIST_MAX 1024u             /* the listing's text */
+#define STO_CHUNK 4096u                /* bytes a job moves per storage_step (a few ms: core 1 also runs TinyUSB) */
+#define STO_REC_SRAM 32768u            /* the recorder's ring in SRAM when there is no PSRAM (samples, a power of 2: 0.74 s) */
+#define STO_REC_PSRAM 131072u          /* ... in PSRAM (samples: 2.97 s) */
+#define STO_REC_WRITE 1024u            /* samples waiting before the recorder writes (it writes what is there at the end) */
 
 typedef enum { STO_FM1 = 0, STO_ATTACH, STO_FATFS, STO_MSC } sto_state_t;
 
@@ -87,3 +92,24 @@ bool storage_msc_take_changed(void);
 /* ---- core 0: FatFs jobs (the console) ---- */
 bool storage_list_start(void);             /* the root directory: false if FatFs isn't mounted or a job is running */
 int storage_list_poll(const char **text);  /* 1: done (text), 0: running, -1: failed (text says why) */
+
+/* ---- core 0: the FM-1's storage jobs (fmx_proto.h's FMX_OP_FS), run on core 1 ----
+ * One job at a time: LIST, LOAD, SAVE, REC (a recording), EDIT. The first four need FatFs to have the card (state STO_FATFS);
+ * EDIT works on PSRAM alone and runs whatever the card does. Core 0 posts a job and goes on; it polls storage_job_status.
+ * The PSRAM arena belongs to the running job (LOAD and a recording's ring allocate on core 1 or at the post, and a recording
+ * gives its ring back); with no job running core 0 may use it (MEM ops, FREE, RESET). A hand-back, a card taken out or the
+ * USB drive taking the card ends the job first (storage.c's unmount_fatfs): a recording is finished (its header written, up
+ * to FMX_REC_FLUSH_MAX bytes of what it holds still written), a LOAD or SAVE stops at its chunk, the files are closed. */
+uint8_t storage_job_start(const fmx_fs_cmd_t *c);   /* FMX_E_OK: taken (or done, for FREE / RESET); else why not; nothing changed */
+void storage_job_status(fmx_fs_status_t *out);      /* everything but .rej (lcdproto's) */
+/* entries first.. of the last LIST into pg (up to max, FMX_LIST_PAGE at most); pg->err is FMX_E_BUSY / FMX_E_NO_JOB when there is none */
+void storage_list_page(unsigned first, unsigned max, fmx_fs_page_t *pg);
+/* PSRAM bytes [addr, addr + n) inside what is allocated, while no job runs: FMX_E_OK, BUSY, NO_PSRAM or RANGE */
+uint8_t storage_mem_read(uint32_t addr, void *dst, unsigned n);
+uint8_t storage_mem_write(uint32_t addr, const void *src, unsigned n);
+/* the recorder's ring (core 0 is the one producer): wanted while a recording is taking samples; free room in samples;
+ * samples added, with lost = how many the mic lost before them (padded with silence where there is room, counted anyway) */
+bool storage_rec_active(void);
+unsigned storage_rec_space(void);
+void storage_rec_push(const int16_t *s, unsigned n, uint32_t lost);
+
