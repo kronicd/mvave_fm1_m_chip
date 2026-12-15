@@ -128,7 +128,7 @@ your own use.
 - **How it works and why:** [`hardware/sd-mic-board/DESIGN.md`](hardware/sd-mic-board/DESIGN.md): the circuits, the
   parts, the pin map, power, USB, the mic, the expansion port, and the open questions.
 - **Building and ordering it:** [`hardware/sd-mic-board/README.md`](hardware/sd-mic-board/README.md): the generated
-  schematic, the hand-edited PCB, routing, DRC, and the JLCPCB order (about $19 a board in parts, for 5).
+  schematic, the hand-edited PCB, routing, DRC, and the JLCPCB order (about $11 a board in parts, for 5).
 - **Before ordering:** [`human_todo.md`](human_todo.md). The longer work list is [`todo.md`](todo.md).
 
 ## The rest of the repo

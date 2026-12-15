@@ -40,8 +40,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 
 - [ ] Check stock: `python3 hardware/tools/jlcpcb_tool/jlc_lookup.py --cost hardware/sd-mic-board/bom.csv 5`. It flags any part
       short for the run, and any part Economic assembly can't place.
-- [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119): back in stock, **1,362** at JLCPCB on 2026-12-14 ($0.2958;
-      0 on 2026-12-13). Recheck at order time; it has run out before. If it's short again, in order:
+- [ ] **L1** (Abracon AOTA-B201610S3R3-101-T, C42411119): **74** at JLCPCB on 2026-12-15 (4 earlier that day,
+      1,362 on 2026-12-14, 0 on 2026-12-13): it comes and goes. Recheck at order time. If it's short, in order:
       1. **Pre-order** it on its part page (minimum 31, $0.2849 each; a parts coupon may cover it). It goes into My
          Parts Lib and must arrive before the board order; allow a week or more.
       2. **Idle parts** (other customers' surplus, jlcpcb.com/help/article/instructions-for-reselling-idle-components):
@@ -49,9 +49,12 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       3. Global Sourcing for L1 in the BOM step.
       4. Leave L1 off the assembly and hand-solder it (Digi-Key / Mouser), polarity dot to the silkscreen.
       Don't swap it for another inductor (Raspberry Pi's design guide).
-- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **20** at JLCPCB on 2026-12-14 (45 the day before): enough
-      for 5 boards, but running out. Pre-order from 63
-      ($0.1401 each) if it drops below what the run needs.
+- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **out of stock** at JLCPCB on 2026-12-15 (20 on 2026-12-14). Wait
+      for it to come back, or pre-order it on its part page (minimum 63, about $0.14 each, into My Parts Lib; no
+      extra fee, but it must arrive before the board order). A fallback if it stays out: XUNPU
+      FPC-0.5AS-10PWCR-H20 (C19268197), the same family, top contact, 2.0 mm; its pads are numbered the other way
+      round and sit about 0.2 mm off, so it needs J3 remapped and rerouted, and its opening checked against the
+      board's edge.
 - [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
       `hardware/sd-mic-board/fab/`).
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,
