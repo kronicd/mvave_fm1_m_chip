@@ -135,7 +135,8 @@ typedef struct {
 #define FMX_CAP_DISPLAY 0x2u
 #define FMX_CAP_CARD 0x4u
 
-#define FMX_ST_DISPLAY 0x1u    /* the panel is the RP2354's */
+#define FMX_ST_DISPLAY 0x1u    /* the panel's switch (U8) is on the RP2354's side right now (after FMX_OP_DISPLAY 1, once
+                                * the switch has moved, at the next gap; clear again once it's back) */
 #define FMX_ST_CARD 0x2u       /* the card's switch (U9) is on the RP2354's side: still, after FMX_OP_CARD 0, until it is let go */
 #define FMX_ST_CARD_IN 0x4u    /* a card is in the socket */
 #define FMX_ST_MIC 0x8u        /* the mic is running */

@@ -1038,6 +1038,26 @@ int main(void)
               "not knocked: no sync byte, FMX_E_NO_ANSWER");
     }
 
+    /* FMX_ST_DISPLAY says where the switch IS (issue #2): FMX_OP_DISPLAY 1 moves it at the next gap, and until then
+     * the state bit stays clear; the same going back */
+    {
+        reset();
+        CHECK(fmx_open(&io, 0), "fmx_open");
+        bus_select();                                  /* the op, in a selection still going (the bus busy) */
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 1);
+        CHECK(eng.display && !eng.sw_display && !hwm.display, "asked for, the switch not moved yet");
+        CHECK(!(lp_state(&eng) & FMX_ST_DISPLAY), "so the state doesn't say the panel is the RP2354's (it isn't yet)");
+        bus_deselect();                                /* the gap: the switch moves */
+        CHECK(eng.sw_display && hwm.display && (lp_state(&eng) & FMX_ST_DISPLAY), "moved: now it says so");
+        bus_select();
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 0);
+        CHECK(!eng.display && eng.sw_display && (lp_state(&eng) & FMX_ST_DISPLAY), "given back, not moved yet: still set");
+        bus_deselect();
+        CHECK(!eng.sw_display && !(lp_state(&eng) & FMX_ST_DISPLAY), "moved back: clear");
+    }
+
     /* the review's fixes (2026-12-15) */
     {
         /* lp_arm_late: arm only if the read can't have begun. The old rule (late only with a marker AND the next

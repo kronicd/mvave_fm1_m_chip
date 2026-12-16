@@ -14,6 +14,7 @@ tests/test_psram
 tests/test_wav
 tests/test_fmx
 tests/test_lcdproto
+tests/test_panel
 tests/*.dSYM/
 tests/*.o
 third_party/tinyusb/

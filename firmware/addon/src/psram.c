@@ -38,7 +38,10 @@
 
 #if !defined(RASPBERRYPI_PICO2) || defined(PSRAM_HOST_TEST)
 
-#define DIRECT_CLKDIV 30u                  /* direct mode at 150 MHz / 30 = 5 MHz: slow, whatever the wiring */
+#define DIRECT_MAX_HZ 15000000u            /* direct mode (the probe): at most 15 MHz. The ID read keeps CE# low for 7
+                                            * bytes, and the APS6404L allows tCEM 8 us (standard grade; 4 us extended):
+                                            * at 5 MHz (the old fixed divider of 30) it took 11.2 us (issue #2). 15 MHz
+                                            * is 3.7 us on the wire, well inside, and far below its 84-133 MHz */
 #define QUAD_READ 0xEBu                    /* fast quad read: 6 wait cycles */
 #define QUAD_WRITE 0x38u
 #define M1_PAGE_1K QMI_M1_TIMING_PAGEBREAK_VALUE_1024
@@ -70,6 +73,14 @@ psram_timing_t psram_timing(uint32_t sys_hz)
     if (t.min_deselect > 31u)
         t.min_deselect = 31u;
     return t;
+}
+
+uint32_t psram_direct_clkdiv(uint32_t sys_hz)
+{
+    uint32_t d = (sys_hz + DIRECT_MAX_HZ - 1u) / DIRECT_MAX_HZ;     /* (rounded up: never above DIRECT_MAX_HZ) */
+    if (d < 2u)
+        d = 2u;
+    return d > 255u ? 255u : d;           /* (DIRECT_CSR.CLKDIV is 8 bits) */
 }
 
 static inline __attribute__((always_inline)) void direct_wait(void)
@@ -108,10 +119,11 @@ static inline __attribute__((always_inline)) void qbyte(uint32_t tx)
 /* With XIP live, the QMI can't be in direct mode while flash code runs: this runs from RAM with interrupts off (the
  * other core isn't started yet). Leaves QPI mode in case a reset left the chip in it, resets it, reads the ID, and
  * enters QPI (35h) only if it is the APS6404L. Returns MF << 8 | KGD. */
-static uint32_t PSRAM_RAM_FN(probe)(void)
+static uint32_t PSRAM_RAM_FN(probe)(uint32_t clkdiv)
 {
     uint32_t irq = save_and_disable_interrupts();
-    qmi_hw->direct_csr = DIRECT_CLKDIV << QMI_DIRECT_CSR_CLKDIV_LSB | QMI_DIRECT_CSR_EN_BITS;
+    qmi_hw->direct_csr = clkdiv << QMI_DIRECT_CSR_CLKDIV_LSB | QMI_DIRECT_CSR_EN_BITS;   /* (worked out before: this
+                                                                                         * runs from RAM, no flash calls) */
     direct_wait();                         /* (the last XIP transfer's cooldown) */
     cs1(true);
     qbyte(0xF5u);                          /* exit quad mode (a SPI-mode chip takes it as a short, ignored command) */
@@ -158,7 +170,7 @@ bool psram_init(void)
     arena_used = 0;
     gpio_set_function(PIN_PSRAM_CS, GPIO_FUNC_XIP_CS1);
     PSRAM_WAIT_POWER_UP();
-    uint32_t id = probe();
+    uint32_t id = probe(psram_direct_clkdiv(PSRAM_SYS_HZ()));
     if (id != ((uint32_t)PSRAM_MF_ID << 8 | PSRAM_KGD)) {
         gpio_set_function(PIN_PSRAM_CS, GPIO_FUNC_NULL);   /* nothing (or something else) there: CS1 stays unconfigured; R60 holds it high */
         return false;

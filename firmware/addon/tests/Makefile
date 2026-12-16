@@ -11,6 +11,7 @@
 #            the hand-back rule, the USB drive's queue, one owner at a time, the FM-1's jobs (list, load, save, record, edit)
 #     psram  psram.c's init sequence against a mocked QMI (and a model of the APS6404L), the timing for 150 MHz
 #     wav    wav.c: the RIFF parser the RP2354 runs on a loaded file (FMX_FS_EDIT), the recorder's header
+#     panel  panel.c against a recorded SPI0: a fill goes out in short slices, whole, never interleaved with the FM-1's bytes
 #     fmx    the storage ops end to end: fmx_client.c and the card / edit examples against lcdproto.c, storage.c, FatFs, the SD model, a mic and a PSRAM model
 CC ?= cc
 TOOLCHAIN := $(abspath ../../../.toolchain)
@@ -24,7 +25,7 @@ PIOASM ?= pioasm
 EPIO ?=
 EPIO_LIB ?= $(EPIO)/libepio.a
 
-all: test pio mic sd storage psram wav fmx
+all: test pio mic sd storage psram wav fmx panel
 
 SRC = test_lcdproto.c ../src/lcdproto.c ../../common/fmx_client.c
 test_lcdproto: $(SRC) ../src/*.h ../../common/*.h ../../common/examples/mic_example.c stub/ff.h
@@ -97,8 +98,15 @@ psram:
 	@if [ -f $(SDK_REGS)/hardware/regs/qmi.h ]; then $(MAKE) -s test_psram && ./test_psram; \
 	else echo "psram: skipped (needs the Pico SDK's register headers: sh .toolchain/fetch.sh, or PICO_SDK_PATH=)"; fi
 
+# panel.c against a recorded SPI0 (panel_stub/): the fill's slices
+test_panel: test_panel.c ../src/panel.c ../src/panel.h ../src/pins.h panel_stub/hardware/gpio.h panel_stub/hardware/spi.h
+	$(CC) $(CFLAGS) -Ipanel_stub -I../src -o $@ test_panel.c ../src/panel.c
+
+panel: test_panel
+	./test_panel
+
 clean:
 	rm -rf test_sd test_sd.dSYM test_storage test_storage.dSYM test_psram test_psram.dSYM ff.o ffunicode.o
-	rm -rf test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_pdm mic/mic_pdm.dSYM mic/pdm_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
+	rm -rf test_panel test_panel.dSYM test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_pdm mic/mic_pdm.dSYM mic/pdm_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
 
-.PHONY: all test pio mic sd storage psram wav fmx clean
+.PHONY: all test pio mic sd storage psram wav fmx panel clean

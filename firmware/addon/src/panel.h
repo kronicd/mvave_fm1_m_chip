@@ -17,5 +17,12 @@
 void panel_init(void);
 void panel_byte(bool dc, uint8_t b);   /* a byte as the FM-1 sent it (D/C low: a command) */
 void panel_end(void);                  /* the FM-1's selection ended: flush, the panel's CS high */
+/* A fill: started here (clipped, CASET / RASET / RAMWR), its pixels then sent PANEL_FILL_SLICE at a time by
+ * panel_fill_step from the main loop, so the FM-1's bus is drained between slices. The FM-1's own bytes (panel_byte)
+ * finish a fill still in progress first */
 void panel_fill(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t rgb565);
+#define PANEL_FILL_SLICE 64u              /* pixels a step: 128 bytes, ~33 us at 31.25 MHz, inside the FM-1's 50 us
+                                           * read delay */
+bool panel_fill_step(void);            /* one slice of a fill in progress; false: none */
+void panel_fill_finish(void);          /* the rest of a fill in progress, now (before U8 goes back to the FM-1) */
 uint32_t panel_bytes(void);

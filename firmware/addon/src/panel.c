@@ -10,6 +10,11 @@ static uint8_t buf[512];
 static unsigned fill;
 static bool cs_low;
 static uint32_t total;
+/* a FILL in progress: its pixels still to send, in slices from the main loop (panel_fill_step), so the bus loop keeps
+ * draining between them. A 240 x 240 fill is ~30 ms of SPI; held in one go it let 10 MHz traffic lap the bus's RX ring
+ * (~3.3 ms) and lose data (issue #2). The panel stays selected, in RAMWR, from slice to slice */
+static uint32_t fill_left;
+static uint16_t fill_rgb;
 
 void panel_init(void)
 {
@@ -54,8 +59,32 @@ static void command(uint8_t c)
     total++;
 }
 
+static void fill_send(uint32_t pixels)
+{
+    for (uint32_t i = 0; i < pixels; i++) {
+        buf[fill++] = (uint8_t)(fill_rgb >> 8);    /* RGB565, high byte first, as the FM-1 sends it */
+        buf[fill++] = (uint8_t)fill_rgb;
+        if (fill >= sizeof buf - 1u)
+            flush();
+    }
+    fill_left -= pixels;
+    flush();                           /* (a slice out now: each step one short burst, not every 4th a long one) */
+}
+
+/* whatever of a fill is left, in one go, then the panel deselected as the old one-go fill did: before the FM-1's own
+ * bytes (rare: the FM-1 drawing over the RP2354's fill), a new fill, or U8 going back, so they never interleave in
+ * the panel's RAMWR */
+void panel_fill_finish(void)
+{
+    if (!fill_left)
+        return;
+    fill_send(fill_left);
+    panel_end();
+}
+
 void panel_byte(bool dc, uint8_t b)
 {
+    panel_fill_finish();
     if (!dc) {
         command(b);
         return;
@@ -67,6 +96,8 @@ void panel_byte(bool dc, uint8_t b)
 
 void panel_end(void)
 {
+    if (fill_left)
+        return;                        /* (a fill in progress keeps the panel selected: panel_fill_step finishes it) */
     flush();
     if (cs_low) {
         gpio_put(PIN_LCD_CS, 1);
@@ -88,6 +119,7 @@ void panel_fill(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t c)
         y1 = PANEL_MEM_H - 1u;
     if (x1 < x0 || y1 < y0)
         return;
+    panel_fill_finish();                   /* (a fill still in progress: its pixels before this one's window) */
     uint8_t ca[4] = {(uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1};
     uint8_t ra[4] = {(uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1};
     command(0x2A);                         /* CASET */
@@ -95,12 +127,18 @@ void panel_fill(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t c)
     command(0x2B);                         /* RASET */
     data(ra, 4);
     command(0x2C);                         /* RAMWR */
-    uint32_t n = (uint32_t)(x1 - x0 + 1u) * (uint32_t)(y1 - y0 + 1u);
-    for (uint32_t i = 0; i < n; i++) {
-        panel_byte(true, (uint8_t)(c >> 8));   /* RGB565, high byte first, as the FM-1 sends it */
-        panel_byte(true, (uint8_t)c);
-    }
-    panel_end();
+    fill_rgb = c;
+    fill_left = (uint32_t)(x1 - x0 + 1u) * (uint32_t)(y1 - y0 + 1u);   /* (sent by panel_fill_step, in slices) */
+}
+
+bool panel_fill_step(void)
+{
+    if (!fill_left)
+        return false;
+    fill_send(fill_left < PANEL_FILL_SLICE ? fill_left : PANEL_FILL_SLICE);
+    if (!fill_left)
+        panel_end();
+    return true;
 }
 
 uint32_t panel_bytes(void) { return total; }

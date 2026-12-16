@@ -230,6 +230,10 @@ static void fm1base_read(void *c, uint8_t *p, unsigned n)
 {
     (void)c;
     lcd_sync();                                     /* the panel's DMA done, CS high */
+    fm1_sd_baud(FMX_SPI_BAUD);                      /* the read's 10 MHz BEFORE fm1_sd_open: it clocks the NOP first
+                                                     * and only then sets its baud, so the NOP went out at the panel's
+                                                     * 60 MHz, which lcd_tx can't follow, and the reply's first byte
+                                                     * was missed (issue #2; felucca-bsp's fm1_sd_hw.h, fm1_sd_open) */
     fm1_sd_open(FMX_SPI_BAUD);                      /* CS low, the NOP, PC8 an input */
     for (unsigned i = 0; i < n; i++)
         p[i] = fm1_sd_xfer(0xFFu);                  /* 0xFF out: the panel, if on the bus, ignores it */

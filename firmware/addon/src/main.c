@@ -36,7 +36,8 @@
 #include "storage.h"
 #include "usb_dev.h"
 
-#define WATCHDOG_MS 500u                   /* panel_fill (~35 ms) is the longest the loop is away */
+#define WATCHDOG_MS 500u                   /* a fill goes out in slices between bus polls; finishing one in one go
+                                            * (~35 ms, the FM-1 drawing over it) is the longest the loop is away */
 #define PSRAM_TEST_SLICE 256u              /* bytes of the PSRAM self-test per pass of the loop: ~23 us, from the ~1.5 ms
                                             * estimated for 16 KiB (not measured), well under the FM-1's 50 us read
                                             * delay, so a reply is still armed in time. Measure it on the board */
@@ -107,6 +108,8 @@ static void h_panel_fill(void *c, uint16_t x0, uint16_t y0, uint16_t x1, uint16_
 static void h_set_display(void *c, bool rp)
 {
     (void)c;
+    if (!rp)
+        panel_fill_finish();           /* (a fill still in slices: finished while the panel is still ours) */
     sw_set_display(rp);
     if (trace)
         con_printf("[fmx] display -> %s\n", rp ? "RP2354" : "FM-1");
@@ -419,6 +422,8 @@ int main(void)
         storage_console_task();
         lcd_bus_poll();
         con_pump();
+        lcd_bus_poll();
+        panel_fill_step();                 /* a fill's next slice (~33 us), between the bus's polls */
         lcd_bus_poll();
     }
 }

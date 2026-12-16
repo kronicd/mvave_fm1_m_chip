@@ -34,7 +34,9 @@ static void put_reply(lp_t *p, const void *body, unsigned n)
 static uint8_t state_bits(lp_t *p)
 {
     const lp_hw_t *h = p->hw;
-    return (uint8_t)((p->display ? FMX_ST_DISPLAY : 0) | (p->sw_card ? FMX_ST_CARD : 0) |
+    /* (the switches as they are, not as asked: FMX_OP_DISPLAY only takes effect at the next gap, and an FM-1 drawing
+     * on the strength of the request drew into the switch's other side: issue #2. The card's bit was already so) */
+    return (uint8_t)((p->sw_display ? FMX_ST_DISPLAY : 0) | (p->sw_card ? FMX_ST_CARD : 0) |
                      (h->card_in(h->ctx) ? FMX_ST_CARD_IN : 0) | (h->mic_running(h->ctx) ? FMX_ST_MIC : 0));
 }
 
@@ -299,6 +301,8 @@ void lp_deselect(lp_t *p)
         p->hw->panel_end(p->hw->ctx);
     apply_switches(p);
 }
+
+uint8_t lp_state(lp_t *p) { return state_bits(p); }
 
 void lp_resync(lp_t *p)
 {

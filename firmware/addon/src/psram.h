@@ -65,6 +65,9 @@ typedef struct {
     bool done;
 } psram_test_t;
 
+/* The QMI direct mode's clock divider for the probe at this system clock (at most 15 MHz: the ID read's CE# within
+ * the APS6404L's tCEM) */
+uint32_t psram_direct_clkdiv(uint32_t sys_hz);
 bool psram_test_begin(psram_test_t *t);       /* false: no PSRAM, or the arena is in use. While it runs the test holds
                                                * the whole arena (psram_used() == psram_size()); done, it's empty */
 bool psram_test_step(psram_test_t *t, uint32_t budget_bytes);  /* true once done */

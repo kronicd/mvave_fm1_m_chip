@@ -448,6 +448,8 @@ struct readres {
     unsigned rxw_start;
 };
 
+static unsigned nop_hi_c, nop_lo_c;          /* the NOP's own SCK phases (0: the read's): felucca's fm1_sd_open clocks it
+                                             * before it sets the read's baud, i.e. at whatever SPI1 had (issue #2) */
 static void read_sel(struct readres *rr, unsigned n, int arm_in_op_selection)
 {
     memset(rr, 0, sizeof *rr);
@@ -455,15 +457,16 @@ static void read_sel(struct readres *rr, unsigned n, int arm_in_op_selection)
     select_lo();
     /* byte 1: the NOP, D/C driven by the FM-1 */
     pin(DC, 0);
+    unsigned nlo = nop_lo_c ? nop_lo_c : lo_c, nhi = nop_hi_c ? nop_hi_c : hi_c;
     for (int i = 7; i >= 0; i--) {
         pin(SCK, 0);
         pin(MOSI, 0);
-        for (unsigned c = 0; c < lo_c; c++) {
+        for (unsigned c = 0; c < nlo; c++) {
             tick1();
             rr->driven_in_byte1 += driven(DC);
         }
         pin(SCK, 1);
-        for (unsigned c = 0; c < hi_c; c++) {
+        for (unsigned c = 0; c < nhi; c++) {
             tick1();
             rr->driven_in_byte1 += driven(DC);
         }
@@ -612,6 +615,42 @@ static void test_tx(void)
     epio_free(p);
     hi_c = lo_c = 6;
     gap_c = 6;
+    /* 1b. the FM-1's read as felucca-bsp's fm1_sd_open does it (issue #2): the NOP goes out BEFORE it sets the read's
+     * baud, i.e. at the panel's 60 MHz (1 + 1 or so cycles a bit), then the reply at 10 MHz. Whether lcd_tx takes
+     * the fast NOP as its one byte decides the reply's first byte. mic_example.c's fm1base_read now sets the
+     * read's baud first, so the NOP is at 10 MHz too: both cases checked, at a few phases */
+    {
+        unsigned fast_ok = 0, slow_ok = 0, n = 0;
+        unsigned phase[][2] = {{1, 1}, {2, 1}, {1, 2}, {2, 2}};
+        for (unsigned k = 0; k < LEN(phase); k++) {
+            for (int fast = 1; fast >= 0; fast--) {
+                hi_c = lo_c = 7;                 /* the reply: ~10 MHz */
+                gap_c = 7;
+                nop_hi_c = fast ? phase[k][0] : 0;
+                nop_lo_c = fast ? phase[k][1] : 0;
+                setup();
+                tick(40);
+                tx_arm(reply, sizeof reply);
+                tick(30);
+                read_sel(&rr, sizeof reply, 0);
+                int good = 1;
+                for (unsigned i = 0; i < sizeof reply; i++)
+                    good &= rr.got[i] == reply[i];
+                if (fast) fast_ok += good; else slow_ok += good;
+                epio_free(p);
+            }
+            n++;
+        }
+        nop_hi_c = nop_lo_c = 0;
+        hi_c = lo_c = 6;
+        gap_c = 6;
+        printf("the read with a 60 MHz NOP first: %u of %u phases read right; with a 10 MHz NOP: %u of %u\n", fast_ok, n,
+               slow_ok, n);
+        CHECK(slow_ok == n, "with the NOP at the read's 10 MHz (fm1base_read's fix), every phase reads the reply right (%u of %u)",
+              slow_ok, n);
+        CHECK(fast_ok < n, "(and a 60 MHz NOP does break it, as issue #2 found: %u of %u right)", fast_ok, n);
+    }
+
 }
 
 int main(void)

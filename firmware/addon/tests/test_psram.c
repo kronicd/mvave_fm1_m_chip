@@ -32,6 +32,7 @@ typedef struct {
     uint8_t cmd;
     bool quad;                             /* sent on four wires */
     unsigned nbytes;
+    unsigned clkdiv;                       /* the direct clock divider it ran at */
 } txn_t;
 static txn_t txns[32];
 static unsigned ntxn;
@@ -45,6 +46,7 @@ void host_cs(bool on)
 {
     if (on && !in_txn && ntxn < 32) {
         txns[ntxn].nbytes = 0;
+        txns[ntxn].clkdiv = (host_qmi.direct_csr & QMI_DIRECT_CSR_CLKDIV_BITS) >> QMI_DIRECT_CSR_CLKDIV_LSB;
         ntxn++;
     }
     in_txn = on;
@@ -143,6 +145,11 @@ int main(void)
         CHECK(txns[1].cmd == 0x66 && !txns[1].quad && txns[1].nbytes == 1, "66h");
         CHECK(txns[2].cmd == 0x99 && !txns[2].quad && txns[2].nbytes == 1, "99h");
         CHECK(txns[3].cmd == 0x9F && !txns[3].quad && txns[3].nbytes == 7, "9Fh and 6 more bytes");
+        /* the ID read's CE# low time against the APS6404L's tCEM (8 us standard grade, 4 us extended; issue #2): the
+         * wire time of its 7 SPI bytes at the direct clock (sys / clkdiv). (At the old fixed 5 MHz: 11.2 us) */
+        double ce_us = txns[3].nbytes * 8.0 * txns[3].clkdiv / (host_sys_hz / 1e6);
+        CHECK(txns[3].clkdiv >= 2 && ce_us < 4.0, "the ID read's CE# %.2f us on the wire (clkdiv %u): inside tCEM, even extended grade's 4 us",
+              ce_us, txns[3].clkdiv);
         CHECK(txns[4].cmd == 0x35 && !txns[4].quad && txns[4].nbytes == 1, "35h last");
         CHECK(chip_qpi && spi_cmd_in_qpi == 0 && tx_outside_direct == 0, "the chip ended in QPI, SPI commands only while it was in SPI");
         CHECK(!(host_qmi.direct_csr & QMI_DIRECT_CSR_EN_BITS) && !(host_qmi.direct_csr & QMI_DIRECT_CSR_ASSERT_CS1N_BITS), "direct mode off, CS1 released");
@@ -194,6 +201,21 @@ int main(void)
         psram_test_t t;
         psram_test_begin(&t);
         CHECK(t.done && psram_test_step(&t, 1000) && t.errors == 0, "the self-test has nothing to do");
+    }
+
+    /* 4b. the probe's direct clock for any system clock: at most 15 MHz (ample for the chip), the ID read's CE# inside
+     * the board's part's tCEM (APS6404L-3SQR-SN: standard grade, 8 us) from 30 MHz up. (Rounding the divider up,
+     * just above a step the clock is ~12 MHz: 4.6 us, past the extended grade's 4 us but not this part's limit) */
+    {
+        unsigned bad = 0;
+        for (uint32_t mhz = 30; mhz <= 300; mhz++) {
+            uint32_t d = psram_direct_clkdiv(mhz * 1000000u);
+            double f = mhz * 1e6 / d, ce = 7 * 8 / f * 1e6;
+            if (d < 2 || f > 15e6 + 1 || ce >= 8.0)
+                bad++;
+        }
+        CHECK(bad == 0, "the direct clock at most 15 MHz and the ID read's CE# under 8 us, 30-300 MHz system clocks (%u bad)", bad);
+        CHECK(psram_direct_clkdiv(150000000u) == 10, "150 MHz: divider 10, 15 MHz (%u)", psram_direct_clkdiv(150000000u));
     }
 
     /* 5. a clock change retimes window 1 only */

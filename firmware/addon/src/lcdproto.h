@@ -76,6 +76,7 @@ void lp_init(lp_t *p, const lp_hw_t *hw);
 void lp_byte(lp_t *p, bool dc, uint8_t b);
 void lp_deselect(lp_t *p);
 void lp_resync(lp_t *p);
+uint8_t lp_state(lp_t *p);             /* the FMX_ST_* bits FMX_OP_ID answers with */
 /* lcd_bus.c's question before arming a reply: is it too late (the read selection begun, or come and gone)? markers:
  * selections that ended since the reply was made; sel_bytes: bytes heard in the selection going on now; cs_idle: CS
  * high now. The op's own selection ends at most once after its reply is made; anything after that is the read. */
