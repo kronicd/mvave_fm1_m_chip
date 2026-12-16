@@ -35,8 +35,10 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [x] **XOUT shortened** (2026-12-17): U3 pin 22 to R11 is 11.0 mm with 2 vias (was 25.6 mm); XTAL_OUT (Y1.3, C25, R11)
       6.3 mm, C25's GND on its own via. SD_VDD is 0.3 mm all the way into J1.4.
 - [x] **C50 / C51 nearer U7** (2026-12-17): 2.5 mm and 1.6 mm of track from U7's pins (were 11.4 and 8.8 mm).
-- [ ] Optional: a local bypass at J1.4 (issue #4). No room on the top within 6 mm of it (inside J1's courtyard); it
-      would have to go on the bottom (two-sided assembly, or fitted by hand). Wait for the J1.4 scope check.
+- [x] **A spare bypass place at J1.4** (issue #4): C35, an 0603 on the bottom under the card's supply track, ~3 mm from
+      J1.4, **not fitted** (out of the BOM and the placement, no paste). If the J1.4 scope check (section 2) shows deep
+      fast dips during card writes, solder a 100 nF 0603 there by hand: the spare is **C36**, fitted on the expansion
+      breakout and connected to nothing (C14663); lift it off and move it.
 
 ## 2. Check it against the real thing
 

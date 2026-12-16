@@ -78,7 +78,7 @@ def SW(ref, a, b, label, group):    # a 3.9 x 3.0 mm tactile switch to GND (XUNP
 
 
 # Parts that are copper on the board, not parts: never in the BOM (the generator also leaves out TP, JP and #FLG).
-BOARD_ONLY = {"J4", "J9", "J10"}   # (copper only, not assembled: J4's pads, J9's holes, the line-in's jack)
+BOARD_ONLY = {"J4", "J9", "J10", "C35"}   # (copper only, not assembled: J4's pads, J9's holes, the line-in's jack)
 
 
 PARTS = [
@@ -317,6 +317,9 @@ PARTS = [
     R("R80", "10k", "LINE_T", "LINE_MIX", "brk"), R("R81", "10k", "LINE_R", "LINE_MIX", "brk"),
     C("C80", "1uF", "LINE_MIX", "BRK_ADC2", "brk"),
     R("R82", "100k", "BRK_ADC2", "BRK_3V3", "brk"), R("R83", "100k", "BRK_ADC2", "BRK_GND", "brk"),
+    # C36 (2026-12-17): a spare, fitted and connected to nothing, on the breakout: the 100 nF 0603 for C35 (the unfitted
+    # bypass at J1.4, on the bottom) if the bench says it's needed. Lift it off and solder it there
+    C("C36", "100nF", NC, NC, "brk", C0603, "C14663"),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
     # (2026-12-16, issue #4, sim/usb_unplug.sh) D5, a Schottky, in series from J4's VBUS (TAB_VBUS: J4, U6, Q2's R18) to U7's
     # input (TAB_VBUS_IN, with C50): with USB unplugged and the FM-1 on, the board's rail could come back through Q1 and
@@ -366,6 +369,10 @@ PARTS = [
     # A resistor, not a bead: a bead is an inductor at the card's microsecond step and rang with C30 (worse than
     # nothing). The pull-ups stay on 3V3 (R72 drops ~0.2 V at most: no back-powering to speak of).
     R("R72", "2.2", "3V3", "SD_VDD", "card", "C22939", R0603), C("C30", "10uF", "SD_VDD", "GND", "card"),
+    # C35 (2026-12-17, issue #4): a spare place for a bypass right at J1.4, on the bottom (no room on the top: J1.4 is inside
+    # the socket's courtyard). NOT fitted (BOARD_ONLY: out of the BOM and the placement): if scoping J1.4 during card writes
+    # shows deep fast dips, solder a 100 nF 0603 there by hand
+    C("C35", "100nF", "SD_VDD", "GND", "card", C0603),
     # (R72 in 0603: no low-ohm 0402 is a Basic part at JLCPCB; 22 mW writing, its insertion pulse brief)
     ("#FLG11", "power:PWR_FLAG", "PWR_FLAG", "", "", "card", {"1": "SD_VDD"}),
 

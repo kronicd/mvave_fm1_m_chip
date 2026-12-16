@@ -306,6 +306,9 @@ def build(L):
     L.put("C31", "1", (366, by0), "up")
     L.rail("3V3", "C31.1", "up")
     gnd("C31.2")
+    L.put("C35", "1", (380, by0), "up")            # (not fitted: a spare bypass at J1.4, on the bottom)
+    L.tag("C35.1", "SD_VDD", "up", 5.08)
+    gnd("C35.2")
     L.frame(296, 146, 405, 252, "SD card")
 
     # =================================================================================================================
@@ -618,4 +621,5 @@ def build(L):
         L.put(ref, "1", (x, 318.0), "up")
         L.tag(f"{ref}.1", top, "up", 2.54)
         L.tag(f"{ref}.2", bot, "down", 2.54)
+    L.put("C36", "1", (540.0, 318.0), "up")       # (a spare for C35, connected to nothing: both pins no-connect)
     L.frame(430, 244, 560, 340, "Expansion breakout (snap-off): J8 from J7's cable, J9 header holes; a line-in, not fitted (J10, R80-R83, C80)")

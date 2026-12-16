@@ -447,7 +447,8 @@ breaks clean and the rough stubs stay on the snap-off boards. If the neck turns 
 break points flush.
 
 - **Four layers, 1.6 mm:** signals on top and bottom, GND on In1, 3V3 on In2 (JLCPCB's standard stackup). All parts
-  on the top; only test pads and JP1 on the bottom. The snap-off boards have planes of their own nets (2026-12-17),
+  on the top; only test pads, JP1 and C35 (a spare bypass at J1.4, not fitted) on the bottom. Its 100 nF 0603 comes
+  fitted on the expansion breakout as C36, connected to nothing, for moving across by hand if it's wanted. The snap-off boards have planes of their own nets (2026-12-17),
   0.5 mm inside their edges and clear of the bridges: the USB tab TAB_GND on In1 and In2, the breakout BRK_GND on In1
   and BRK_3V3 on In2.
 - **Fixed places:** J1 (the card) at Optimist v7's position, its opening on the bottom wall; J2 and J3 at the same x,
@@ -475,9 +476,9 @@ leaves out what this board needs: In1 / In2 as power layers (vias only, no track
 over Raspberry Pi's copper, a band along every edge, a ring round the mic's sound hole. After routing, `finish` adds
 the ground pours and stitching vias, and `prune_dangling.py` deletes copper that connects nothing.
 
-DRC warnings that stay (12): narrow copper where Raspberry Pi's paired vias touch (same net, harmless), silkscreen
-clipped by the board edge and by pads, and J10's footprint differing from the library's (its paste removed on the
-board: J10 isn't fitted).
+DRC warnings that stay (13): narrow copper where Raspberry Pi's paired vias touch (same net, harmless), silkscreen
+clipped by the board edge and by pads, and J10's and C35's footprints differing from the library's (their paste removed
+on the board: neither is fitted).
 
 ## Ordering (JLCPCB)
 

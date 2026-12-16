@@ -3,6 +3,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "15pF","C24,C25","Capacitor_SMD:C_0402_1005Metric","C1548",2
 "10uF","C3,C30","Capacitor_SMD:C_0402_1005Metric","C15525",2
 "100nF","C34,C32,C33,C60,C13,C14,C15,C16,C17,C18,C19,C20,C21,C22,C23,C26,C31,C41","Capacitor_SMD:C_0402_1005Metric","C1525",18
+"100nF","C36","Capacitor_SMD:C_0603_1608Metric","C14663",1
 "1uF","C80,C50,C51,C40","Capacitor_SMD:C_0402_1005Metric","C52923",4
 "LED","D1","LED_SMD:LED_0603_1608Metric","C2286",1
 "B5819W","D5","Diode_SMD:D_SOD-123","C8598",1

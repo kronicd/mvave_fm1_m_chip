@@ -117,12 +117,12 @@ Refill the zones in KiCad (**B**) before you save.
 
 Or in KiCad: **Inspect > Design Rules Checker**, with "Test for parity between PCB and schematic" ticked.
 
-The board as it stands shows **no errors, nothing unconnected, and 12 warnings**. The warnings are expected:
+The board as it stands shows **no errors, nothing unconnected, and 13 warnings**. The warnings are expected:
 - 3 for narrow copper between Raspberry Pi's paired vias, on the inner planes, as in their design;
 - 6 for the card socket's and the line-in jack's outlines running past the board's edges, where those parts sit
   flush;
 - 2 for outlines clipped by pads: J5's pin-1 circle by Q2's pad, and J1's outline by its own shield pad;
-- 1 for J10's footprint differing from the library's: its paste is removed on the board (J10 isn't fitted).
+- 2 for J10's and C35's footprints differing from the library's: their paste is removed on the board (neither is fitted).
 
 JLCPCB trims silkscreen at board edges and off pads, so none of these affect the board.
 
