@@ -19,6 +19,18 @@ TUN_Z0 = 0.2;             // ... 0.2 mm of floor under it ...
 TUN_Z1 = 0.6;             // ... and 0.2 mm of roof over it (print at 0.1 mm layers: two layers each)
 INLET_D = 1.0;            // the inlet up to the board, round the port (0.25 mm to spare each side for fit)
 END_V = -1.9;             // the floor's bottom end (the board's edge, -1.5, less Optimist's 0.4 mm groove play)
+// The right rail (2026-12-17): ends at RAIL_END, well below J6 (v 24.25 up), so neither it nor Optimist's lower rail
+// above it is in the way of J6's flat cable to the USB tab. (Optimist's ran on to v 40: lip and post to 24, a low rail
+// to 40.)
+RAIL_END = 16.6;
+// A slot through the floor for C35 (2026-12-17), the board's spare bypass at J1.4: an 0603 on the board's bottom, not
+// fitted, but soldered on by hand if the bench says so; the floor would sit on it. The board slides into the rails from
+// the floor's bottom end (v = END_V) up to the collar, so the part passes over the floor all the way from that end: the
+// slot runs from there up past it, the whole floor's depth. Oversized for a hand-soldered part (solder fillets, a part a
+// little off its pads): the 0603's pads span 3.1 x 0.95 mm along v; the slot is 2.8 wide (u), and runs to 1.4 mm past
+// the part's far end. From sd-mic-board.kicad_pcb (C35 at x 46.52, y 100.0, turned 90: u = x + 40, v = 110 - y).
+C35 = [86.52, 10.0];
+C35_POCKET = [2.8, 4.4];
 
 module optimist_tray() {
   difference() { union() {
@@ -26,11 +38,11 @@ module optimist_tray() {
       translate([75.0, 40.0]) circle(r=4.65); }
     translate([70.200, -1.900, 0.000]) cube([0.800, 38.503, 3.350]);   // the left rail
     translate([70.200, -1.900, 2.650]) cube([2.000, 38.503, 0.700]);   // its lip
-    translate([97.160, -1.900, 0.000]) cube([0.900, 25.900, 3.350]);   // the right rail
-    translate([95.960, -1.900, 2.650]) cube([2.100, 25.900, 0.700]);   // its lip, as far as the post
-    translate([97.160, 24.000, 0.000]) cube([0.900, 16.000, 2.400]);   // the rail above: no higher than the board
+    translate([97.160, -1.900, 0.000]) cube([0.900, RAIL_END + 1.900, 3.350]);   // the right rail, to RAIL_END
+    translate([95.960, -1.900, 2.650]) cube([2.100, RAIL_END + 1.900, 0.700]);   // its lip, as far
+    // (Optimist's lower rail above it, v 24 to 40, is gone: J6's cable leaves there)
     translate([70.200, 15.103, 2.650]) cube([2.000, 21.500, 3.750]);   // a post
-    translate([95.960, 5.500, 2.650]) cube([2.100, 18.500, 3.750]);   // a post
+    translate([95.960, 5.500, 2.650]) cube([2.100, RAIL_END - 5.500, 3.750]);   // a post, to RAIL_END
     translate([75.0, 40.0, 0]) difference() { cylinder(r=4.65, h=6.3999999999999995); translate([0, 0, -1]) cylinder(r=3.6500000000000004, h=8.399999999999999); }   // the collar
   }
     translate([75.0, 40.0, -1]) cylinder(r=3.6500000000000004, h=8.399999999999999);
@@ -45,7 +57,13 @@ module channel() {
   translate([MIC[0], MIC[1], TUN_Z0]) cylinder(d = INLET_D, h = FLOOR - TUN_Z0 + 1);
 }
 
+module c35_slot() {
+  top = C35[1] + C35_POCKET[1] / 2;
+  translate([C35[0] - C35_POCKET[0] / 2, END_V - 1, -1]) cube([C35_POCKET[0], top - END_V + 1, FLOOR + 2]);
+}
+
 difference() {
   optimist_tray();
   channel();
+  c35_slot();
 }
