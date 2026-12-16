@@ -32,8 +32,9 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [x] **Inner planes on the snap-off boards** (2026-12-17): TAB_GND on the tab's In1 and In2, BRK_GND / BRK_3V3 on the
       breakout's, clear of the bridges; the tab's ground pads on vias to them.
 - [x] **J8.9's via** moved off the mask edge (2026-12-17; `board_checks.py` warns of any via within 0.06 mm of a placed pad).
-- [ ] Optional: a local bypass at J1.4, C50 / C51 nearer U7 (issue #4); XOUT (U3 pin 22 to R11) is 25.6 mm, it could
-      be ~6.
+- [x] **XOUT shortened** (2026-12-17): U3 pin 22 to R11 is 11.0 mm with 2 vias (was 25.6 mm); XTAL_OUT (Y1.3, C25, R11)
+      6.3 mm, C25's GND on its own via. SD_VDD is 0.3 mm all the way into J1.4.
+- [ ] Optional: a local bypass at J1.4, C50 / C51 nearer U7 (issue #4).
 
 ## 2. Check it against the real thing
 
