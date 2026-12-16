@@ -43,6 +43,8 @@ static struct {
     bool hold_want, hold_released;
 } hwm;
 
+static bool panel_is_busy;           /* a test sets it: the panel is still drawing */
+static bool fills_slow;              /* a fill takes the panel's time: busy from its start until the test clears it */
 static void m_panel_byte(void *c, bool dc, uint8_t b)
 {
     (void)c;
@@ -54,6 +56,8 @@ static void m_panel_fill(void *c, uint16_t x0, uint16_t y0, uint16_t x1, uint16_
 {
     (void)c;
     hwm.fills++;
+    if (fills_slow)
+        panel_is_busy = true;
     uint16_t f[5] = {x0, y0, x1, y1, col};
     memcpy(hwm.fill, f, sizeof f);
 }
@@ -98,10 +102,11 @@ static bool m_card_hold(void *c, bool want)
 }
 
 static bool cs_low;
+static bool m_panel_busy(void *c) { (void)c; return panel_is_busy; }
 static bool m_bus_idle(void *c) { (void)c; return !cs_low; }
 
 static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_display, m_set_card, m_mic_start,
-                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, m_bus_idle, m_card_hold, 0};
+                            m_mic_stop, m_mic_running, m_mic_take, m_led, m_card_in, m_panel_busy, m_bus_idle, m_card_hold, 0};
 static lp_t eng;
 static uint32_t clock_ms;      /* the time lp_tick is given */
 static void tick(uint32_t ms) { clock_ms += ms; lp_tick(&eng, clock_ms); }
@@ -1099,8 +1104,111 @@ int main(void)
         CHECK(wr64 - rd32 > 4096u, "...then it isn't: %llu 'waiting' (the old bug)", (unsigned long long)(wr64 - rd32));
         CHECK(src_has("../src/lcd_bus.c", "static uint32_t written;") == 1, "lcd_bus.c's written is 32 bits");
         CHECK(src_has("../src/lcd_bus.c", "lp_arm_late(m, sel_bytes, lcd_bus_idle())") == 1 &&
-                  src_has("../src/lcd_bus.c", "lp_resync(&proto);") == 1,
-              "lcd_bus.c uses lp_arm_late and lp_resync");
+                  src_has("../src/lcd_bus.c", "lp_resync(&proto);") == 1 &&
+                  src_has("../src/lcd_bus.c", "lp_lapped(written, rd, RING_WORDS)") == 1 &&
+                  src_has("../src/lcd_bus.c", "lp_produced(h1, pend, idx, HALF_WORDS)") == 1 &&
+                  src_has("../src/lcd_bus.c", "(1u << 28) | HALF_WORDS") == 1,
+              "lcd_bus.c uses lp_arm_late, lp_resync, and the interrupt-counted producer (TRIGGER_SELF)");
+        /* the producer count: right however late the poll, and across 2^32 */
+        {
+            const uint32_t W = 4096u, H = W / 2u;
+            uint32_t rd = 0, produced = 0;
+            /* a poll that sleeps through more than a whole ring: 3 laps and a bit (6 halves counted by the interrupt, write
+             * position wrapped back near the start). The write address alone says "300 words"; the count says otherwise */
+            uint32_t idx = 300u;
+            produced = lp_produced(6u, false, idx, H);
+            CHECK(produced == 6u * H + 300u - 0u && lp_lapped(produced, rd, W),
+                  "3 laps while polling asleep: produced %u, lapped %d", (unsigned)produced, lp_lapped(produced, rd, W));
+            CHECK(!lp_lapped(idx, rd, W), "(by the write address alone, 300 words, it looks fine: the old blind spot)");
+            CHECK(!lp_lapped(lp_produced(1u, false, 100u, H), 0, W), "one and a bit halves behind: not lapped");
+            CHECK(lp_lapped(lp_produced(2u, false, 1u, H), 0, W), "a ring and a word behind: lapped");
+            CHECK(!lp_lapped(lp_produced(2u, false, 0u, H), 0, W), "exactly a ring behind: not yet lost");
+            /* a half just finished, its interrupt not yet run: the pending flag stands in for it */
+            CHECK(lp_produced(5u, true, 0u, H) == lp_produced(6u, false, 0u, H), "pending flag counts the finished half");
+            /* across 2^32: 2^32 is a multiple of HALF, the difference stays right */
+            uint32_t base = 0xFFFFF000u;
+            CHECK(!lp_lapped(base + 100u, base, W) && lp_lapped(base + W + 1u, base, W) &&
+                      lp_lapped(base + 5u * W, base, W),
+                  "produced - rd across the 32-bit wrap");
+        }
+    }
+
+    /* issue #4: FILL against a switch that has not moved yet, back-to-back fills, and the hand-back with a fill out */
+    {
+        reset();
+        CHECK(fmx_open(&io, 0), "open");
+        bus_select();
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 1);
+        bus_byte(false, FMX_OP_FILL);              /* the next selection began before the first one's end was processed */
+        for (unsigned j = 0; j < 10; j++)
+            bus_byte(true, j == 0 ? 7 : 0);
+        CHECK(eng.display && !eng.sw_display && hwm.fills == 0 && eng.fillq_n == 1u,
+              "FILL before U8 moved is queued, not drawn: fills %u, queued %u, hardware %d", hwm.fills, eng.fillq_n,
+              hwm.display);
+        CHECK(lp_state(&eng) & FMX_ST_BUSY, "and shows as busy");
+        bus_deselect();
+        tick(1);
+        CHECK(hwm.display && hwm.fills == 1u && hwm.fill[0] == 7u && eng.fillq_n == 0, "drawn once the switch has moved");
+
+        /* a second FILL while the first is still drawing: queued, started when it is done, never forced out */
+        fills_slow = true;
+        panel_is_busy = true;
+        for (unsigned k = 0; k < 2; k++) {
+            bus_select();
+            bus_byte(false, FMX_OP_FILL);
+            for (unsigned j = 0; j < 10; j++)
+                bus_byte(true, j == 0 ? (uint8_t)(20 + k) : 0);
+            bus_deselect();
+        }
+        CHECK(hwm.fills == 1u && eng.fillq_n == 2u, "two more wait behind a busy panel: fills %u, queued %u", hwm.fills, eng.fillq_n);
+        panel_is_busy = false;
+        tick(1);
+        CHECK(hwm.fills == 2u && hwm.fill[0] == 20u && eng.fillq_n == 1u, "one starts when it frees (in order)");
+        tick(1);
+        CHECK(hwm.fills == 2u && eng.fillq_n == 1u, "the other waits while that one draws");
+
+        /* the hand-back waits for the fills, rechecked just before U8 moves */
+        bus_select();
+        bus_byte(false, FMX_OP_DISPLAY);
+        bus_byte(true, 0);
+        bus_deselect();
+        tick(1);
+        CHECK(hwm.display && (lp_state(&eng) & FMX_ST_DISPLAY), "U8 stays while the panel is busy");
+        panel_is_busy = false;
+        tick(1);
+        CHECK(hwm.fills == 3u && hwm.fill[0] == 21u && hwm.display, "the queued fill is drawn before the hand-back");
+        CHECK(hwm.display, "(still on while that last fill draws)");
+        panel_is_busy = false;
+        tick(1);
+        CHECK(!hwm.display && !(lp_state(&eng) & (FMX_ST_DISPLAY | FMX_ST_BUSY)), "then U8 goes back, nothing busy");
+
+        /* queue overflow is counted, not drawn late; a hand-back that was never completed drops the queue */
+        reset();
+        CHECK(fmx_open(&io, 0), "open");
+        io_cmd(0, FMX_OP_DISPLAY);
+        panel_is_busy = true;
+        for (unsigned k = 0; k < LP_FILLQ + 2u; k++) {
+            bus_select();
+            bus_byte(false, FMX_OP_FILL);
+            for (unsigned j = 0; j < 10; j++)
+                bus_byte(true, 0);
+            bus_deselect();
+        }
+        CHECK(eng.fillq_n <= LP_FILLQ, "the queue is bounded");
+        panel_is_busy = fills_slow = false;
+        reset();
+        /* the client's wait: U8 where asked, nothing queued */
+        CHECK(fmx_open(&io, 0), "open");
+        fmx_display(&io, true);
+        CHECK(fmx_display_wait(&io, true, 50), "display_wait(on) once the switch has moved");
+        fmx_fill(&io, 0, 0, 9, 9, 3);
+        panel_is_busy = true;
+        CHECK(!fmx_display_wait(&io, true, 20), "not while a fill is drawing");
+        panel_is_busy = false;
+        CHECK(fmx_display_wait(&io, true, 50), "and again when it is done");
+        fmx_display(&io, false);
+        CHECK(fmx_display_wait(&io, false, 50), "display_wait(off) once it is back");
     }
 
     printf("test_lcdproto: %d checks, ", checks);

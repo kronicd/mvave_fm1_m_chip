@@ -99,6 +99,18 @@ void fmx_fill(const fmx_io_t *io, uint16_t x0, uint16_t y0, uint16_t x1, uint16_
     op(io, FMX_OP_FILL, a, sizeof a);
 }
 
+bool fmx_display_wait(const fmx_io_t *io, bool on, unsigned timeout_ms)
+{
+    fmx_id_t id;
+    for (unsigned t = 0;; t += FMX_CARD_POLL_MS) {
+        if (fmx_id(io, &id) && !!(id.state & FMX_ST_DISPLAY) == on && !(id.state & FMX_ST_BUSY))
+            return true;
+        if (t >= timeout_ms)
+            return false;
+        io->delay_us(io->ctx, FMX_CARD_POLL_MS * 1000u);
+    }
+}
+
 void fmx_card(const fmx_io_t *io, bool on)
 {
     uint8_t v = on;

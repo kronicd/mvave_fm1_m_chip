@@ -137,6 +137,7 @@ static unsigned h_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, boo
 }
 static void h_led(void *c, unsigned m) { (void)c; led_mode = m; }
 static bool h_card_in(void *c) { (void)c; return card_in(); }
+static bool h_panel_busy(void *c) { (void)c; return panel_busy(); }
 static bool h_bus_idle(void *c) { (void)c; return lcd_bus_idle(); }
 static bool h_card_hold(void *c, bool want)
 {
@@ -148,7 +149,7 @@ static bool h_card_hold(void *c, bool want)
 }
 
 static const lp_hw_t hw = {h_panel_byte, h_panel_end, h_panel_fill, h_set_display, h_set_card, h_mic_start,
-                           h_mic_stop, h_mic_running, h_mic_take, h_led, h_card_in, h_bus_idle, h_card_hold, 0};
+                           h_mic_stop, h_mic_running, h_mic_take, h_led, h_card_in, h_panel_busy, h_bus_idle, h_card_hold, 0};
 
 /* ---- the LED --------------------------------------------------------------------------------------------------- */
 static void led_task(void)
@@ -178,9 +179,11 @@ static void status(void)
     con_printf("FMX addon 2.0 (switching), sys %lu MHz\n", (unsigned long)(clock_get_hz(clk_sys) / 1000000u));
     con_printf("  mode: %s; display %s, card %s (%s)\n", p->knocked ? "knocked (FMX live)" : "m-card (listening)",
            p->display ? "RP2354" : "FM-1", p->card ? "RP2354" : "FM-1", card_in() ? "card in" : "no card");
-    con_printf("  bus: %lu bytes, %lu deselects, %lu ignored in reads, ring overruns %lu, late replies %lu\n",
+    con_printf("  bus: %lu bytes, %lu deselects, %lu ignored in reads, ring overruns %lu, late replies %lu, fills dropped %lu\n",
                (unsigned long)p->st.bytes, (unsigned long)p->st.deselects, (unsigned long)p->st.ignored,
-               (unsigned long)lcd_bus_ring_overruns(), (unsigned long)lcd_bus_late_replies());
+               (unsigned long)lcd_bus_ring_overruns(),
+               (unsigned long)lcd_bus_late_replies(), (unsigned long)p->st.fill_drops);
+    con_printf("  panel: hold overflowed %lu times\n", (unsigned long)panel_hold_overflows());
     con_printf("  lease: %lu replies timed out, %lu leases lapsed, %lu console messages dropped\n",
                (unsigned long)p->st.reply_timeouts, (unsigned long)p->st.lease_expiries, (unsigned long)con_dropped);
     con_printf("  fmx: %lu knocks, %lu ops, %lu replies, %lu cut short; %lu bytes passed to the panel (%lu sent)\n",

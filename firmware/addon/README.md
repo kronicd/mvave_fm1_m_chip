@@ -28,7 +28,7 @@ model of the mic. **Not run on hardware.**
 |---|---|
 | `src/lcdproto.c`, `lcdproto.h` | The protocol engine: the knock, the ops, the replies, display mode's pass-through. Plain C, hardware free, host tested |
 | `src/lcd_bus.c`, `lcd_bus.h`, `lcd_bus.pio` | The FM-1's LCD bus: `lcd_rx` (PIO0) hears every byte with its D/C, and every CS rise, into a DMA ring; `lcd_tx` (PIO1) sends a reply in a read selection; `lcd_cs_watch` (PIO1) floats J12-2 at every CS rise; the switches' selects |
-| `src/panel.c`, `panel.h` | The ST7789V on SPI0 (through U8), for display mode: bytes passed on, fills |
+| `src/panel.c`, `panel.h` | The ST7789V on SPI0 (through U8), for display mode: bytes passed on, fills in 64-pixel slices, the FM-1's bytes that come behind a fill held (8 KiB) and drawn after it |
 | `src/mic.c`, `pdm_rx.pio` | The MSM261DDB019 (PDM): PIO2 makes its 2.8235 MHz clock (64 x the FM-1's 44117.647 Hz, exactly) and takes its bits in; DMA into a 32 KiB ring (~93 ms); `mic_poll` decodes 4 samples a call (8 when behind), and throws away the first 30 ms (the mic's wake-up) |
 | `src/pdm.c`, `pdm.h` | The PDM decimator: sinc^4 by 16 (byte tables), a 96-tap low-pass by 4 (SMLAD), a DC block, the decoded ring (~93 ms). About 15% of core 0 while the mic runs. Hardware free, host tested |
 | `src/main.c` | The main loop (core 0), core 1's loop, the watchdog, the LED, the debug console (output through a ring: never blocks the loop) |
@@ -43,8 +43,8 @@ model of the mic. **Not run on hardware.**
 | `third_party/tinyusb/` | TinyUSB at the SDK 2.1.1's pinned commit, fetched by `fetch_tinyusb.sh` (not committed) |
 | `src/pins.h` | Pins, as `netlist.py` |
 | `boards/fmx_addon.h` | The board for the SDK: RP2354A, 2 MB flash, LED on GPIO18 |
-| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the card's hand-back wait), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (`pdm_rx.pio` against a sigma-delta model of the mic, then `pdm.c`: level, frequency, SNR, the band, DC, the start-up, overruns), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_panel.c` (`panel.c` against a recorded SPI0: a fill in short slices, whole, never interleaved with the FM-1's bytes), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
-| `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on six hooks into the firmware's LCD driver), `examples/mic_example.c`, `card_example.c`, `edit_example.c` |
+| `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the fill queue, the card's hand-back wait, the receive ring's overrun count), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (`pdm_rx.pio` against a sigma-delta model of the mic, then `pdm.c`: level, frequency, SNR, the band, DC, the start-up, overruns), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_panel.c` (`panel.c` against a recorded SPI0: a fill in short slices, whole, never interleaved with the FM-1's bytes, which are held and drawn after it), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
+| `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on five hooks into the firmware's LCD driver), `examples/mic_example.c`, `card_example.c`, `edit_example.c` |
 
 ## Build
 
@@ -84,9 +84,10 @@ the console's ring is dropped whole. Nothing the console does can hold up the bu
 and has picotool's reset interface (as `pico_stdio_usb` has: `usb_dev.c`'s own small class driver), so `picotool
 reboot -f` and `picotool load -x -f` work on a running board.
 
-With the cable plugged in while the FM-1 is on, the tab's regulator and the FM-1 both feed the 3.3 V rail. Q1 stops
-the FM-1 feeding back into the regulator; the regulator may carry part of the FM-1's 3.3 V load meanwhile (up to its
-200 mA). Fine for debugging; don't leave it that way.
+With the cable plugged in while the FM-1 is on, the board runs from the tab alone: Q5 holds Q3 off, so the FM-1's 3.3 V
+feeds only its own loads (`hardware/sd-mic-board/DESIGN.md`, "Which way to power it while programming"). Plugging or
+pulling the tab while the FM-1 runs dips the board's rail for a few ms (simulated: `sim/power_events.sh`), probably
+without a reset; don't do it while the card is being written.
 
 ## How it works
 
@@ -95,7 +96,9 @@ the FM-1 feeding back into the regulator; the regulator may carry part of the FM
   pull-down would fight it. GPIO22 is an input except while a reply is sent.
 - **Listening.** `lcd_rx` polls (it doesn't `wait`, so CS is looked at all the time) and turns every byte the FM-1
   sends while LCD_CS is low into a 9-bit word (the byte and its D/C), and each CS rise, with or without a clock after
-  the last byte, into a marker, all into a 16 KiB DMA ring. The main loop decodes them. It follows an SCK of up to
+  the last byte, into a marker, all into a 16 KiB DMA ring. The main loop decodes them. The DMA restarts itself every
+half ring and raises an interrupt that counts the halves, so the main loop knows how many words came in however late it
+polls: a whole lap of the ring (bytes lost) is counted as an overrun (the console's `s`), and the protocol resyncs. It follows an SCK of up to
   10 MHz (15 cycles a bit at 150 MHz; 11 is where it breaks, `tests/pio/lcd_bus.c`). At the stock firmware's 60 MHz
   LCD clock it garbles what it hears, which doesn't matter: only an exact knock at the slow clock (an ST7789 NOP,
   then the data "FMX2") wakes it, so the FM-1 sends the knock and every op at <= 10 MHz (`fmx_io_t.slow`).
@@ -115,13 +118,16 @@ the FM-1 feeding back into the regulator; the regulator may carry part of the FM
   gives the display and the card back, so an FM-1 that reset is an m-card again within a second. Panel traffic isn't
   a keepalive (a rebooting FM-1 would hold the lease for ever). A knock also starts from m-card.
 - **Switches.** U8 and U9 change only between transfers: an op (or the lease) says which side each should be on, and
-  the change happens at the next deselect marker, if LCD_CS is high then, else at the next time it is. An op that
-  needs the display (`FMX_OP_FILL`) goes in a later selection than the `FMX_OP_DISPLAY` that turns it on.
+  the change happens at the next deselect marker, if LCD_CS is high then, else at the next time it is.
+  `FMX_ST_DISPLAY` says where U8 is now, not where it was asked to go.
 - **The watchdog** (500 ms, fed from the main loop) resets the chip if the loop stops. A reset drops GPIO6 / 7 to the
   pull-downs: the board is an m-card again.
 - **Display mode.** U8 gives the panel to SPI0. Commands other than the ops, and their data, are passed on as they
   come. SPI0 runs at 31.25 MHz, over the ST7789V's rated 15 MHz but well under the 60 MHz this panel runs at on
-  fm1-base.
+  fm1-base. `FMX_OP_FILL` is queued (4 deep, more dropped and counted) and started only when U8 is on the RP2354's side
+  and the fill before it is done; its pixels go out 64 at a time from the main loop. The FM-1's own bytes that come
+  while a fill is going out are held (8 KiB) and drawn after it, in order; only a full hold finishes the fill at once
+  (counted: `s`). `FMX_ST_BUSY` is set meanwhile, and `FMX_OP_DISPLAY 0` moves U8 back only once it is clear.
 
 ## The card on the RP2354's side
 
@@ -148,7 +154,8 @@ already in SPI mode: no power cycle), turns CRC checking on, and gives it to one
   takes a few ms (worst case, a card's 250 ms busy). `FMX_ST_CARD` in `FMX_OP_ID`'s state stays set until U9 has
   moved; the FM-1 calls `fmx_card_wait` (`../common/fmx_client.h`) before it remounts.
 - **No card in the socket**, or one that won't initialise: tried again every 500 ms while the card is the RP2354's.
-  A card pulled out while in use drops the drive / FatFs at once.
+  A card just put in is left 100 ms (`STO_SETTLE_MS`) after the socket last read empty, for its contacts and its
+  supply to settle. A card pulled out while in use drops the drive / FatFs at once.
 
 ## The FM-1's storage jobs and the PSRAM
 
@@ -199,7 +206,7 @@ cores share only single-writer flags, a one-sector mailbox and the console's rin
 other core). FatFs is only ever called on core 1 (`FF_FS_REENTRANT` off). The watchdog (500 ms) is fed by core 0; core
 0 stops feeding it if core 1 has been silent for 5 s (`STO_STALL_MS`; every wait in the SD driver counts as a sign of
 life), so a hung core 1 also ends in a reset, and the reset puts the board back on the FM-1's side. The PSRAM self-test
-runs on core 0 in 16 KiB slices between bus polls.
+runs on core 0 in 256-byte slices between bus polls (`PSRAM_TEST_SLICE`).
 
 ## PSRAM
 

@@ -3,8 +3,11 @@
 # placement (CPL) files for assembly.
 #   hardware/tools/fab.sh hardware/sd-mic-board
 # Writes <board>/fab/: <board>-gerbers.zip (upload this), bom.csv, cpl.csv, gerbers/ (the unzipped files).
-# Runs KiCad's DRC first and stops on any error or unrouted connection; FORCE=1 writes the files anyway (for a look
-# in JLCPCB's viewer, never to order).
+# Checks first, and stops on any failure (FORCE=1 writes the files anyway, for a look in JLCPCB's viewer, never to order):
+#   the schematic is current with netlist.py / layout.py (regenerated in a scratch folder and compared), KiCad's ERC has no
+#   errors, netcheck.py (the drawing makes netlist.py's connections); KiCad's DRC on the board as saved (zones as saved:
+#   issue #5) with no errors, nothing unrouted and no schematic mismatch; board_checks.py (drills in placed pads, the
+#   BOM); after the export, gerber_hole_check.py on the Gerbers themselves.
 # Order settings: 4 layers, 1.6 mm thick, JLCPCB's standard stackup (Economic assembly takes 0.8-1.6 mm), LeadFree HASL (OSP, the default, forces
 # Standard assembly). The USB-A tongue needs a 0.5 mm shim on
 # its back to fit a socket snugly. Check every part's rotation in JLCPCB's assembly preview.
@@ -32,8 +35,29 @@ JLC="$(cd "$(dirname "$0")" && pwd)/jlcpcb_tool"
 [ -f "$PCB" ] || { echo "fab: no $PCB"; exit 2; }
 quiet() { grep -v 'Fontconfig' || true; }
 
+# --- the schematic: up to date with netlist.py, ERC clean, and drawn as netlist.py says --------------------------------
+fail() {                                         # fail <message>: stop, or with FORCE=1 go on, marked
+    if [ "${FORCE:-0}" = 1 ]; then echo "fab: FORCE=1: $1. NOT FIT TO ORDER."; else echo "fab: $1"; exit 1; fi
+}
+TOOLS="$(cd "$(dirname "$0")" && pwd)"
+CHK=$(mktemp -d)
+trap 'rm -rf "$CHK"' EXIT
+mkdir -p "$CHK/$NAME"
+cp "$DIR/netlist.py" "$DIR/layout.py" "$CHK/$NAME/"
+python3 "$TOOLS/make_schematic.py" "$CHK/$NAME" > "$CHK/make.log" 2>&1 || { tail -3 "$CHK/make.log"; fail "make_schematic.py failed on netlist.py"; }
+for f in "$NAME.kicad_sch" nets.txt bom.csv; do
+    cmp -s "$CHK/$NAME/$f" "$DIR/$f" || fail "$f is older than netlist.py / layout.py: run python3 hardware/tools/make_schematic.py $DIR"
+done
+"$CLI" sch erc --severity-error --exit-code-violations --format json -o "$CHK/erc.json" "$DIR/$NAME.kicad_sch" 2>&1 | quiet > /dev/null \
+    || fail "ERC errors ($TOOLS/erc.sh $DIR for the report)"
+python3 "$TOOLS/netcheck.py" "$DIR" > "$CHK/net.log" 2>&1 || { tail -5 "$CHK/net.log"; fail "the schematic's drawing doesn't make netlist.py's connections (netcheck.py)"; }
+echo "fab: schematic current, ERC no errors, $(tail -1 "$CHK/net.log")"
+
 # --- DRC: errors (not warnings) and unrouted connections stop it ----------------------------------------------------
-"$CLI" pcb drc --schematic-parity --severity-error --refill-zones --format json -o "$DIR/fab-drc.json" "$PCB" 2>&1 \
+# On the board as saved, with no --refill-zones: the Gerbers are exported from the saved copper, so a refill in
+# memory would check copper that is never fabricated (issue #5: stale zones shorted 3V3 to GND at a via).
+# If this fails on zone clearances, refill and save: kicad-cli pcb drc --refill-zones --save-board "$PCB"
+"$CLI" pcb drc --all-track-errors --schematic-parity --severity-error --format json -o "$DIR/fab-drc.json" "$PCB" 2>&1 \
     | quiet > /dev/null
 COUNTS=$(python3 - "$DIR/fab-drc.json" <<'EOF'
 import json, sys
@@ -53,6 +77,12 @@ if [ "$1$2$3" != 000 ]; then
     fi
 fi
 
+# --- what DRC doesn't check: drills in placed pads, near misses at the mask, paste on unplaced parts, the BOM's LCSC numbers --
+r=0
+"$KIPY" "$TOOLS/board_checks.py" "$DIR" > "$CHK/board.log" 2>&1 || r=$?
+grep -v 'wxApp\|Fontconfig\|Debug:\|assert' "$CHK/board.log" | grep -v '^$' || true
+[ $r = 0 ] || fail "board_checks.py found errors (above)"
+
 OUT="$DIR/fab"
 rm -rf "$OUT"
 mkdir -p "$OUT/gerbers"
@@ -61,10 +91,20 @@ mkdir -p "$OUT/gerbers"
 # (and the inner copper layers, as many as the board has: In1.Cu, In2.Cu, ... from the board's layer table)
 INNER=$(sed -n '/^\t(layers/,/^\t)/p' "$PCB" | grep -o '"In[0-9]*\.Cu"' | tr -d '"' | sed 's/^/,/' | tr -d '\n')
 "$CLI" pcb export gerbers -o "$OUT/gerbers" \
-    -l "F.Cu$INNER,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" "$PCB" 2>&1 \
+    --check-zones -l "F.Cu$INNER,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" "$PCB" 2>&1 \
     | quiet > /dev/null
 echo "fab: copper layers: F.Cu${INNER},B.Cu"
 "$CLI" pcb export drill -o "$OUT/gerbers/" --excellon-units mm --excellon-separate-th "$PCB" 2>&1 | quiet > /dev/null
+# The exported files themselves, not KiCad's view of the board (issue #5): every plated hole against the inner planes' copper
+GPY="$TOOLS/../../.toolchain/py/bin/python"
+if [ -x "$GPY" ] && "$GPY" -c "import gerbonara, shapely" 2>/dev/null; then
+    r=0
+    GOUT=$(KIPY="$KIPY" "$GPY" "$TOOLS/gerber_hole_check.py" "$DIR") || r=$?
+    echo "$GOUT" | tail -4
+    [ $r = 0 ] || fail "a plated hole is too close to foreign copper on an inner layer in the Gerbers (gerber_hole_check.py)"
+else
+    fail "gerber_hole_check.py can't run: sh .toolchain/fetch.sh pcb installs gerbonara and shapely"
+fi
 (cd "$OUT/gerbers" && zip -q "../$NAME-gerbers.zip" ./*)
 
 # --- assembly: the BOM (already JLCPCB's columns) and the placement with JLCPCB's column names -------------------

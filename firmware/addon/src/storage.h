@@ -25,6 +25,9 @@
 #include "sd_spi.h"
 
 #define STO_RETRY_MS 500u              /* between attempts to initialise a card that wouldn't */
+#define STO_SETTLE_MS 100u             /* a card just put in is left this long after the socket last read empty before sd_init:
+                                        * its contacts bounce, and its supply (R72 / C30) takes a few ms to come up (sim/power_events.sh:
+                                        * SD_VDD dips to ~2.2 V as the card's own capacitance charges) */
 #define STO_STALL_MS 5000u             /* core 1 silent this long: storage_stalled (the main loop stops feeding the watchdog) */
 #define STO_READAHEAD 8u               /* sectors a drive read fetches at once */
 #define STO_LIST_MAX 1024u             /* the listing's text */

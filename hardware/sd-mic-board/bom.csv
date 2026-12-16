@@ -5,6 +5,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "100nF","C34,C32,C33,C60,C13,C14,C15,C16,C17,C18,C19,C20,C21,C22,C23,C26,C31,C41","Capacitor_SMD:C_0402_1005Metric","C1525",18
 "1uF","C80,C50,C51,C40","Capacitor_SMD:C_0402_1005Metric","C52923",4
 "LED","D1","LED_SMD:LED_0603_1608Metric","C2286",1
+"B5819W","D5","Diode_SMD:D_SOD-123","C8598",1
 "120R@100MHz 2A","FB1,FB2","Inductor_SMD:L_0603_1608Metric","C14709",2
 "TF-01A push-push","J1","sdboard:TF-SMD_TF-01A","C91145",1
 "FPC 10P 0.5mm bottom contact","J2,J5,J6,J7,J8","fmx:FPC-SMD_10P-P0.50_XUNPU_FPC-05F-10PH15","C2856816",5
@@ -21,7 +22,7 @@ Comment,Designator,Footprint,LCSC,Qty
 "100k","R34,R70,R82,R83,R17,R19,R40","Resistor_SMD:R_0402_1005Metric","C25741",7
 "330","R4,R5","Resistor_SMD:R_0402_1005Metric","C25104",2
 "470","R6","Resistor_SMD:R_0402_1005Metric","C25117",1
-"2.2k","R60","Resistor_SMD:R_0402_1005Metric","C25879",1
+"2.2k","R60,R73","Resistor_SMD:R_0402_1005Metric","C25879",2
 "10k","R71,R16,R80,R81,R18,R21,R22,R23,R24,R25","Resistor_SMD:R_0402_1005Metric","C25744",10
 "2.2","R72","Resistor_SMD:R_0603_1608Metric","C22939",1
 "TS-1088 tactile switch","SW1,SW2","Button_Switch_SMD:SW_SPST_TS-1088-xR020","C720477",2

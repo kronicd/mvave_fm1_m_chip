@@ -36,6 +36,8 @@ static volatile uint32_t want_seq, want_ack; /* core 0 counts each change of wan
 static volatile bool usb_host, msc_enabled = false, ejected;   /* (the USB drive off until the console's `u`: a host plugged in for debugging must not take the card from FatFs) */
 
 static uint32_t next_try;
+static uint32_t last_empty;                /* when the socket last read empty (STO_SETTLE_MS) */
+static bool seen_empty;
 static bool pins;                          /* hw->acquire succeeded and hw->release hasn't been called since */
 
 static void let_go(void)
@@ -122,6 +124,7 @@ void storage_init(const storage_hw_t *h)
     changed_seq = changed_seen = 0;
     msc_enabled = false;
     usb_host = ejected = false;
+    seen_empty = false;
     attaches = msc_reads = msc_writes = 0;
     last_err = 0;
     fs_err = 0;
@@ -619,7 +622,11 @@ static void attach(uint32_t now)
     sd_err_t e;
     if (hw->sd.present && !hw->sd.present(hw->sd.ctx))
         e = SD_E_NOCARD;
-    else
+    else if (seen_empty && (int32_t)(now - last_empty) < (int32_t)STO_SETTLE_MS) {
+        let_go();                          /* just put in: let its contacts and its supply settle first */
+        next_try = last_empty + STO_SETTLE_MS;
+        return;
+    } else
         e = sd_init(&sd);
     last_err = (uint8_t)e;
     if (e != SD_OK) {
@@ -724,6 +731,10 @@ static void storage_step_as(bool w)
         return;
     }
     uint32_t now = hw->sd.ms(hw->sd.ctx);
+    if (hw->sd.present && !hw->sd.present(hw->sd.ctx)) {
+        last_empty = now;
+        seen_empty = true;
+    }
     switch (state) {
     case STO_FM1:
         state = STO_ATTACH;

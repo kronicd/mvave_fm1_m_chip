@@ -262,9 +262,11 @@ PARTS = [
     # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell.
     ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "tab",
      {"1": "TAB_VBUS", "2": "TAB_DM", "3": "TAB_DP", "4": "TAB_GND"}),
-    # ESD at the pads (bare pads get touched): SRV05-4, Preferred Extended. IO1 = D+, IO2 = D-, VP = VBUS.
+    # ESD at the pads (bare pads get touched): SRV05-4, Preferred Extended. IO1 = D+, IO2 = D-. VP (pin 5) is left open
+    # (2026-12-16, issue #4, sim/usb_boot_nohost.sh): on VBUS, the RP2354's D+ pull-up fed the VBUS net through the steering
+    # diode when booted with the tab on and no host (VBUS ~2.1 V, the rail stuck near 2.56 V). Open, the TVS still clamps.
     ("U6", "Power_Protection:SRV05-4", "SRV05-4", SOT236, "C7420376", "tab",
-     {"1": "TAB_DP", "2": "TAB_GND", "3": "TAB_DM", "4": NC, "5": "TAB_VBUS", "6": NC}),
+     {"1": "TAB_DP", "2": "TAB_GND", "3": "TAB_DM", "4": NC, "5": NC, "6": NC}),
     # hold BOOTSEL, tap RESET, and the bootrom shows up as a USB drive
     SW("SW1", "TAB_BOOTSEL", "TAB_GND", "BOOTSEL", "tab"),
     SW("SW2", "TAB_RUN", "TAB_GND", "RESET", "tab"),
@@ -278,6 +280,7 @@ PARTS = [
     T("TP20", "TAB_SWCLK", "SWCLK", "tab", TP_BIG), T("TP21", "TAB_SWDIO", "SWDIO", "tab", TP_BIG),   # (a debugger on the tab)
     ("#FLG09", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS"}),
     ("#FLG10", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_GND"}),
+    ("#FLG12", "power:PWR_FLAG", "PWR_FLAG", "", "", "tab", {"1": "TAB_VBUS_IN"}),
     # the board's end of the cable
     ("J6", "Connector_Generic_MountingPin:Conn_01x10_MountingPin", "FPC 10P 0.5mm bottom contact", FPC10_BOT,
      "C2856816", "usb", {"1": "GND", "2": "3V3", "3": "USB_DM_PAD", "4": "USB_DP_PAD", "5": "GND", "6": "BOOTSEL",
@@ -315,10 +318,19 @@ PARTS = [
     C("C80", "1uF", "LINE_MIX", "BRK_ADC2", "brk"),
     R("R82", "100k", "BRK_ADC2", "BRK_3V3", "brk"), R("R83", "100k", "BRK_ADC2", "BRK_GND", "brk"),
     # 5 V to 3.3 V: XC6206P332MR-G (C5446, Basic), 200 mA: enough for programming only (DESIGN.md)
-    C("C50", "1uF", "TAB_VBUS", "TAB_GND", "tab"),
+    # (2026-12-16, issue #4, sim/usb_unplug.sh) D5, a Schottky, in series from J4's VBUS (TAB_VBUS: J4, U6, Q2's R18) to U7's
+    # input (TAB_VBUS_IN, with C50): with USB unplugged and the FM-1 on, the board's rail could come back through Q1 and
+    # U7's output-to-input body diode and hold VBUS, so Q2 and Q1 stayed on and Q5 held Q3 off (the rail sat near 2.56 V).
+    # Behind D5 that can't reach Q2's gate. R73 gives U7's output (Q5's gate) a way to discharge: it has none otherwise.
+    ("D5", "Device:D_Schottky", "B5819W", "Diode_SMD:D_SOD-123", "C8598", "tab",
+     {"1": "TAB_VBUS_IN", "2": "TAB_VBUS"}),                          # (K to U7, A to the plug)
+    C("C50", "1uF", "TAB_VBUS_IN", "TAB_GND", "tab"),
     ("U7", "Regulator_Linear:XC6206PxxxMR", "XC6206P332MR-G", SOT233, "C5446", "tab",
-     {"1": "TAB_GND", "2": "TAB_3V3_USB", "3": "TAB_VBUS"}),
+     {"1": "TAB_GND", "2": "TAB_3V3_USB", "3": "TAB_VBUS_IN"}),
     C("C51", "1uF", "TAB_3V3_USB", "TAB_GND", "tab"),
+    # R73 2.2k (2026-12-17, was 100k): C51 through 100k held Q5 on for ~180 ms after USB was pulled with the FM-1 running
+    # (the rail at 2.54 V meanwhile); 2.2k makes it ~5 ms (sim/power_events.sh) for 1.5 mA from USB. The same part as R60
+    R("R73", "2.2k", "TAB_3V3_USB", "TAB_GND", "tab"),
     # U7's output onto the rail through Q1, a P-MOSFET switched by VBUS (an ideal diode, all Basic parts). With USB,
     # Q2 pulls Q1's gate low and Q1 is fully on: about 1 mV lost at 40 mA, where a Schottky lost 0.3-0.45 V and left
     # the USB PHY below its 3.135 V minimum (DESIGN.md). Without USB, R17 holds Q1's gate at the rail and Q1 is off;

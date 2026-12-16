@@ -64,8 +64,9 @@ much current the FM-1's 3.3 V on J12 can supply. Both are in [`human_todo.md`](h
 3. Hold **BOOT**, tap **RESET**, and copy `fmx_addon.uf2` to the drive that appears. On a running board,
    `picotool load -x -f fmx_addon.uf2` does the same without the buttons.
 
-It works with the FM-1 on or off, or with the board out of the FM-1: an ideal diode on the board keeps the tab's
-USB power off the FM-1's supply.
+It works with the FM-1 on or off, or with the board out of the FM-1: with USB in, the board runs from the tab alone
+and nothing reaches the FM-1's supply. Plugging or pulling the tab while the FM-1 runs dips the board's supply for a
+few ms, so don't do it while the card is being written.
 
 ### The debug console
 
@@ -86,7 +87,7 @@ need any other wiring. The client library is plain C99 with no dependencies:
 | File | What |
 |---|---|
 | [`firmware/common/fmx_proto.h`](firmware/common/fmx_proto.h) | The protocol: the knock, the ops, the reply formats |
-| [`firmware/common/fmx_client.h`](firmware/common/fmx_client.h) / `.c` | The calls your firmware makes, over six small hooks into your screen driver |
+| [`firmware/common/fmx_client.h`](firmware/common/fmx_client.h) / `.c` | The calls your firmware makes, over five small hooks into your screen driver |
 | [`firmware/common/examples/`](firmware/common/examples/) | Worked examples: the mic (`mic_example.c`), the card hand-over and files (`card_example.c`), and loading, trimming and playing audio from PSRAM (`edit_example.c`) |
 
 [`firmware/common/README.md`](firmware/common/README.md) explains the hooks and the rules. The ones that matter most:
@@ -100,6 +101,8 @@ need any other wiring. The client library is plain C99 with no dependencies:
 - **Hand the card over cleanly.** Unmount your own filesystem, call `fmx_card(1)`, use the RP2354's file calls, then
   `fmx_card(0)` and `fmx_card_wait()` before you mount again. The RP2354 never hands the card back mid-write.
 - **Main loop only.** These are screen-bus transfers: never call them from an interrupt.
+- **Wait for the display.** After `fmx_display(1)` or `(0)`, call `fmx_display_wait()` before your own drawing: the
+  screen's switch only moves between transfers, and after the RP2354's fills are out.
 - **Free PSRAM at start-up.** The RP2354 keeps PSRAM through your firmware's reset: call `fmx_psram_reset` after
   `fmx_open`. Your `data` hook must also take up to 136 bytes in one call (the largest op).
 

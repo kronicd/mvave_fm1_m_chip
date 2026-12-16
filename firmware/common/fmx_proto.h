@@ -28,8 +28,10 @@
  * Replies: a reply nobody reads within FMX_REPLY_TIMEOUT_MS of its op is dropped (so is one whose read began before
  *            the RP2354 was ready: the FM-1 reads 0xFF, the sync byte is missing, it asks again).
  * Switches: change only between transfers (LCD_CS high): an op that takes or gives the display or the card takes
- *            effect when its selection ends. An op that needs the display (FMX_OP_FILL) goes in a later selection
- *            than the FMX_OP_DISPLAY that turns it on.
+ *            effect when its selection ends. FMX_OP_FILL is queued (4 deep, more are dropped and counted) and drawn once U8 is on
+ *            the RP2354's side and the panel is free, so it may follow FMX_OP_DISPLAY at once; the FM-1's own LCD writes may not:
+ *            wait for FMX_ST_DISPLAY (fmx_display_wait). FMX_ST_BUSY is set while a fill is queued or drawing; FMX_OP_DISPLAY 0
+ *            takes effect only when it is clear. The FM-1's LCD bytes sent behind a fill are held and drawn after it.
  *
  * The display (FMX_OP_DISPLAY 1): the RP2354 takes the panel (switch U8). From then on, LCD commands below F0h and
  * their data (and FAh, FCh, FEh) are passed on to the panel as the FM-1 sends them, so the firmware's own LCD driver
@@ -140,6 +142,10 @@ typedef struct {
 #define FMX_ST_CARD 0x2u       /* the card's switch (U9) is on the RP2354's side: still, after FMX_OP_CARD 0, until it is let go */
 #define FMX_ST_CARD_IN 0x4u    /* a card is in the socket */
 #define FMX_ST_MIC 0x8u        /* the mic is running */
+#define FMX_ST_BUSY 0x10u      /* the display is busy: a FILL is queued or being drawn, or LCD bytes sent behind it are waiting for
+                                * it. FMX_OP_FILL is queued (a few deep; more are dropped), and FMX_OP_DISPLAY 0 only takes
+                                * effect (FMX_ST_DISPLAY clear) once it is clear. Poll FMX_OP_ID (fmx_display_wait) before
+                                * relying on the pixels, or on U8 having moved */
 
 #define FMX_AUDIO_MAX 248u
 

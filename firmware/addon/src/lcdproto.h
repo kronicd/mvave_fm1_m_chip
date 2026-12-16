@@ -33,6 +33,7 @@ typedef struct {
     unsigned (*mic_take)(void *ctx, int16_t *dst, unsigned max, uint32_t *seq, bool *overrun);
     void (*led)(void *ctx, unsigned mode);
     bool (*card_in)(void *ctx);
+    bool (*panel_busy)(void *ctx);                      /* a fill (or bytes behind it) is still going out on the panel */
     bool (*bus_idle)(void *ctx);                        /* LCD_CS is high now: the switches may change */
     /* The card's owner on the RP2354's side (storage.c), 0 = none. Called (every lp_tick, deselect and release) while U9
      * is on the RP2354's side, with whether the card is still wanted there: true. When it isn't wanted, the answer says
@@ -46,8 +47,10 @@ typedef struct {
     uint32_t bytes, deselects, knocks, ops, replies, ignored, forwarded;
     uint32_t bad_args;     /* an op's data cut short by the next command */
     uint32_t reply_timeouts, lease_expiries;
+    uint32_t fill_drops;   /* FILLs dropped: the queue was full */
 } lp_stats_t;
 
+#define LP_FILLQ 4u            /* FILLs waiting for the switch or for the one before */
 typedef struct {
     const lp_hw_t *hw;
     bool knocked;          /* the FM-1 has said FMX_KNOCK: ops are live */
@@ -69,6 +72,8 @@ typedef struct {
     bool rec_mic;          /* a recording (FMX_FS_REC_START) owns the mic: lp_tick feeds its ring from it */
     bool rec_first;        /* ... and has not taken a sample yet */
     uint32_t rec_seq;      /* the mic's sequence number expected next */
+    uint16_t fillq[LP_FILLQ][5];   /* the FILLs asked for and not yet started, oldest first */
+    unsigned fillq_n;
     lp_stats_t st;
 } lp_t;
 
@@ -88,6 +93,18 @@ static inline bool lp_arm_late(unsigned markers, unsigned sel_bytes, bool cs_idl
         return true;                       /* a whole selection after the op's: the read came and went */
     return sel_bytes > 0 || !cs_idle;      /* the op's selection over, and the next (the read) already begun */
 }               /* bytes were lost (the receive ring ran over): an op in progress is dropped */
+/* words the DMA has produced, as a running count: `halves` half rings finished (counted by the half-ring interrupt), `pend`
+ * a finished half whose interrupt hasn't run yet, `idx` the write position in the ring (words) */
+static inline uint32_t lp_produced(uint32_t halves, bool pend, uint32_t idx, uint32_t half_words)
+{
+    return (halves + (pend ? 1u : 0u)) * half_words + (idx & (half_words - 1u));
+}
+/* the ring's overrun test (lcd_bus.c): produced and rd are running word counts that may wrap past 2^32; only the difference
+ * counts. More than a whole ring unread means the DMA has overwritten words not yet decoded */
+static inline bool lp_lapped(uint32_t produced, uint32_t rd, uint32_t ring_words)
+{
+    return produced - rd > ring_words;
+}
 /* the reply for the next read selection (FMX_SYNC, then its bytes), or 0 */
 const uint8_t *lp_reply(lp_t *p, unsigned *len);
 void lp_reply_sent(lp_t *p);

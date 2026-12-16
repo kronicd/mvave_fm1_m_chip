@@ -116,6 +116,20 @@ int main(void)
     panel_byte(false, 0x2A);
     panel_byte(true, 0x00);
     panel_end();
+    /* the FM-1's bytes are held, not drawn at once: the call sends nothing more (issue #4: it used to finish the whole
+     * fill, tens of ms, inside the bus loop) */
+    CHECK(panel_busy() && nsent - px0 <= 2u * PANEL_FILL_SLICE, "bytes behind a fill are held (%zu bytes sent)", nsent - px0);
+    CHECK(!pin_level[PIN_LCD_CS], "and the panel stays selected");
+    {
+        size_t most3 = 0, b3 = nsent;
+        while (panel_fill_step()) {
+            if (nsent - b3 > most3)
+                most3 = nsent - b3;
+            b3 = nsent;
+        }
+        CHECK(most3 <= 2u * PANEL_FILL_SLICE + 1u, "no step sends more than a slice (%zu)", most3);
+        CHECK(!panel_busy(), "idle once everything is out");
+    }
     CHECK(nsent == px0 + 100u * 100u * 2u + 2u, "the fill, then the FM-1's 2 bytes (%zu bytes)", nsent - px0);
     CHECK(pixels_at(px0, 100u * 100u, 0x001F), "the fill's pixels whole");
     size_t f = px0 + 100u * 100u * 2u;
@@ -158,6 +172,31 @@ int main(void)
     nsent = 0;
     panel_fill(50, 50, 40, 40, 0);
     CHECK(nsent == 0 && !panel_fill_step(), "an empty window sends nothing");
+
+    /* 7. Held bytes keep their order, a selection end behind them comes last, a full hold falls back to finishing */
+    nsent = 0;
+    panel_fill(0, 0, 3, 3, 0x1234);
+    px0 = check_window(0, 0, 0, 3, 3, "fill with a hold behind it");
+    for (unsigned i = 0; i < 50; i++)
+        panel_byte(i & 1u, (uint8_t)i);
+    CHECK(nsent == px0 && panel_busy(), "50 bytes held, none sent");
+    while (panel_fill_step())
+        ;
+    CHECK(pixels_at(px0, 16, 0x1234) && nsent == px0 + 32u + 50u, "fill, then the 50 bytes (%zu)", nsent - px0);
+    bool order = true;
+    for (unsigned i = 0; i < 50; i++)
+        order &= sent[px0 + 32u + i].b == (uint8_t)i;
+    CHECK(order, "in the order sent");
+    nsent = 0;
+    panel_fill(0, 0, 239, 239, 0x4321);
+    px0 = check_window(0, 0, 0, 239, 239, "fill under a flood");
+    for (unsigned i = 0; i < 6000; i++)
+        panel_byte(true, (uint8_t)i);
+    CHECK(nsent >= px0 + 240u * 240u * 2u && panel_hold_overflows() == 1, "a full hold finishes the fill (the old way), counted");
+    while (panel_fill_step())
+        ;
+    panel_end();                           /* (the last bytes sit in the panel's buffer until the selection ends) */
+    CHECK(nsent == px0 + 240u * 240u * 2u + 6000u, "and nothing is lost: %zu", nsent - px0);
 
     printf("panel: %d checks, %d failed\n", checks, fails);
     return fails != 0;

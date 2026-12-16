@@ -5,13 +5,14 @@ ordering (hands, a real FM-1, the JLCPCB account) is the short list in [`human_t
 design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the SPI-target PIO) is on the
 `pre-switching` branch.
 
-## State (2026-12-14)
+## State (2026-12-17)
 
-- **Board:** schematic ERC-clean; placed, hand-edited and routed (DRC: no errors, nothing unconnected; not
-  reviewed). Placement corrections for JLCPCB worked out and
-  checked by hand (L1's polarity, D1's cathode). Not ordered.
+- **Board:** schematic ERC-clean; placed, hand-edited and routed, with the fixes from issues #1-#5 (DRC on the board as
+  saved: no errors, nothing unconnected). `fab.sh`'s checks pass; placement corrections checked in JLCPCB's preview
+  (L1 still to check: out of stock). Not ordered.
 - **RP2354 firmware:** builds for the board and a Pico 2; host tests pass (the protocol engine against the FM-1's
-  client and sample code, the mic's PDM decoding). Nothing has run on hardware.
+  client and sample code, the PIO programs in epio, the mic, the SD driver, storage and FatFs, the PSRAM setup, the
+  panel). Nothing has run on hardware.
 - **FM-1 firmware:** none uses the addon yet. `firmware/common/` has the client and an example.
 
 ## The board
@@ -24,19 +25,18 @@ design's list (the RP2354 as an SD card: core 1's timing, the DMA bus path, the 
 
 ## RP2354 firmware (`firmware/addon/`)
 
-- [ ] **PSRAM:** set up QMI chip select 1 on GPIO8 (`PIN_PSRAM_CS`) for the APS6404L at up to 109 MHz (its limit at
-      3.3 V), and a test: write, read back, the whole 8 MB.
+- [x] **PSRAM:** QMI chip select 1 on GPIO8 at 75 MHz, and the self-test over the whole 8 MB (host tested).
 - [ ] **Audio back to the FM-1:** S/PDIF out on GPIO19 (PC7, through R6), in PIO. The FM-1 side needs to receive it.
-- [ ] **The card on the RP2354's side** (SPI1): `FMX_OP_CARD` works the switch, but nothing reads the card there yet.
+- [x] **The card on the RP2354's side** (SPI1): our SD driver, FatFs, the USB drive and the FM-1's storage jobs (host tested).
 - [ ] **Display mode** beyond pass-through and fills (sprites, text, a frame buffer): to design.
-- [ ] Run `lcd_bus.pio` cycle by cycle on the host (it's only assembled now).
+- [x] Run `lcd_bus.pio` cycle by cycle on the host (epio, `tests/pio/lcd_bus.c`).
 
 ## Working with m-accelerator (jvitkauskas)
 
 He's happy to use this board if it supports his capabilities; it does on paper (the comparison, 2026-12-14: the
 host link on the same four lines, S/PDIF on PC7, PSRAM, the card on SPI1, the LCD on SPI0). To agree with him:
 
-- [ ] One discovery and handoff protocol: ours is `firmware/common/fmx_proto.h` (the knock and ops F0h..F7h); his
+- [ ] One discovery and handoff protocol: ours is `firmware/common/fmx_proto.h` (the knock and ops F0h..F9h, FBh); his
       is his bench formats and a proposed ownership handoff.
 - [ ] The supervisor / companion-program model (his `docs/apps.md`): a supervisor in the RP2354's flash, companions
       loaded into SRAM from SPI or the card.
@@ -46,7 +46,7 @@ host link on the same four lines, S/PDIF on PC7, PSRAM, the card on SPI1, the LC
 
 ## Bring-up (needs hardware)
 
-Start on a Pico 2 wired to an FM-1 (`firmware/addon/README.md`, "Bring-up on a Pico 2"), then the board:
+Start on a Pico 2 wired to an FM-1 (`firmware/addon/build.sh pico2`, the pins in `firmware/addon/src/pins.h`), then the board:
 
 - [ ] m-card mode with stock firmware and m-card firmware: the display and the card work with the RP2354 idle,
       blank, and held in reset.
@@ -64,6 +64,7 @@ Start on a Pico 2 wired to an FM-1 (`firmware/addon/README.md`, "Bring-up on a P
       firmware changed.
 - [ ] `python3 hardware/tools/make_schematic.py hardware/sd-mic-board` and `hardware/tools/erc.sh
       hardware/sd-mic-board` if `netlist.py` or `layout.py` changed (one expected warning, on 3V3_FM1).
-- [ ] KiCad's DRC with the schematic check if the board changed (`hardware/sd-mic-board/README.md`, "PCB").
-- [ ] `sh hardware/sd-mic-board/sim/usb_power.sh` and `sim/fm1_diode.sh` (ngspice) if either power path changes.
+- [ ] `hardware/tools/fab.sh hardware/sd-mic-board` if the board or the schematic changed (its checks: ERC, DRC on the
+      board as saved, `board_checks.py`, the Gerber check), and commit `fab/`: the pre-push hook checks it.
+- [ ] `sh hardware/sd-mic-board/sim/run_all.sh` (ngspice, ~5 min) if anything on a power path changes.
 - [ ] `git push` (`GIT_SSH_COMMAND='ssh -o BatchMode=yes' git push`).

@@ -37,7 +37,22 @@ static uint8_t state_bits(lp_t *p)
     /* (the switches as they are, not as asked: FMX_OP_DISPLAY only takes effect at the next gap, and an FM-1 drawing
      * on the strength of the request drew into the switch's other side: issue #2. The card's bit was already so) */
     return (uint8_t)((p->sw_display ? FMX_ST_DISPLAY : 0) | (p->sw_card ? FMX_ST_CARD : 0) |
-                     (h->card_in(h->ctx) ? FMX_ST_CARD_IN : 0) | (h->mic_running(h->ctx) ? FMX_ST_MIC : 0));
+                     (h->card_in(h->ctx) ? FMX_ST_CARD_IN : 0) | (h->mic_running(h->ctx) ? FMX_ST_MIC : 0) |
+                     ((p->fillq_n || h->panel_busy(h->ctx)) ? FMX_ST_BUSY : 0));
+}
+
+/* The queued FILLs, started one at a time, only with U8 on the RP2354's side and the panel done with the one before
+ * (issue #4: a FILL taken while the switch was still on the FM-1's side was drawn into nothing, and a second one made the
+ * first finish synchronously, 36 ms with the bus loop held). */
+static void fills_pump(lp_t *p)
+{
+    const lp_hw_t *h = p->hw;
+    if (!p->fillq_n || !p->sw_display || h->panel_busy(h->ctx))
+        return;
+    const uint16_t *f = p->fillq[0];
+    h->panel_fill(h->ctx, f[0], f[1], f[2], f[3], f[4]);
+    p->fillq_n--;
+    memmove(p->fillq[0], p->fillq[1], p->fillq_n * sizeof p->fillq[0]);
 }
 
 /* The switches follow display and card, between transfers only (the TMUX1574s take ~350 ns to settle, and a clock
@@ -48,11 +63,14 @@ static void apply_switches(lp_t *p)
     bool card_free = true;
     if (p->sw_card && h->card_hold)
         card_free = h->card_hold(h->ctx, p->card);     /* (true while it is still wanted) */
+    if (!p->display && !p->sw_display)
+        p->fillq_n = 0;                 /* (never ours, or given up: nothing to draw them on) */
     if (p->sw_display == p->display && p->sw_card == p->card)
         return;
     if (!h->bus_idle(h->ctx))
         return;
-    if (p->sw_display != p->display) {
+    /* the panel goes back only once its fills are out (the idle check is made here, just before the switch moves) */
+    if (p->sw_display != p->display && (p->display || (!p->fillq_n && !h->panel_busy(h->ctx)))) {
         p->sw_display = p->display;
         h->set_display(h->ctx, p->display);
     }
@@ -60,6 +78,13 @@ static void apply_switches(lp_t *p)
         p->sw_card = p->card;
         h->set_card(h->ctx, p->card);
     }
+}
+
+static void service(lp_t *p)
+{
+    fills_pump(p);
+    apply_switches(p);
+    fills_pump(p);
 }
 
 /* the recording's feed: the mic's samples into storage's ring (a gap in the mic's sequence is silence there, and counted) */
@@ -203,8 +228,16 @@ static void run_op(lp_t *p)
         }
         break;
     case FMX_OP_FILL:
-        if (p->display)
-            h->panel_fill(h->ctx, u16(a), u16(a + 2), u16(a + 4), u16(a + 6), u16(a + 8));
+        if (!p->display) {
+            break;
+        } else if (p->fillq_n >= LP_FILLQ) {
+            p->st.fill_drops++;
+        } else {
+            for (unsigned i = 0; i < 5u; i++)
+                p->fillq[p->fillq_n][i] = u16(a + 2u * i);
+            p->fillq_n++;
+            fills_pump(p);              /* (started now if the panel is ours and free, else when it is) */
+        }
         break;
     case FMX_OP_CARD:
         if ((a[0] != 0) != p->card) {
@@ -232,6 +265,7 @@ static void knock_reset(lp_t *p)
     if (p->display)
         p->hw->panel_end(p->hw->ctx);
     p->display = p->card = false;
+    p->fillq_n = 0;
     p->forwarding = false;
     p->op = 0;
     p->fs_rej = 0;
@@ -299,7 +333,7 @@ void lp_deselect(lp_t *p)
     p->st.deselects++;
     if (p->display && !p->reply_out)
         p->hw->panel_end(p->hw->ctx);
-    apply_switches(p);
+    service(p);
 }
 
 uint8_t lp_state(lp_t *p) { return state_bits(p); }
@@ -334,10 +368,11 @@ void lp_release(lp_t *p)
     p->rec_mic = false;                 /* (the mic is stopped above; the recording ends with the card's hand-back) */
     p->knock_pos = 0;
     p->display = p->card = false;
+    p->fillq_n = 0;
     p->forwarding = false;
     p->op = 0;
     p->reply_out = p->reply_reading = false;
-    apply_switches(p);
+    service(p);
 }
 
 void lp_tick(lp_t *p, uint32_t now_ms)
@@ -351,7 +386,7 @@ void lp_tick(lp_t *p, uint32_t now_ms)
         p->st.lease_expiries++;         /* the FM-1 has gone quiet (reset, crashed): back to an m-card */
         lp_release(p);
     }
-    apply_switches(p);
+    service(p);
     if (p->rec_mic) {
         if (storage_rec_active())
             rec_pump(p);

@@ -1,0 +1,17 @@
+#!/bin/sh
+# Before a push: for every commit being pushed that changes hardware/, the fab files must be what fab.sh makes from that
+# commit (hardware/tools/fab_check.sh: every fab.sh check passes, and fab/ matches). Only the newest such commit is checked
+# per ref: that's what someone ordering from the branch would use.
+# Enable once per clone:  git config core.hooksPath .githooks      Skip once (not for anything to order): git push --no-verify
+z=0000000000000000000000000000000000000000
+fail=0
+while read -r lref lsha rref rsha; do
+    [ "$lsha" = "$z" ] && continue                        # (a delete)
+    if [ "$rsha" = "$z" ]; then range="$lsha"; base=$(git merge-base "$lsha" origin/HEAD 2>/dev/null || true)
+        [ -n "$base" ] && range="$base..$lsha"
+    else range="$rsha..$lsha"; fi
+    c=$(git rev-list -1 "$range" -- hardware/ 2>/dev/null || true)
+    [ -z "$c" ] && continue
+    hardware/tools/fab_check.sh "$c" || fail=1
+done
+[ $fail = 0 ] || { echo "pre-push: stopped (fab files). Fix and commit, or git push --no-verify if this push isn't for ordering."; exit 1; }

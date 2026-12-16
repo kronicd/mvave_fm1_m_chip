@@ -22,6 +22,11 @@ static_assert(PIN_FM_SCK == PIN_FM_CS + 1 && PIN_FM_MOSI == PIN_FM_SCK + 1 && PI
 #define SM_WATCH 1u                        /* the higher number wins a same-cycle write to the pin */
 #define RING_BITS 14u                      /* the DMA write ring is 2^14 bytes = 16 KiB */
 #define RING_WORDS (1u << (RING_BITS - 2u))   /* 4096 words */
+/* The DMA's write address says how far it got modulo the ring, so a whole lap between two polls is invisible (the
+ * difference reads as nearly nothing: issue #4). The producer count therefore doesn't come from polling: the channel runs
+ * in TRIGGER_SELF mode, restarting itself every HALF_WORDS words and raising DMA_IRQ_1 each time, and rx_irq counts those
+ * (at the FM-1's fastest, 10 MHz, a word per 0.8 us, one every 1.6 ms). The count is right however late lcd_bus_poll is. */
+#define HALF_WORDS (RING_WORDS / 2u)
 static_assert(RING_BITS > 0 && RING_BITS <= 15, "RING_SIZE is 4 bits: 1..15 (0 is off)");
 
 static uint32_t ring[RING_WORDS] __attribute__((aligned(RING_WORDS * 4u)));
@@ -31,7 +36,7 @@ static uint32_t rd;                        /* the next word to read, as a runnin
 static uint32_t written;                   /* words the DMA has written, a running count (the same width as rd: only
                                             * the difference counts, and it wraps with it; a 64-bit count against a
                                             * 32-bit rd saw an overrun at every poll once past 2^32 words) */
-static uint32_t last_idx;
+static volatile uint32_t halves;           /* half rings the DMA has completed, counted by rx_irq */
 static uint32_t overruns, late_replies;
 static lp_t proto;
 static bool tx_armed;
@@ -69,6 +74,14 @@ static void bus_pins_init(void)
     TX_PIO->input_sync_bypass |= 1u << PIN_FM_CS | 1u << PIN_FM_SCK;
 }
 
+static void __not_in_flash_func(rx_irq)(void)
+{
+    if (dma_channel_get_irq1_status((uint)rx_ch)) {
+        dma_channel_acknowledge_irq1((uint)rx_ch);
+        halves++;
+    }
+}
+
 static void rx_start(void)
 {
     uint off = pio_add_program(BUS_PIO, &lcd_rx_program);
@@ -87,8 +100,12 @@ static void rx_start(void)
     channel_config_set_write_increment(&d, true);
     channel_config_set_ring(&d, true, RING_BITS);   /* wrap the writes at the ring's size (ring[] is aligned to it) */
     channel_config_set_dreq(&d, pio_get_dreq(BUS_PIO, SM_RX, false));
-    /* endless: RP2350's transfer count mode 0xF (self-triggering) */
-    dma_channel_configure((uint)rx_ch, &d, ring, &BUS_PIO->rxf[SM_RX], 0xF0000001u, true);   /* (as mic.c) */
+    /* RP2350's transfer count mode 0x1, TRIGGER_SELF: HALF_WORDS transfers, an interrupt, and again from where it was (the
+     * write address keeps wrapping in the ring). Mode 0xF (endless, as mic.c) never raises one, and its count never moves */
+    irq_set_exclusive_handler(DMA_IRQ_1, rx_irq);
+    dma_channel_set_irq1_enabled((uint)rx_ch, true);
+    irq_set_enabled(DMA_IRQ_1, true);
+    dma_channel_configure((uint)rx_ch, &d, ring, &BUS_PIO->rxf[SM_RX], (1u << 28) | HALF_WORDS, true);
     pio_sm_set_enabled(BUS_PIO, SM_RX, true);
 }
 
@@ -180,10 +197,20 @@ static void reply_arm(void)
 
 void lcd_bus_poll(void)
 {
-    uint32_t idx = ((uint32_t)dma_hw->ch[rx_ch].write_addr - (uint32_t)ring) / 4u;
-    written += (idx - last_idx) & (RING_WORDS - 1u);
-    last_idx = idx;
-    if (written - rd > RING_WORDS) {        /* the DMA lapped us: drop to the newest data */
+    /* words the DMA has produced: the interrupt's half rings, plus how far into the current one (the write address); a half
+     * that has just finished but whose interrupt hasn't run is seen through its pending flag. Read again if the count moved */
+    uint32_t h1, h2, idx;
+    bool pend;
+    do {
+        h1 = halves;
+        pend = dma_channel_get_irq1_status((uint)rx_ch);
+        idx = ((uint32_t)dma_hw->ch[rx_ch].write_addr - (uint32_t)ring) / 4u;
+        h2 = halves;
+    } while (h1 != h2);
+    uint32_t produced = lp_produced(h1, pend, idx, HALF_WORDS);
+    if ((int32_t)(produced - written) > 0)      /* (never backwards: at the instant a half ends the two can disagree by one) */
+        written = produced;
+    if (lp_lapped(written, rd, RING_WORDS)) {   /* the DMA lapped us: drop to the newest data */
         overruns++;
         rd = written - RING_WORDS / 2u;
         sel_bytes = 0;

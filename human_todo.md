@@ -9,22 +9,39 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 [`hardware/sd-mic-board/README.md`](hardware/sd-mic-board/README.md), "PCB".
 
 - [x] Route it (2026-12-14: Freerouting, with RUN / GPIO16-18 under U3 redone after C16 moved to make room).
-- [x] DRC with the schematic check: no errors, nothing unconnected; 11 expected warnings (narrow copper between
-      Raspberry Pi's paired vias, silk).
+- [x] DRC with the schematic check: no errors, nothing unconnected; 12 expected warnings (narrow copper between
+      Raspberry Pi's paired vias, silk, J10's footprint without paste: `hardware/sd-mic-board/README.md`).
 - [x] Commit the routed board.
 - [ ] Look it over in KiCad: the tracks under U3's bottom edge round C16, and USB D+ / D- (they shouldn't run
       along or under L1, the regulator's switching node; crossing it is fine).
 - [x] **Fix the Q3 / Q4 ideal diode** (review and issue #2, 2026-12-15): it latched on and fed a switched-off FM-1
       through J12-7. Fixed with the USB tab's Q5 and R71 (DESIGN.md, "The Q3 / Q4 latch, and its fix");
-      `sim/fm1_diode.sh` checks it. Plugging the tab in or out while the FM-1 runs resets the RP2354.
+      `sim/fm1_diode.sh` checks it. Plugging the tab in or out while the FM-1 runs dips the rail; it probably does not reset the RP2354 (DESIGN.md, sim/power_events.sh).
 - [x] **Finish the routing in KiCad** (2026-12-16): the latch line, USB D- (the board side short beside D+; on the
       tongue from the finger's back), SD_VDD, and the last two vias off their pads. DRC: no errors, nothing
       unconnected, no parity issues, the 11 usual warnings; no vias in populated pads; USB D+ / D- within 1.7 mm of
       each other on all three sections; the RP corner's 114 locked items untouched. Fab files regenerated.
-- [ ] Optional: XOUT (U3 pin 22 to R11) is 25.6 mm, it could be ~6; C50 / C51 nearer U7.
+- [x] **USB unplug with the FM-1 on** (issue #4): D5 (Schottky, J4's VBUS to U7's input, net TAB_VBUS_IN with C50 and U7.3),
+      R73 (U7's output to GND; 2.2k since 2026-12-17) and U6 pin 5 open, routed 2026-12-17. Simulated (`sim/usb_unplug.sh`,
+      `sim/usb_boot_nohost.sh`, `sim/power_events.sh`); the bench check is in section 2.
+- [x] **Reroute the widened supply runs** (issue #4, done 2026-12-17): `3V3_FB`, `SD_VDD` and `TAB_VBUS_IN` are now in the board's Power netclass
+      (0.3 mm), and the narrow (0.15 mm) tracks on `3V3_FB`, `TAB_VBUS_IN`, `TAB_3V3_USB` and `TAB_GND` are deleted (the vias are
+      kept as anchors): 24 ratsnest lines. `SD_VDD` was widened by hand to 0.28 mm with a 0.15 mm neck at J1's pads and kept.
+      Then DRC and `hardware/tools/fab.sh`.
+- [x] **R73 is 2.2k** (2026-12-17, `sim/power_events.sh`): USB pulled with the FM-1 running dips the rail for ~5 ms, was ~180 ms at 100k.
+- [x] **Inner planes on the snap-off boards** (2026-12-17): TAB_GND on the tab's In1 and In2, BRK_GND / BRK_3V3 on the
+      breakout's, clear of the bridges; the tab's ground pads on vias to them.
+- [x] **J8.9's via** moved off the mask edge (2026-12-17; `board_checks.py` warns of any via within 0.06 mm of a placed pad).
+- [ ] Optional: a local bypass at J1.4, C50 / C51 nearer U7 (issue #4); XOUT (U3 pin 22 to R11) is 25.6 mm, it could
+      be ~6.
 
 ## 2. Check it against the real thing
 
+- [ ] **Power events** (`sim/power_events.sh` has the simulated numbers; these two are what it had to assume): scope C12
+      while the card writes on the FM-1's power alone (simulated: 3.139 V at 100 mA, 4 mV of margin, all on an assumed
+      FM-1 source impedance), and pull the USB tab while the FM-1 runs: does the RP2354 reset, or carry on (DESIGN.md,
+      "A dip doesn't reset the RP2354 (probably)")? Scope C3, C12, J4 VBUS and Q4_G for a second after the unplug, and at
+      boot with the tab attached and no host.
 - [ ] **A card put in while it runs** (issue #3): the card's own supply now comes through R72 (2.2 ohm) with C30 as
       its reservoir; simulated, a 4.7 uF card dips the RP2354's rail ~0.2 V (it was ~0.9 V), but real cards differ.
       On the FM-1's power alone (USB tab off), card unmounted: scope C3 (the rail) and C12 (VREG_AVDD, the one with
@@ -32,6 +49,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       battery. Record the minimum and how long it lasts, and watch for resets, display or audio glitches and PSRAM
       errors; check each card still initialises. If it's still too deep, more reservoir on SD_VDD (22 uF 0603,
       C59461) or a larger R72 (3.3 ohm leaves the card ~2.8 V writing) are the next steps.
+- [ ] **Scope J1.4** as well as C3 and C12 when the card writes (issue #4): 2.2 ohm leaves 2.96 V at 100 mA and 2.74 V at
+      200 mA before trace drops; C30 is ~15 mm of track from J1.4. Measure before changing R72.
 - [ ] **USB-A tongue:** print the top copper at 1:1 (or `hardware/tools/fab.sh` with `FORCE=1` and the Gerber viewer)
       and hold it against a real USB-A socket: the four pads should line up with the socket's contacts.
 - [ ] **Fit in the FM-1:** the outline is Optimist v7's (the USB tab and the expansion breakout snap off before it
@@ -71,16 +90,17 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       round and sit about 0.2 mm off, so it needs J3 remapped and rerouted, and its opening checked against the
       board's edge.
 - [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
-      `hardware/sd-mic-board/fab/`).
+      `hardware/sd-mic-board/fab/`; it runs every check first). Commit them: the pre-push hook (`git config
+      core.hooksPath .githooks` once per clone) refuses a push whose fab files are stale.
 - [ ] Order settings: **4 layers, 1.6 mm, LeadFree HASL** (not OSP: it forces Standard assembly), green,
       **Economic** assembly, top side, 5 boards. If Economic is greyed out, change any setting and back.
 - [ ] In the assembly preview, check each part's rotation, especially U3 (the RP2354), J1 (the card socket), J2 and
       J3 (the FPC sockets) and U5 (the mic: its pin 1 at the silkscreen's dot, the corner towards the bottom edge
-      and J1, so its port sits over the board's hole). `fab.sh` already turns 9 parts for JLCPCB's footprints
+      and J1, so its port sits over the board's hole). `fab.sh` already turns 12 parts for JLCPCB's footprints
       (`jlc_cpl.json`, and `jlc_cpl_fix.json` by hand): check those landed right, above all **L1: its white
       polarity dot at the 1V1 end, C11's side** (Raspberry Pi's regulator depends on it), **D1: its cathode
       mark on the GND side**, and **U6** (the SRV05-4 ESD array on the tab): `jlc_cpl.py` couldn't check its pin
-      names, so check its pin 1 against the silkscreen.
+      names, so check its pin 1 against the silkscreen. (D5, Q1 and Q5 checked in the preview on 2026-12-17.)
 - [ ] When the boards come: a 0.5 mm shim (plastic or Kapton) on the back of the USB tongue, for a snug fit in a
       socket.
 - [ ] On the first board: USB enumeration with the 22 Ω R12 / R13 (fit 27 Ω if it's marginal); scope the PSRAM's
@@ -90,5 +110,5 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 
 ## Optional, any time
 
-- [ ] Bring-up on a Pico 2 wired to an FM-1 (`firmware/addon/README.md`, "Bring-up on a Pico 2"): the cheapest real
-      test of the firmware, and it doesn't need the board.
+- [ ] Bring-up on a Pico 2 wired to an FM-1 (`firmware/addon/build.sh pico2`; the pins are in
+      `firmware/addon/src/pins.h`): the cheapest real test of the firmware, and it doesn't need the board.

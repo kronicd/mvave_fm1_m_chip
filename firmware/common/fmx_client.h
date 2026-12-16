@@ -63,6 +63,10 @@ void fmx_keepalive(const fmx_io_t *io);
 
 /* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back. */
 void fmx_display(const fmx_io_t *io, bool on);
+/* After fmx_display / fmx_fill: wait until U8 is where asked (FMX_ST_DISPLAY == on) and nothing is queued or drawing
+ * (FMX_ST_BUSY clear). Draw only after it returns true (a FILL sent before then is queued, but the FM-1's own LCD writes
+ * would go to the wrong side of the switch). Polls FMX_OP_ID every FMX_CARD_POLL_MS. false: not within timeout_ms. */
+bool fmx_display_wait(const fmx_io_t *io, bool on, unsigned timeout_ms);
 void fmx_fill(const fmx_io_t *io, uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t rgb565);
 /* The card: on = to the RP2354 (unmount it first), off = back to the FM-1 (then fmx_card_wait, then remount). */
 void fmx_card(const fmx_io_t *io, bool on);

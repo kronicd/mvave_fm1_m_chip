@@ -205,8 +205,7 @@ fail:
  * input; fm1_sd_close puts it back). FMX_SPI_BAUD: SPI1's divider for the reads, lsb / (b + 1): 5 = 10 MHz
  * (FMX_READ_HZ_MAX). FMX_WRITE_BAUD: the same for the knock and the ops: 5 = 10 MHz (FMX_WRITE_HZ_MAX), where the
  * panel's own LCD_BAUD is 60 MHz, which the RP2354 can't follow. The slow hook has not been run on an FM-1: it uses
- * fm1_sd_close(baud) as the way to set SPI1's divider (it sets it when it puts PC8 back), check that against
- * felucca-bsp. */
+ * fm1_sd_baud(baud) to set SPI1's divider (fm1_sd_close would send a 0xFF and restore PC8 even before an open). */
 #ifdef FMX_EXAMPLE_FM1BASE
 #ifndef FMX_SPI_BAUD
 #define FMX_SPI_BAUD 5u
@@ -249,7 +248,8 @@ static void fm1base_slow(void *c, bool on)
 {
     (void)c;
     lcd_sync();                                     /* the transfer before is done, CS high */
-    fm1_sd_close(on ? FMX_WRITE_BAUD : LCD_BAUD);   /* (the divider: 10 MHz for the RP2354, the panel's own again) */
+    fm1_sd_baud(on ? FMX_WRITE_BAUD : LCD_BAUD);    /* (the divider: 10 MHz for the RP2354, the panel's own again; not
+                                                     * fm1_sd_close, which sends a 0xFF and restores PC8 before any open: issue #4) */
 }
 
 static const fmx_io_t fmx_fm1base = {fm1base_cmd, fm1base_data, fm1base_read, fm1base_delay, fm1base_slow, 0};

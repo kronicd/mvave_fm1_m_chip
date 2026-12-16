@@ -637,6 +637,30 @@
       {
         "netclass": "Power",
         "pattern": "/TAB_GND"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "3V3_FB"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/3V3_FB"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "SD_VDD"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/SD_VDD"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "TAB_VBUS_IN"
+      },
+      {
+        "netclass": "Power",
+        "pattern": "/TAB_VBUS_IN"
       }
     ]
   },

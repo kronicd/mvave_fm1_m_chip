@@ -102,10 +102,11 @@ static unsigned m_mic_take(void *c, int16_t *d, unsigned max, uint32_t *seq, boo
 static void m_led(void *c, unsigned v) { (void)c; hw.led = v; }
 static bool m_card_in(void *c) { (void)c; return m.present; }
 static bool cs_low;
+static bool m_panel_busy(void *c) { (void)c; return false; }
 static bool m_bus_idle(void *c) { (void)c; return !cs_low; }
 static bool m_card_hold(void *c, bool want) { (void)c; return storage_hold(want); }
 static const lp_hw_t mhw = {m_panel_byte, m_panel_end, m_panel_fill, m_set_display, m_set_card, m_mic_start, m_mic_stop,
-                            m_mic_running, m_mic_take, m_led, m_card_in, m_bus_idle, m_card_hold, 0};
+                            m_mic_running, m_mic_take, m_led, m_card_in, m_panel_busy, m_bus_idle, m_card_hold, 0};
 static lp_t eng;
 static uint32_t clock_ms;
 static void tick(uint32_t ms) { clock_ms += ms; lp_tick(&eng, clock_ms); }

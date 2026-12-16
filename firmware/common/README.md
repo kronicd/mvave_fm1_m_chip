@@ -10,14 +10,14 @@ on SPI1 the same way the screen and the card already do.
 | File | What |
 |---|---|
 | `fmx_proto.h` | The protocol: the knock, the ops (F0h..F8h: ID, mic start / stop / read, LED, display, fill, card, keepalive; F9h `FMX_OP_FS` and FBh `FMX_OP_MEM_WRITE`: the card's files and the PSRAM), the lease, the read selection, the reply layouts, the error codes. Shared with the addon's firmware |
-| `fmx_client.h/.c` | `fmx_open` (knock and ask), `fmx_id`, `fmx_mic_start` / `stop`, `fmx_read_audio`, `fmx_led`, `fmx_display`, `fmx_fill`, `fmx_card`, `fmx_card_wait`, `fmx_keepalive`, the storage and PSRAM calls (`fmx_fs_*`, `fmx_mem_*`, `fmx_psram_*`, `fmx_rec_*`, `fmx_wav_*`, below), on six hooks (`fmx_io_t`) into the firmware's LCD driver: a command byte, data bytes, a read selection, a delay, and the slow clock |
+| `fmx_client.h/.c` | `fmx_open` (knock and ask), `fmx_id`, `fmx_mic_start` / `stop`, `fmx_read_audio`, `fmx_led`, `fmx_display`, `fmx_display_wait`, `fmx_fill`, `fmx_card`, `fmx_card_wait`, `fmx_keepalive`, the storage and PSRAM calls (`fmx_fs_*`, `fmx_mem_*`, `fmx_psram_*`, `fmx_rec_*`, `fmx_wav_*`, below), on five hooks (`fmx_io_t`) into the firmware's LCD driver: a command byte, data bytes, a read selection, a delay, and the slow clock |
 | `examples/card_example.c` | Sample code: `fmx_card_example`, the card hand-over done right (unmount, `fmx_card(1)`, wait for FatFs, list the root, load a file into PSRAM and read some, record the mic to a WAV, `fmx_card(0)`, `fmx_card_wait`, remount, read the PSRAM again), each step with its why |
 | `examples/edit_example.c` | Sample code: `fmx_play_open` (LOAD a WAV into PSRAM, then EDIT: trim ms off the ends, on the RP2354), `fmx_play_pump` (stream the result with MEM_READ into a ring), `fmx_play_frame` (the DAC side, resampling by nearest sample), and `fmx_play_audio`, the small part the FM-1 firmware replaces with its own mixer |
 | `examples/mic_example.c` | Sample code: `fmx_mic_open` / `fmx_mic_close`, a live feed (`fmx_mic_pump` into an `fmx_ring_t`, `fmx_mic_sample` for the audio code), `fmx_mic_record` to a WAV file on the card, the display calls, and the hooks for fm1-base (device/lcd.c plus felucca-bsp's SPI1 helpers) |
 
 ## Using it
 
-1. Write the six hooks for your LCD driver (`mic_example.c` has fm1-base's). The read hook is the unusual one:
+1. Write the five hooks for your LCD driver (`mic_example.c` has fm1-base's). The read hook is the unusual one:
    LCD_CS low, one byte with D/C driven (fm1_sd_open's NOP), then PC8 as SPI1's input and the bytes clocked in while
    sending 0xFF, then CS high and PC8 back to D/C (fm1_sd_close). The `slow` hook sets the LCD's SPI clock to
    `FMX_WRITE_HZ_MAX` (10 MHz) or less for the knock and every op, and back to the panel's own afterwards (the stock
@@ -25,8 +25,9 @@ on SPI1 the same way the screen and the card already do.
 2. After `lcd_init`, call `fmx_mic_open(&io, gain)`. 0 means a plain m-card (or no addon): carry on without a mic.
 3. Read the mic from the main loop: `fmx_mic_pump` about 3 times per 60 Hz pass. The addon buffers ~93 ms.
 4. Use the samples: `fmx_mic_sample` in the audio callback, or `fmx_mic_record` to a WAV file.
-5. Optionally, `fmx_display(&io, true)`: the panel is the RP2354's, the firmware's LCD writes still work (passed on),
-   and `fmx_fill` draws on the RP2354's side. `fmx_display(&io, false)` gives it back.
+5. Optionally, `fmx_display(&io, true)` and then `fmx_display_wait(&io, true, 50)`: the panel is the RP2354's, the
+   firmware's LCD writes still work (passed on), and `fmx_fill` draws on the RP2354's side. `fmx_display(&io, false)`
+   and `fmx_display_wait(&io, false, 100)` give it back (it waits for queued fills to finish first).
 
 Rules:
 - Main loop only, never from an interrupt: these are LCD transfers.
@@ -37,8 +38,10 @@ Rules:
   (250 ms). When the lease lapses (the FM-1 reset, or went quiet) the RP2354 gives the panel and the card back and
   stops the mic: `fmx_id` then says no, and `fmx_open` knocks again.
 - Read within 3 ms of an op that answers (`fmx_client.c` does it in 50 us); otherwise the reply is dropped.
-- Switches change at the end of the op's selection: send `fmx_fill` in a later selection than `fmx_display(true)` (the
-  client's own calls do).
+- Switches change only between transfers, so `FMX_ST_DISPLAY` follows `fmx_display` a little later. `fmx_fill` may
+  come straight after `fmx_display(true)`: fills are queued (4 deep; more are dropped and counted) and drawn once the
+  switch has moved. Your own LCD writes may not: call `fmx_display_wait` first. `FMX_ST_BUSY` is set while a fill is
+  queued or drawing; LCD bytes you send meanwhile are held and drawn after it.
 - Nothing else on the LCD between an op that answers (`fmx_id`, `fmx_read_audio`) and its read: `fmx_client.c` does
   them back to back.
 - The card belongs to the FM-1 unless it calls `fmx_card(&io, true)`, which it may only do with the card unmounted.
@@ -95,7 +98,8 @@ fmx_card(&io, false);  fmx_card_wait(&io, 1000);  fm1_mount();
 
 `firmware/addon/tests/test_lcdproto.c` runs `fmx_client.c` and `mic_example.c` against the addon's protocol engine
 (`lcdproto.c`) through a model of the LCD bus: stock panel traffic changes nothing, the knock, the ID, mic reads with
-a gap, a WAV recording, display mode's pass-through and fills, the card and LED ops, an op cut short, every op at the
+a gap, a WAV recording, display mode's pass-through and fills (queued before the switch moves, back to back, the hand-back
+waiting for them, `fmx_display_wait`), the card and LED ops, an op cut short, every op at the
 slow clock, the lease (renewed, lapsed, lapsing mid-transfer), a reply that times out, a knock through a waiting reply,
 switches that wait for CS, and each storage op's framing, replies, paging and errors (against a model of storage). `test_fmx.c`
 runs `fmx_client.c`, `card_example.c` and `edit_example.c` against the engine, the real `storage.c` and FatFs over a model of
@@ -103,5 +107,5 @@ an SD card, with a mic and a PSRAM model: the hand-over, LIST / LOAD / MEM / SAV
 the SRAM ring), the hand-back and the lease ending a recording, the USB drive, no PSRAM. `test_storage.c` and `test_wav.c` cover the
 jobs and the WAV parser on their own. `firmware/addon/tests/pio/lcd_bus.c` runs the receiver's and the sender's PIO programs in
 epio and feeds the knock through the engine. The mic, the panel and FatFs are models, so the tests check the protocol,
-not real audio or real hardware. The `slow` hook in `mic_example.c` (`fm1_sd_close(baud)` as the divider setter) has
+not real audio or real hardware. The `slow` hook in `mic_example.c` (`fm1_sd_baud` as the divider setter) has
 not been run on an FM-1.

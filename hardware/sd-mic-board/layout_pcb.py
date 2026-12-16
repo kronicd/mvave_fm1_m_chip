@@ -82,7 +82,7 @@ UT1 = UT0 + 20.0                                 # its right edge (22 wide until
 B1A, B2B = 18.0, 38.0                            # the tab's bottom and top (= the bridges' outer edges)
 B1B, B2A = B1A + BRIDGE_W, B2B - BRIDGE_W        # the slot between the bridges
 TAB_REFS = {"J4", "U6", "SW1", "SW2", "J5", "TP20", "TP21",
-            "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19"}   # (the USB power path too, since 2026-12-13)
+            "U7", "C50", "C51", "Q1", "Q2", "R17", "R18", "R19", "D5", "R73"}   # (the USB power path too, since 2026-12-13)
 TONGUE_W, TONGUE_L, CHAMFER = 12.0, 12.0, 0.5
 TONGUE_U = (UT0 + UT1) / 2                       # (its middle, across)
 TIP = B1A - TONGUE_L                             # (its tip, v: 6, inside the board's own height)

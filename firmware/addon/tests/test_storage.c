@@ -277,6 +277,20 @@ int main(void)
         unsigned a = acquires;
         pump(20);
         CHECK(acquires == a, "not hammering: retries are %u ms apart", STO_RETRY_MS);
+        /* put in just before a retry: left to settle (contacts, its supply) for STO_SETTLE_MS from the last empty reading */
+        wait_ms(STO_RETRY_MS - 5);
+        pump(1);                               /* (the socket still reads empty here) */
+        m.present = true;
+        unsigned c0 = m.ncmds;
+        wait_ms(6);
+        pump(5);
+        CHECK(st() == STO_ATTACH && m.ncmds == c0, "a card just put in isn't initialised yet (%u commands)", m.ncmds - c0);
+        wait_ms(STO_SETTLE_MS);
+        pump(5);
+        CHECK(st() == STO_FATFS && pins_held, "card put in: found once settled");
+        m.present = false;
+        pump(3);
+        CHECK(st() == STO_ATTACH, "out again");
         m.present = true;
         wait_ms(STO_RETRY_MS + 1);
         pump(5);

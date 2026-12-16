@@ -39,7 +39,7 @@ KIPY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions
 | `layout_pcb.py` | The script the PCB started from, and the routing steps (`dsn`, `finish`) | Rarely |
 | `lib/` | Footprints and 3D models not in KiCad's library, and the copied regulator corner (`rpi_corner.json`). `fmx.pretty/` and `sdboard.pretty/` have a README with each footprint's source | When adding a part |
 | `jlc_cpl.json`, `jlc_cpl_fix.json` | Part rotations for JLCPCB's assembly (worked out, and by hand) | Rarely |
-| `sim/` | ngspice checks of the two power paths | When power changes |
+| `sim/` | ngspice checks of the power paths: the FM-1 / USB hand-over, USB unplug, and booting with the tab and no host | When power changes |
 | `DESIGN.md` | How it all works, and the open questions | Yes |
 
 ## Changing the schematic
@@ -108,17 +108,21 @@ placement, routing. **It throws away every hand edit**, so you'll rarely want it
 ### Checking it (DRC)
 
 ```sh
-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --schematic-parity --severity-all --refill-zones \
+/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --schematic-parity --severity-all \
     hardware/sd-mic-board/sd-mic-board.kicad_pcb
 ```
 
+Check the board as saved, without `--refill-zones`: the Gerbers are made from the zone fills in the file (issue #5).
+Refill the zones in KiCad (**B**) before you save.
+
 Or in KiCad: **Inspect > Design Rules Checker**, with "Test for parity between PCB and schematic" ticked.
 
-The board as it stands shows **no errors, nothing unconnected, and 11 warnings**. The warnings are expected:
+The board as it stands shows **no errors, nothing unconnected, and 12 warnings**. The warnings are expected:
 - 3 for narrow copper between Raspberry Pi's paired vias, on the inner planes, as in their design;
 - 6 for the card socket's and the line-in jack's outlines running past the board's edges, where those parts sit
   flush;
-- 2 for outlines clipped by pads: J5's pin-1 circle by Q2's pad, and J1's outline by its own shield pad.
+- 2 for outlines clipped by pads: J5's pin-1 circle by Q2's pad, and J1's outline by its own shield pad;
+- 1 for J10's footprint differing from the library's: its paste is removed on the board (J10 isn't fitted).
 
 JLCPCB trims silkscreen at board edges and off pads, so none of these affect the board.
 
@@ -129,8 +133,23 @@ hardware/tools/fab.sh hardware/sd-mic-board
 ```
 
 This writes `hardware/sd-mic-board/fab/`: the Gerber zip for the board, and `bom.csv` and `cpl.csv` for assembly.
-Before writing anything, it runs DRC and stops on any error or unrouted connection. (`FORCE=1` writes the files
-anyway, as a preview: not fit to order.)
+Before writing anything it checks, and stops on any failure (`FORCE=1` writes the files anyway, as a preview: not fit
+to order):
+- the schematic, `nets.txt` and `bom.csv` are what `make_schematic.py` makes from `netlist.py` and `layout.py` now;
+- KiCad's ERC has no errors, and `netcheck.py` finds the drawing makes `netlist.py`'s connections;
+- KiCad's DRC on the board as saved (no zone refill: the Gerbers are exported from the saved copper, issue #5) has no
+  errors, nothing unrouted and no mismatch with the schematic;
+- `board_checks.py`: no drill in a placed part's pad (issue #2), every BOM part on the board with an LCSC number; it
+  warns of a via within 0.06 mm of a placed pad's mask opening (issue #4, J8.9) and of paste on an unplaced part (J10);
+- after the export, `gerber_hole_check.py` reads the Gerbers themselves: each inner layer's copper pieces, and every
+  plated hole 0.2 mm clear of copper of another net (it fails on the e21f752 files of issue #5).
+
+`sh .toolchain/fetch.sh pcb` installs what the Gerber check needs (gerbonara, shapely).
+
+**Stale fab files** are caught before a push: `.githooks/pre-push` runs `hardware/tools/fab_check.sh` on the newest commit
+being pushed that touches `hardware/`. It checks that commit out in a scratch worktree, runs fab.sh there, and compares
+the result with the committed `fab/` files (KiCad's dates aside). Enable it once per clone with
+`git config core.hooksPath .githooks`. `hardware/tools/fab_check.sh [commit]` runs the same by hand.
 
 It also fixes part rotations. JLCPCB places parts using its own footprints, whose orientations don't always match
 KiCad's. `fab.sh` compares them pad by pad with `jlcpcb_tool`, saves the result in `jlc_cpl.json`, and applies the

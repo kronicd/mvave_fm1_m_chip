@@ -30,6 +30,7 @@ if [ "${1:-}" = pcb ]; then
     echo "== python venv: easyeda2kicad (hardware/tools/fab.sh: LCSC's footprints, for the placement corrections)"
     [ -x py/bin/python ] || python3 -m venv py
     py/bin/python -c "import easyeda2kicad" 2>/dev/null || py/bin/pip install -q easyeda2kicad
+    py/bin/python -c "import gerbonara, shapely" 2>/dev/null || py/bin/pip install -q gerbonara shapely   # (hardware/tools/gerber_hole_check.py, run by fab.sh)
     echo "DONE: hardware/tools/pcb.sh hardware/sd-mic-board, hardware/tools/fab.sh hardware/sd-mic-board"
     exit 0
 fi
