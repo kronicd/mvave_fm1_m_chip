@@ -20,8 +20,9 @@ SUBREV=$(git -C "$ROOT" rev-parse "$REV:$SUB")
 rmdir "$WT/$SUB" 2>/dev/null || true
 git clone -q --no-checkout "$ROOT/.git/modules/$SUB" "$WT/$SUB"
 git -C "$WT/$SUB" checkout -q "$SUBREV" || { echo "fab_check: jlcpcb_tool $SUBREV isn't in the local submodule (git submodule update)"; exit 1; }
-ln -s "$ROOT/.toolchain" "$WT/.toolchain" 2>/dev/null || { rm -rf "$WT/.toolchain"; ln -s "$ROOT/.toolchain" "$WT/.toolchain"; }
-[ -d "$ROOT/$BOARD/lcsc" ] && ln -s "$ROOT/$BOARD/lcsc" "$WT/$BOARD/lcsc"
+rm -rf "$WT/.toolchain"                    # (the checkout has .toolchain/fetch.sh: replaced by this one's, built)
+ln -s "$ROOT/.toolchain" "$WT/.toolchain"
+if [ -d "$ROOT/$BOARD/lcsc" ]; then rm -rf "$WT/$BOARD/lcsc"; ln -s "$ROOT/$BOARD/lcsc" "$WT/$BOARD/lcsc"; fi
 mkdir -p "$WT/committed"
 for f in bom.csv cpl.csv "$NAME-gerbers.zip"; do cp "$WT/$BOARD/fab/$f" "$WT/committed/" 2>/dev/null || true; done
 echo "fab_check: $(git -C "$ROOT" log -1 --format='%h %s' "$REV" | cut -c1-90)"
