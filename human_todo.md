@@ -73,9 +73,11 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 - [ ] **The mic's sound channel:** the mic hears through a 0.5 mm hole in the board; the tray carries it on to a hole
       in the case's bottom wall (`hardware/sd-mic-board/DESIGN.md`, "The mic"). Print `hardware/tray/sd-mic-tray.stl`
       (`openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad`) at 0.1 mm layers, check the
-      tunnel is open (blow through it), and drill the wall where it comes out. Not needed before ordering. The tray's
-      right rail now ends at v 16.6, clear of J6's cable, and a 2.8 mm slot runs through the floor from its bottom end
-      up past C35, so a hand-fitted C35 slides in with the board (2026-12-17).
+      tunnel is open (blow through it), and drill the wall where it comes out. Not needed before ordering. The board
+      no longer slides in (2026-12-17: J6 and the widened neck would hit the right rail): tilt it, push its left edge
+      under the left rail's lip, and press the right side down past two gentle snap clips (0.5 mm hooks on 7 mm beams).
+      Print a test first and check the clips click without forcing, and hold; PETG if PLA cracks. A pocket in the floor
+      clears a hand-fitted C35.
 
 ## 3. Make the files and order
 

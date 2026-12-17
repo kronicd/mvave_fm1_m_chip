@@ -355,8 +355,9 @@ It sits by the card socket and hears through the case's bottom wall:
 2. a sealed sound channel in the printed tray, from the hole to the bottom wall: `../tray/sd-mic-tray.scad`,
    Optimist's tray with a tunnel cut through its 0.8 mm floor (an inlet under the hole at u 75.29, v 3.54, then a
    1.2 × 0.4 mm tunnel 0.2–0.6 mm above the tray's base, about 5.4 mm long, out of the floor's bottom end at v −1.9;
-   the tray's right rail ends at v 16.6, clear of J6's cable, and a 2.8 mm slot through the floor from its bottom end
-   up past C35 lets a hand-fitted C35 slide in with the board);
+   the board goes in from above, not by sliding as on Optimist, since J6 and the widened neck would hit a right rail:
+   its left edge under the left rail's lip, its right edge held by two gentle snap clips at v 0–16, short of J6; a
+   pocket in the floor clears a hand-fitted C35);
 3. a hole in the case's bottom wall where the tunnel comes out, beside the card slot (about 1 mm, at u 75.3);
 4. a seal at each joint, or the mic hears the inside of the case and the speaker: a ring of thin double-sided tape
    (0.1 mm, with a 1 mm hole) between the board and the inlet, and a bead of non-hardening putty or silicone between

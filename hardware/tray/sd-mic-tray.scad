@@ -7,6 +7,12 @@
 //
 //   openscad -o hardware/tray/sd-mic-tray.stl hardware/tray/sd-mic-tray.scad
 //
+// Fitting it (2026-12-17; Optimist's board slid in from the bottom end, which this board can't: everything within
+// 0.8 mm of its right edge passes under the right lip on the way, and J6 reaches u 96.62, its neck u 102.76): tilt the
+// board up on its right, push its left edge into the left rail's groove (under the lip: up to about 14 degrees of tilt
+// clears it), and press the right side down. The collar comes up through the board's arc as it goes down, and two
+// gentle snap clips on the right click over its right edge. To take it out, ease the clips outward and lift.
+//
 // The channel: the board's 0.5 mm port hole (at MIC) drops into an inlet in the floor's top, then a tunnel inside
 // the 0.8 mm floor runs straight down to the floor's bottom end (v = -1.9), which faces the case's bottom wall (its
 // inside about 0.6 mm below the board's edge, so about 0.2 mm away). Drill the wall where the tunnel comes out.
@@ -19,16 +25,28 @@ TUN_Z0 = 0.2;             // ... 0.2 mm of floor under it ...
 TUN_Z1 = 0.6;             // ... and 0.2 mm of roof over it (print at 0.1 mm layers: two layers each)
 INLET_D = 1.0;            // the inlet up to the board, round the port (0.25 mm to spare each side for fit)
 END_V = -1.9;             // the floor's bottom end (the board's edge, -1.5, less Optimist's 0.4 mm groove play)
-// The right rail (2026-12-17): ends at RAIL_END, well below J6 (v 24.25 up), so neither it nor Optimist's lower rail
-// above it is in the way of J6's flat cable to the USB tab. (Optimist's ran on to v 40: lip and post to 24, a low rail
-// to 40.)
-RAIL_END = 16.6;
-// A slot through the floor for C35 (2026-12-17), the board's spare bypass at J1.4: an 0603 on the board's bottom, not
-// fitted, but soldered on by hand if the bench says so; the floor would sit on it. The board slides into the rails from
-// the floor's bottom end (v = END_V) up to the collar, so the part passes over the floor all the way from that end: the
-// slot runs from there up past it, the whole floor's depth. Oversized for a hand-soldered part (solder fillets, a part a
-// little off its pads): the 0603's pads span 3.1 x 0.95 mm along v; the slot is 2.8 wide (u), and runs to 1.4 mm past
-// the part's far end. From sd-mic-board.kicad_pcb (C35 at x 46.52, y 100.0, turned 90: u = x + 40, v = 110 - y).
+// The right side: no rail and no lip (Optimist's, which the board slid under), but two snap clips: one anchor block
+// fused to the floor's edge at SNAP_ANCHOR, and from it a thin beam each way along the edge, free but for the anchor,
+// with a hook at its far end. The hook's underside holds the board's top (at the groove's height, as the lip did); its
+// top slopes 45 degrees up and out, so the board's edge pushes the beam aside on the way down. Gentle: the hooks reach
+// only SNAP_OVER over the board (the lip reached 0.8), on 7 mm of 0.8 mm beam: the beam bends 0.5 mm, about 1.2 %
+// strain at its root, well inside PLA's (and kinder still in PETG). Below v 24 nothing on the board is within 2 mm of
+// its right edge (Optimist's lip keep-out), and the clips end at v 16.1, well short of J6 (v 24.25) and its cable.
+SNAP_ANCHOR = [7.1, 9.1];   // v: the anchor block
+SNAP_BEAM = 7.0;            // each beam's free length, from the anchor
+SNAP_T = 0.8;               // the beam's thickness (two perimeters of a 0.4 nozzle)
+SNAP_GAP = 0.3;             // between the beam and the floor's edge, so the beam is free along its length
+SNAP_OVER = 0.5;            // how far the hook reaches over the board's edge
+SNAP_HOOK = 2.0;            // the hook's length along the edge
+BOARD_R = 96.76;            // the board's right edge
+FLOOR_R = BOARD_R + 0.4;    // the floor's (and the groove's) edge: 0.4 mm of play past the board
+GROOVE = 2.65;              // the hook's underside: the floor, the board (1.6) and 0.25 mm of play
+
+// A pocket through the floor under C35 (2026-12-17), the board's spare bypass at J1.4: an 0603 on the board's bottom,
+// not fitted, but soldered on by hand if the bench says so; the floor would sit on it. The board now goes in from above
+// (above), so a pocket is enough. Oversized for a hand-soldered part (solder fillets, a part a little off its pads):
+// the 0603's pads span 3.1 x 0.95 mm along v; the pocket is 2.8 (u) x 4.4 (v), the floor's whole depth. From
+// sd-mic-board.kicad_pcb (C35 at x 46.52, y 100.0, turned 90: u = x + 40, v = 110 - y).
 C35 = [86.52, 10.0];
 C35_POCKET = [2.8, 4.4];
 
@@ -38,11 +56,8 @@ module optimist_tray() {
       translate([75.0, 40.0]) circle(r=4.65); }
     translate([70.200, -1.900, 0.000]) cube([0.800, 38.503, 3.350]);   // the left rail
     translate([70.200, -1.900, 2.650]) cube([2.000, 38.503, 0.700]);   // its lip
-    translate([97.160, -1.900, 0.000]) cube([0.900, RAIL_END + 1.900, 3.350]);   // the right rail, to RAIL_END
-    translate([95.960, -1.900, 2.650]) cube([2.100, RAIL_END + 1.900, 0.700]);   // its lip, as far
-    // (Optimist's lower rail above it, v 24 to 40, is gone: J6's cable leaves there)
+    // (the right rail, its lip and its post are gone: snap_clips() below holds the right side)
     translate([70.200, 15.103, 2.650]) cube([2.000, 21.500, 3.750]);   // a post
-    translate([95.960, 5.500, 2.650]) cube([2.100, RAIL_END - 5.500, 3.750]);   // a post, to RAIL_END
     translate([75.0, 40.0, 0]) difference() { cylinder(r=4.65, h=6.3999999999999995); translate([0, 0, -1]) cylinder(r=3.6500000000000004, h=8.399999999999999); }   // the collar
   }
     translate([75.0, 40.0, -1]) cylinder(r=3.6500000000000004, h=8.399999999999999);
@@ -57,13 +72,38 @@ module channel() {
   translate([MIC[0], MIC[1], TUN_Z0]) cylinder(d = INLET_D, h = FLOOR - TUN_Z0 + 1);
 }
 
-module c35_slot() {
-  top = C35[1] + C35_POCKET[1] / 2;
-  translate([C35[0] - C35_POCKET[0] / 2, END_V - 1, -1]) cube([C35_POCKET[0], top - END_V + 1, FLOOR + 2]);
+module c35_pocket() {
+  translate([C35[0] - C35_POCKET[0] / 2, C35[1] - C35_POCKET[1] / 2, -1]) cube([C35_POCKET[0], C35_POCKET[1], FLOOR + 2]);
+}
+
+// one hook, its free end at v0 .. v0 + SNAP_HOOK: in u and z, the underside at GROOVE from the beam's inside face in to
+// SNAP_OVER over the board, a 0.1 mm face, then 45 degrees up and out to the beam's outside
+module snap_hook(v0) {
+  u_in = FLOOR_R + SNAP_GAP;                // the beam's inside face
+  u_tip = BOARD_R - SNAP_OVER;
+  u_out = u_in + SNAP_T;
+  top = GROOVE + 0.1 + (u_out - u_tip);
+  translate([0, v0 + SNAP_HOOK, 0]) rotate([90, 0, 0]) linear_extrude(SNAP_HOOK)
+    polygon([[u_out, GROOVE], [u_tip, GROOVE], [u_tip, GROOVE + 0.1], [u_out, top]]);
+}
+
+module snap_clips() {
+  u_in = FLOOR_R + SNAP_GAP;
+  u_out = u_in + SNAP_T;
+  top = GROOVE + 0.1 + (u_out - (BOARD_R - SNAP_OVER));
+  // the anchor: fused to the floor's edge (from FLOOR_R), the beams' full width, and as high as the beams
+  translate([FLOOR_R - 0.01, SNAP_ANCHOR[0], 0]) cube([u_out - FLOOR_R + 0.01, SNAP_ANCHOR[1] - SNAP_ANCHOR[0], top]);
+  // the beams, up and down from it, free of the floor by SNAP_GAP
+  translate([u_in, SNAP_ANCHOR[1], 0]) cube([SNAP_T, SNAP_BEAM, top]);
+  translate([u_in, SNAP_ANCHOR[0] - SNAP_BEAM, 0]) cube([SNAP_T, SNAP_BEAM, top]);
+  // the hooks at their free ends
+  snap_hook(SNAP_ANCHOR[1] + SNAP_BEAM - SNAP_HOOK);
+  snap_hook(SNAP_ANCHOR[0] - SNAP_BEAM);
 }
 
 difference() {
   optimist_tray();
   channel();
-  c35_slot();
+  c35_pocket();
 }
+snap_clips();
