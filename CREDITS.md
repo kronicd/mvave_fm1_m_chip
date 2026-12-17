@@ -18,6 +18,11 @@ These are their publishers' documents, kept here for reference under their publi
 - `docs/fm1-board/`: FM-1 board photos and measurements from ip2k/lunar-modulator, aroum/fm1-custom-fw and
   w0ts/optimist (see `docs/DEVELOPERS.md`'s table of the repo and `refs/README.md`).
 
+## M-VAVE: the FM-1 product photo
+
+`docs/fm1.jpg` is M-VAVE's product photo of the FM-1 (https://www.m-vave.com/images/productInfo/fm-1-blackgreen-5.webp),
+cropped to the device. M-VAVE's image, used to show the product FMX is made for.
+
 ## Raspberry Pi: RP2350A minimal design (RPI-RP2350A-MINIMAL_R4-S1)
 
 The board's RP2354 corner is copied from Raspberry Pi's **RPI-RP2350A-MINIMAL_R4-S1** KiCad design

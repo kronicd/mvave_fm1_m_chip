@@ -21,6 +21,11 @@ The **M-VAVE FM-1** is a pocket FM synthesizer with a colour screen, knobs and t
 its own firmware for it. It has no audio input of its own: every pin of its SoC that could take a microphone is
 already in use ([`docs/FINDINGS.md`](docs/FINDINGS.md)).
 
+<p align="center">
+  <img src="docs/fm1.jpg" width="560" alt="The M-VAVE FM-1 synthesizer, seen from above">
+  <br><em>The M-VAVE FM-1 (product photo: <a href="https://www.m-vave.com/">M-VAVE</a>).</em>
+</p>
+
 **FMX** is an open-source board that goes inside it, between the FM-1's mainboard and its screen. With today's
 firmware it's a microSD slot. With firmware that knows about it, the FM-1 gains:
 
@@ -42,8 +47,6 @@ the card (and a small hole for the mic).
   <br><em>The FM-1's mainboard. FMX connects at J12, the screen's flat-cable socket in the middle
   (photo: <a href="https://github.com/ip2k/lunar-modulator">ip2k/lunar-modulator</a>).</em>
 </p>
-
-<!-- TODO: a photo of the FM-1 itself (the outside of the synth), e.g. docs/fm1.jpg, here -->
 
 ## How it works
 
