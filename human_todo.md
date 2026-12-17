@@ -80,8 +80,8 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       no longer slides in (2026-12-17: J6 and the widened neck would hit the right rail): tilt it, push its left edge
       under the left rail's lip, and press the right side down past two gentle snap clips (0.5 mm hooks on 7 mm beams).
       Print a test first and check the clips click without forcing, and hold; PETG if PLA cracks. A pocket in the floor
-      clears a hand-fitted C35. Issue #6's checks for the trial print: **regenerate the STL first** (the SCAD has the fix
-      for its non-manifold edges, the STL in the repo doesn't yet), then the insertion path (with the left edge as a
+      clears a hand-fitted C35. Issue #6's checks for the trial print: the insertion path (the STL is manifold since issue #6's fix:
+      0 non-manifold edges) (with the left edge as a
       fixed pivot the collar clears by +0.04 mm at 7 degrees but hits at 9: the board has to slide a little as it
       tilts), the 0.30 mm gap along each beam, the hook overhang printing cleanly, the beams not cracking (pressing on
       the hook's inner edge shortens the beam to ~5 mm: ~2.4 % strain, not 1.2 %), and, with C35 fitted, that it

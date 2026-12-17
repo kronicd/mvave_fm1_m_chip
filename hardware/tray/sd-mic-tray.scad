@@ -54,10 +54,10 @@ module optimist_tray() {
   difference() { union() {
     linear_extrude(0.8) union() { intersection() { offset(delta=0.4) polygon([[96.76, -1.5], [71.4, -1.5], [71.4, 36.603], [71.755, 36.262], [72.142, 35.959], [72.557, 35.695], [72.996, 35.474], [73.455, 35.297], [73.929, 35.167], [74.414, 35.085], [74.904, 35.051], [75.396, 35.066], [75.884, 35.13], [76.362, 35.241], [76.828, 35.4], [77.275, 35.604], [77.7, 35.851], [78.099, 36.14], [78.466, 36.466], [78.8, 36.828], [79.096, 37.22], [79.351, 37.64], [79.564, 38.084], [79.732, 38.546], [79.853, 39.023], [79.926, 39.509], [79.95, 40.0], [91.5, 40.0], [91.5, 51.5], [82.4, 51.5], [82.4, 76.7], [96.76, 76.7]]); translate([0, -50]) square([300, 90.4]); }
       translate([75.0, 40.0]) circle(r=4.65); }
-    // (issue #6: the rail 0.01 mm into the floor, and the collar 0.01 mm wider than the floor's arc, so no face or edge of
+    // (issue #6: the rail 0.01 mm into the floor and its end 0.01 mm short of the floor's, and the collar 0.01 mm wider than the floor's arc, so no face or edge of
     // one lies exactly on the other's: touching, they left non-manifold edges in the STL at (71.0, -1.9) and along the
     // collar's arc at z 0.8)
-    translate([70.200, -1.900, 0.000]) cube([0.810, 38.503, 3.350]);   // the left rail
+    translate([70.200, -1.890, 0.000]) cube([0.810, 38.493, 3.350]);   // the left rail
     translate([70.200, -1.900, 2.650]) cube([2.000, 38.503, 0.700]);   // its lip
     // (the right rail, its lip and its post are gone: snap_clips() below holds the right side)
     translate([70.200, 15.103, 2.650]) cube([2.000, 21.500, 3.750]);   // a post
