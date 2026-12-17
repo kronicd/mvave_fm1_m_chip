@@ -15,6 +15,7 @@
 # (200 mA as a stress case), FB1 as 0.25 uH / 0.05 ohm damped by 120 ohm.
 set -e
 cd "$(dirname "$0")"
+. ./portable.sh                 # (GNU or BSD sed / awk: sedi, calc)
 W=$(mktemp -d)
 cp pmos.lib "$W/"
 fail=0
@@ -101,7 +102,7 @@ run() {   # name fmpwl usbpwl cinpwl icpwl tstop t_event t_end what_is_expected 
   name=$1; fm=$2; usb=$3; cin=$4; ic=$5; ts=$6; te=$7; tend=$8; expect=$9; known=${10:-}
   case "$name" in *"${ONLY:-}"*) ;; *) return 0 ;; esac
   case "$usb" in
-    "0 0 "*) host="0 0 $te 0 $(echo "$te+0.0005" | bc) 5" ;;   # (plugged in at te: VBUS rises over 0.5 ms)
+    "0 0 "*) host="0 0 $te 0 $(calc "$te + 0.0005") 5" ;;   # (plugged in at te: VBUS rises over 0.5 ms)
     *) host="0 5" ;;
   esac
   worst=""
@@ -128,7 +129,7 @@ meas tran t_below INTEG below FROM=$te TO=$tend
 .endc
 .end
 EOT
-    out=$(cd "$W" && ngspice -b t.cir 2>/dev/null)
+    out=$(cd "$W" && ngspice -b t.cir 2>/dev/null) || out=""   # (a failed run: counted below as "no numbers", not set -e quietly ending the script)
     g() { echo "$out" | awk -v k="$1" '$1 == k {print $3; exit}'; }
     line="$vfm $1/$2/$3 $(g pre_avdd) $(g ev_min) $(g ev_max) $(g rail_min) $(g sd_min) $(g end_avdd) $(g end_rail) $(g end_vb) $(g end_ifm) $(g min_ifm) $(g t_below) $(g q_back)"
     worst="$worst
@@ -171,23 +172,23 @@ $line"
     }' || fail=1
 }
 T=0.02
-run "FM-1 switched on (no USB)"                 "0 0 $T 0 $(echo $T+0.00001|bc) 1" "$OFF" "$OFF" "$OFF" 0.08 $T 0.08 on
-run "FM-1 switched off (no USB)"                "$ON $T 1 $(echo $T+0.00001|bc) 0" "$OFF" "$OFF" "$OFF" 0.5 $T 0.5 off
-run "FM-1 off 20 ms, then on again (no USB)"    "$ON $T 1 $(echo $T+0.00001|bc) 0 0.04 0 0.04001 1" "$OFF" "$OFF" "$OFF" 0.12 $T 0.12 on
-run "USB in, FM-1 running"                      "$ON" "0 0 $T 0 $(echo $T+0.00001|bc) 1" "$OFF" "$OFF" 0.1 $T 0.1 on
-run "USB out, FM-1 running"                     "$ON" "$ON $T 1 $(echo $T+0.00001|bc) 0" "$OFF" "$OFF" 0.5 $T 0.5 on
-run "FM-1 on, USB already in"                   "0 0 $T 0 $(echo $T+0.00001|bc) 1" "$ON" "$OFF" "$OFF" 0.08 $T 0.08 on
-run "FM-1 off, USB in (board stays on USB)"     "$ON $T 1 $(echo $T+0.00001|bc) 0" "$ON" "$OFF" "$OFF" 0.1 $T 0.1 on
-run "USB in, FM-1 off (USB alone)"              "$OFF" "0 0 $T 0 $(echo $T+0.00001|bc) 1" "$OFF" "$OFF" 0.08 $T 0.08 on
-run "USB out, FM-1 off"                         "$OFF" "$ON $T 1 $(echo $T+0.00001|bc) 0" "$OFF" "$OFF" 0.5 $T 0.5 off
-run "card in, on the FM-1"                      "$ON" "$OFF" "0 0 $T 0 $(echo $T+0.00001|bc) 1" "0 0.001" 0.06 $T 0.06 on
-run "card in, on USB"                           "$OFF" "$ON" "0 0 $T 0 $(echo $T+0.00001|bc) 1" "0 0.001" 0.06 $T 0.06 on
-run "card writes 100 mA, on the FM-1"           "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(echo $T+0.00001|bc) 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write "bench: the FM-1's source impedance, issue #6"
-run "card writes 200 mA (stress), on the FM-1"  "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(echo $T+0.00001|bc) 0.2 0.05 0.2 0.05001 0.001" 0.07 $T 0.07 write "stress"
-run "card writes 100 mA, on USB"                "$OFF" "$ON" "$ON" "0 0.001 $T 0.001 $(echo $T+0.00001|bc) 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write
-run "card pulled out mid-write, on the FM-1"    "$ON" "$OFF" "$ON $T 1 $(echo $T+0.00001|bc) 0" "0 0.1" 0.06 $T 0.06 on
-run "card pulled out mid-write, on USB"         "$OFF" "$ON" "$ON $T 1 $(echo $T+0.00001|bc) 0" "0 0.1" 0.06 $T 0.06 on
-run "USB in while the card writes (FM-1 on)"    "$ON" "0 0 $T 0 $(echo $T+0.00001|bc) 1" "$ON" "0 0.1" 0.1 $T 0.1 handover "the handover dip, DESIGN.md"
-run "USB out while the card writes (FM-1 on)"   "$ON" "$ON $T 1 $(echo $T+0.00001|bc) 0" "$ON" "0 0.1" 0.5 $T 0.5 handover "the handover dip, DESIGN.md"
+run "FM-1 switched on (no USB)"                 "0 0 $T 0 $(calc "$T + 1e-5") 1" "$OFF" "$OFF" "$OFF" 0.08 $T 0.08 on
+run "FM-1 switched off (no USB)"                "$ON $T 1 $(calc "$T + 1e-5") 0" "$OFF" "$OFF" "$OFF" 0.5 $T 0.5 off
+run "FM-1 off 20 ms, then on again (no USB)"    "$ON $T 1 $(calc "$T + 1e-5") 0 0.04 0 0.04001 1" "$OFF" "$OFF" "$OFF" 0.12 $T 0.12 on
+run "USB in, FM-1 running"                      "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "$OFF" "$OFF" 0.1 $T 0.1 on
+run "USB out, FM-1 running"                     "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "$OFF" "$OFF" 0.5 $T 0.5 on
+run "FM-1 on, USB already in"                   "0 0 $T 0 $(calc "$T + 1e-5") 1" "$ON" "$OFF" "$OFF" 0.08 $T 0.08 on
+run "FM-1 off, USB in (board stays on USB)"     "$ON $T 1 $(calc "$T + 1e-5") 0" "$ON" "$OFF" "$OFF" 0.1 $T 0.1 on
+run "USB in, FM-1 off (USB alone)"              "$OFF" "0 0 $T 0 $(calc "$T + 1e-5") 1" "$OFF" "$OFF" 0.08 $T 0.08 on
+run "USB out, FM-1 off"                         "$OFF" "$ON $T 1 $(calc "$T + 1e-5") 0" "$OFF" "$OFF" 0.5 $T 0.5 off
+run "card in, on the FM-1"                      "$ON" "$OFF" "0 0 $T 0 $(calc "$T + 1e-5") 1" "0 0.001" 0.06 $T 0.06 on
+run "card in, on USB"                           "$OFF" "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "0 0.001" 0.06 $T 0.06 on
+run "card writes 100 mA, on the FM-1"           "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write "bench: the FM-1's source impedance, issue #6"
+run "card writes 200 mA (stress), on the FM-1"  "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.2 0.05 0.2 0.05001 0.001" 0.07 $T 0.07 write "stress"
+run "card writes 100 mA, on USB"                "$OFF" "$ON" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write
+run "card pulled out mid-write, on the FM-1"    "$ON" "$OFF" "$ON $T 1 $(calc "$T + 1e-5") 0" "0 0.1" 0.06 $T 0.06 on
+run "card pulled out mid-write, on USB"         "$OFF" "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "0 0.1" 0.06 $T 0.06 on
+run "USB in while the card writes (FM-1 on)"    "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "$ON" "0 0.1" 0.1 $T 0.1 handover "the handover dip, DESIGN.md"
+run "USB out while the card writes (FM-1 on)"   "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "$ON" "0 0.1" 0.5 $T 0.5 handover "the handover dip, DESIGN.md"
 rm -rf "$W"
 [ $fail = 0 ] && echo "power events: ok" || { echo "power events: FAILED (above)"; exit 1; }

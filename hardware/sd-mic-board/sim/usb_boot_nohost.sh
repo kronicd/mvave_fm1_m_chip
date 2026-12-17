@@ -13,6 +13,7 @@
 # Pass (d5_nc): rail >= 3.1 V at 490 ms in every threshold combination. The other cases are printed for comparison.
 set -e
 cd "$(dirname "$0")"
+. ./portable.sh                 # (GNU or BSD sed / awk: sedi, calc)
 W=$(mktemp -d)
 cp pmos.lib "$W/"
 fail=0
@@ -81,7 +82,7 @@ $PIN5
 .meas tran usbout_after FIND v(USBOUT) at=490m
 .end
 EOT
-  out=$(cd "$W" && ngspice -b t.cir 2>/dev/null)
+  out=$(cd "$W" && ngspice -b t.cir 2>/dev/null) || out=""   # (a failed run shows as FAIL below, not a silent stop)
   g() { echo "$out" | awk -v k="$1" '$1 == k {print $3}'; }
   ra=$(g rail_after); vb=$(g vbus_after); vp=$(g vp_after); qg=$(g q4g_after); uo=$(g usbout_after)
   ok=$(awk -v r="$ra" 'BEGIN {print (r >= 3.1) ? "ok" : "FAIL"}')

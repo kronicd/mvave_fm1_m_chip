@@ -11,6 +11,7 @@
 # not the parts' curves.
 set -e
 cd "$(dirname "$0")"
+. ./portable.sh                 # (GNU or BSD sed / awk: sedi, calc)
 W=$(mktemp -d)
 cp pmos.lib "$W/"
 fail=0
@@ -65,7 +66,7 @@ Susb supply VB CTL 0 SW1
 .meas tran vbus_after FIND v(VB) at=490m
 .end
 EOT
-  out=$(cd "$W" && ngspice -b t.cir 2>/dev/null)
+  out=$(cd "$W" && ngspice -b t.cir 2>/dev/null) || out=""   # (a failed run shows as FAIL below, not a silent stop)
   g() { echo "$out" | awk -v k="$1" '$1 == k {print $3}'; }
   rb=$(g rail_before); ra=$(g rail_after); qg=$(g q4g_after); vb=$(g vbus_after)
   ok=$(awk -v r="$ra" 'BEGIN {print (r >= 3.1) ? "ok" : "FAIL"}')

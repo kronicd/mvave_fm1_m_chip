@@ -12,11 +12,12 @@
 # RP2354 resets): printed, not judged.
 set -e
 cd "$(dirname "$0")"
+. ./portable.sh                 # (GNU or BSD sed / awk: sedi, calc)
 W=$(mktemp -d)
 cp pmos.lib "$W/"
 fail=0
 for vt in 1.0 1.75 2.5; do
-  sed -i.bak "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
+  sedi "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"
   for vfm in 3.2 3.3; do
     cat > "$W/t.cir" <<EOT
 * FM-1 and USB power sequencing
@@ -61,7 +62,7 @@ meas tran min_unplug MIN v(rail) FROM=16m TO=20m
 .endc
 .end
 EOT
-    out=$(cd "$W" && ngspice -b t.cir 2>/dev/null)
+    out=$(cd "$W" && ngspice -b t.cir 2>/dev/null) || out=""   # (a failed run shows as FAIL below, not a silent stop)
     g() { echo "$out" | awk -v k="$1" '$1 == k {print $3}'; }
     alone=$(g alone); usb=$(g usb); back=$(g worst_back); fmrail=$(g fmoff_rail); mp=$(g min_plug); mu=$(g min_unplug)
     ok=$(awk -v a="$alone" -v u="$usb" -v r="$fmrail" -v b="$back" \

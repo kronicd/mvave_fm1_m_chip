@@ -8,6 +8,8 @@
 #   power_events.sh    the whole power path through every event: the FM-1 on / off / quick cycle, USB in / out in every
 #                      state, the card in / out / writing on each supply
 cd "$(dirname "$0")"
+. ./portable.sh                 # (GNU or BSD sed / awk: sedi, calc)
+echo "sim: $SED_FLAVOUR sed, $AWK_FLAVOUR awk"
 command -v ngspice >/dev/null || { echo "sim: no ngspice (brew / apt / port install ngspice)"; exit 2; }
 fail=0
 for s in usb_power fm1_diode usb_unplug usb_boot_nohost power_events; do
