@@ -16,7 +16,7 @@ These are their publishers' documents, kept here for reference under their publi
   `release/AC79NN_SDK_V1.2.0`; JieLi's own copy: https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK). The `_text/` files
   are text extracted from them.
 - `docs/fm1-board/`: FM-1 board photos and measurements from ip2k/lunar-modulator, aroum/fm1-custom-fw and
-  w0ts/optimist (see the README's layout table and `refs/README.md`).
+  w0ts/optimist (see `docs/DEVELOPERS.md`'s table of the repo and `refs/README.md`).
 
 ## Raspberry Pi: RP2350A minimal design (RPI-RP2350A-MINIMAL_R4-S1)
 
