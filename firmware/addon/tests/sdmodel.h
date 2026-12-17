@@ -29,6 +29,8 @@ typedef struct {
     unsigned w_n;
     bool w_data;
     uint8_t wtoken;
+    uint8_t cid_serial;                    /* a byte of the CID: a different card with the same capacity */
+    bool status_sticky;                    /* a persistent fault: CMD0 does not clear status_lo */
     uint8_t status_lo;                     /* the card status's low byte (CMD13's second byte) */
     uint64_t now_ns;
     bool multi_err;                        /* after a bad block of CMD25: tokens are ignored until CMD12 */

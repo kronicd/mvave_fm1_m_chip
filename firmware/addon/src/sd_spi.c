@@ -368,7 +368,7 @@ static bool recoverable(sd_err_t e)
 
 /* wait for the supply (clocking with CS high, so the time also passes in the host tests' model), then the card again:
  * true if it is the same card, ready */
-static bool recover(sd_t *sd, const uint8_t cid[16], uint32_t sectors)
+static bool recover(sd_t *sd, const uint8_t cid[16], uint32_t sectors, bool *other)
 {
     const sd_hal_t *h = sd->hal;
     h->cs(h->ctx, false);
@@ -387,7 +387,8 @@ static bool recover(sd_t *sd, const uint8_t cid[16], uint32_t sectors)
     if (sd_init(sd) != SD_OK)
         return false;
     if (memcmp(cid, sd->cid, sizeof sd->cid) || sectors != sd->sectors) {   /* another card: nothing of ours to finish */
-        sd->type = SD_TYPE_NONE;
+        (void)sd_release(sd);               /* not ours: its CRC checking off again, then nothing is open */
+        *other = true;                      /* and no more tries */
         return false;
     }
     return true;
@@ -403,8 +404,11 @@ static bool recover_tries(sd_t *sd, unsigned *used)
         return false;
     while (*used < SD_RECOVER_TRIES && !sd->abort) {
         (*used)++;
-        if (recover(sd, cid, sectors))
+        bool other = false;
+        if (recover(sd, cid, sectors, &other))
             return true;
+        if (other)
+            return false;
         if (sd_ready(sd) || (sd->hal->present && !sd->hal->present(sd->hal->ctx)))
             return false;                   /* (still ready: stuck busy, not reset; or the card was pulled) */
     }
@@ -599,11 +603,17 @@ sd_err_t sd_write(sd_t *sd, uint32_t sector, const uint8_t *buf, uint32_t count)
         uint32_t done;
         sd_err_t e = write_run(sd, sector, buf, count, &done);
         sd->n_writes += done;
-        sector += done;
-        buf += done * SD_BLOCK;
-        count -= done;
-        if (e == SD_OK)
-            continue;
+        if (e == SD_OK || e == SD_E_ABORT) {   /* confirmed by the card's final status: these blocks are written */
+            sector += done;
+            buf += done * SD_BLOCK;
+            count -= done;
+            if (e == SD_OK)
+                continue;
+            return e;
+        }
+        /* Any other error leaves the whole run unconfirmed: a card that lost its supply while busy answers 0xFF,
+         * which wait_ready takes for "done", so blocks counted as sent may not be programmed (issue #7). Keep
+         * sector, buffer and count, and replay the run from its first block after the recovery. */
         if (e == SD_E_CRC && retries < SD_RETRIES) {
             retries++;
             sd->n_crc_retries++;
@@ -613,7 +623,7 @@ sd_err_t sd_write(sd_t *sd, uint32_t sector, const uint8_t *buf, uint32_t count)
             retries = 0;                    /* a supply dip may have reset the card: waited, init, rewrite from this block */
             continue;
         }
-        return e == SD_E_ABORT ? e : fail(sd, e);
+        return fail(sd, e);
     }
     return SD_OK;
 }

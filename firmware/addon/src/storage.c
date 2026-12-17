@@ -756,6 +756,11 @@ static void storage_step_as(bool w)
             mount_fatfs();
         } else if (state == STO_MSC) {
             service_msc();
+            if (!sd_ready(&sd)) {          /* a failed recovery (another card, or none): withdraw the medium, so the host
+                                            * drops its caches, and attach afresh (issue #7) */
+                card_lost(now);
+                last_err = SD_E_NOINIT;
+            }
         } else if (atomic_load(&list_req) == 1) {
             if (fs.fs_type) {
                 run_list();

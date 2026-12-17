@@ -135,6 +135,8 @@ static void exec(sdmodel_t *m)
         m->crc_on = false;
         m->streaming = m->in_multi_write = m->w_single = m->multi_err = false;
         m->acmd41_polls = 0;
+        if (!m->status_sticky)
+            m->status_lo = 0;               /* a transient fault goes with a reset */
         q_put(m, 0x01);
         break;
     case 8:
@@ -178,6 +180,7 @@ static void exec(sdmodel_t *m)
         } else {
             memset(reg, 0, 16);
             memcpy(reg, "MODELSD", 7);
+            reg[8] = m->cid_serial;     /* another card, same size */
             reg[15] = 1;
         }
         q_put(m, r1);
@@ -240,7 +243,8 @@ static void finish_block(sdmodel_t *m)
         resp = 0xED;
         m->status_lo |= 0x02;
     } else {
-        memcpy(m->img + (size_t)m->cur * 512u, m->wbuf, 512);
+        if (m->blocks_written + 1 != m->brownout_at)    /* a dip in the busy period: this block is not programmed */
+            memcpy(m->img + (size_t)m->cur * 512u, m->wbuf, 512);
         m->cur++;
         m->blocks_written++;
         resp = 0xE5;
@@ -271,7 +275,8 @@ static void power_up(sdmodel_t *m)
 static uint8_t step(sdmodel_t *m, uint8_t in)
 {
     uint8_t o = 0xFF;
-    if (m->brownout_at && m->blocks_written >= m->brownout_at) {   /* the dip */
+    if (m->brownout_at && m->blocks_written >= m->brownout_at &&
+        m->busy == 2900) {   /* the dip: 100 bytes into the busy after the block */
         m->brownout_at = 0;
         m->brownouts++;
         m->dead_until_ns = m->now_ns + (uint64_t)m->dead_ms * 1000000ull;

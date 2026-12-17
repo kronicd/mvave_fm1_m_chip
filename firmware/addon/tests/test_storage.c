@@ -426,6 +426,35 @@ int main(void)
     CHECK(st() == STO_MSC && storage_msc_ready(), "and back");
     handback();
 
+    /* 11b. issue #7: another card (same size, other CID) after a dip while the drive has it: the write is refused, and
+     *      the host must not go on reading the old card's sectors from the cache: the medium is withdrawn and a change
+     *      is signalled, CRC is off again, and a fresh attach follows */
+    {
+        uint8_t b[512], w[512];
+        storage_hold(true);
+        pump(5);
+        CHECK(st() == STO_MSC, "drive");
+        CHECK(storage_msc_read(48, b) == 0, "cache sector 48");
+        pump(1);
+        CHECK(storage_msc_read(48, b) == 1, "cached");
+        (void)storage_msc_take_changed();
+        memset(w, 0x5A, sizeof w);
+        CHECK(storage_msc_write(42, w) == 1, "write to 42 queued");
+        m.cid_serial = 7;                            /* the card is swapped under the dip */
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = 5;
+        pump(1);
+        CHECK(!storage_msc_ready() && storage_msc_take_changed(), "another card: the medium is withdrawn, the host told");
+        CHECK(storage_msc_read(48, b) == -1, "no stale sector 48");
+        CHECK(!m.crc_on, "CRC off again on the card handed back");
+        CHECK(st() == STO_ATTACH, "attaching afresh");
+        m.cid_serial = 0;
+        wait_ms(STO_RETRY_MS + 1);
+        pump(5);
+        CHECK(st() == STO_MSC && storage_msc_ready() && storage_msc_take_changed(), "a fresh attach: ready, change signalled");
+        handback();
+    }
+
     /* 12. a read error reaches the host as an error, and the next try goes to the card again */
     {
         uint8_t b[512];
@@ -1144,6 +1173,19 @@ int main(void)
         CHECK(f_open(&f, "DIP.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 80000 && f_read(&f, wavb, 44, &n) == FR_OK &&
                   f_close(&f) == FR_OK && wavb[40] == (uint8_t)80000u && wavb[41] == (uint8_t)(80000u >> 8),
               "its WAV whole, with its sizes");
+        static uint8_t dip[80044];
+        CHECK(f_open(&f, "DIP.WAV", FA_READ) == FR_OK && f_read(&f, dip, sizeof dip, &n) == FR_OK &&
+                  n == sizeof dip && f_close(&f) == FR_OK, "read the entire recording");
+        unsigned bad = 0, first = 40000;
+        for (unsigned i = 0; i < 40000; ++i) {
+            if ((int16_t)(dip[44 + 2 * i] | dip[45 + 2 * i] << 8) != ramp(i)) {
+                if (!bad)
+                    first = i;
+                ++bad;
+            }
+        }
+        printf("DIP.WAV done=%u lost=%u mismatch=%u first=%u\n", s.done, s.lost, bad, first);
+        CHECK(!bad, "PCM must match input after the dip");
 
         /* (c) the card pulled mid-take: what was synced survives (it was 0 bytes long before) */
         pmem_reset(true);

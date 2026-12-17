@@ -98,7 +98,10 @@ EOT
 # (PWL: a 1 is on / in; card current in A. Each starts settled: the first 20 ms are set-up, judged at the end of them)
 ON="0 1"; OFF="0 0"
 run() {   # name fmpwl usbpwl cinpwl icpwl tstop t_event t_end what_is_expected [known]
-  # known: why a failure here is expected (a stress case, or one left to the bench): printed as KNOWN, not counted
+  # known: why a failure here is expected (a stress case, or one left to the bench), then the measurements it covers,
+  # each with the floor it must still reach: "why|sd=2.2,avdd=3.09,settle=3.12" (sd: the SD_VDD minimum, avdd: the AVDD
+  # minimum during a write, settle: AVDD after the event). Only those, only above their floors, print KNOWN; any other
+  # failed check, or one of these below its floor, is a FAIL (issue #7: a waiver once masked a rail stuck at 2.464 V).
   name=$1; fm=$2; usb=$3; cin=$4; ic=$5; ts=$6; te=$7; tend=$8; expect=$9; known=${10:-}
   case "$name" in *"${ONLY:-}"*) ;; *) return 0 ;; esac
   case "$usb" in
@@ -149,26 +152,33 @@ $line"
       if (n == 1 || ei < wei) wei = ei
       if (n == 1 || qb > wqb) wqb = qb
     }
+    function judge(tag, val, msg) {
+      if (tag in floor && val >= floor[tag]) kwhy = kwhy msg
+      else { ok = 0; why = why msg }
+    }
     END {
       if (n < 10) { printf "%-44s the simulation gave no numbers (%d of 10 runs)  FAIL\n", name, n; exit 1 }
-      ok = 1; why = ""
-      # the state after the event
-      if (expected == "on")  { if (wea < 3.135) { ok = 0; why = why " settles low (" sprintf("%.3f", wea) " V at " weac ")" } }
-      if (expected == "off") { if (wex > 0.87) { ok = 0; why = why " still " sprintf("%.2f", wex) " V: above the POR re-arm (0.87 V)" } }
+      ok = 1; why = ""; kwhy = ""
+      split(known, kp, "|"); nw = split(kp[2], kv, ",")
+      for (i = 1; i <= nw; i++) { split(kv[i], kq, "="); floor[kq[1]] = kq[2] + 0 }
+      # a failed check: waived only if known names it and the value is still above its floor
+      # (the state after the event)
+      if (expected == "on" && wea < 3.135) judge("settle", wea, " settles low (" sprintf("%.3f", wea) " V at " weac ")")
+      if (expected == "off" && wex > 0.87) { ok = 0; why = why " still " sprintf("%.2f", wex) " V: above the POR re-arm (0.87 V)" }
       if (wmx > 3.63) { ok = 0; why = why " overshoot " sprintf("%.3f", wmx) " V" }
-      if (expected == "write" && wsd < 2.7) { ok = 0; why = why " SD_VDD " sprintf("%.3f", wsd) " V" }
-      if (expected == "write" && wea < 3.135) { ok = 0; why = why " settles low" }
+      if (expected == "write" && wsd < 2.7) judge("sd", wsd, " SD_VDD " sprintf("%.3f", wsd) " V")
+      if (expected == "write" && wea < 3.135) judge("settle", wea, " settles low")
       # during the write itself, not only after it (issue #6): the minimum of VREG_AVDD over the burst
-      if (expected == "write" && wmn < 3.135) { ok = 0; why = why " AVDD " sprintf("%.4f", wmn) " V during the write" }
+      if (expected == "write" && wmn < 3.135) judge("avdd", wmn, " AVDD " sprintf("%.4f", wmn) " V during the write")
       # a supply handover while the card writes (on, with a card current): the minimum of SD_VDD is judged too
-      if (expected == "handover" && wea < 3.135) { ok = 0; why = why " settles low (" sprintf("%.3f", wea) " V at " weac ")" }
-      if (expected == "handover" && wsd < 2.7) { ok = 0; why = why " SD_VDD " sprintf("%.3f", wsd) " V" }
+      if (expected == "handover" && wea < 3.135) judge("settle", wea, " settles low (" sprintf("%.3f", wea) " V at " weac ")")
+      if (expected == "handover" && wsd < 2.7) judge("sd", wsd, " SD_VDD " sprintf("%.3f", wsd) " V")
       # into J12-7: a lasting current back into the FM-1 fails; a brief one (the rail caps, before Q3 opens) is printed
       if (wei < -1e-4) { ok = 0; why = why " lasting back-feed " sprintf("%.2g", -wei) " A into J12-7" }
       bf = (wmi < -1e-4) ? sprintf("; back into J12-7 %.0f mA peak, %.1f uC", -wmi * 1000, wqb * 1e6) : ""
       printf "%-42s AVDD min %.3f V (%s), max %.3f, %.1f ms < 3.135 V; SD_VDD min %.3f; after %.3f%s  %s%s\n", \
-        name, wmn, wmnc, wmx, wtb * 1000, wsd, wea, bf, ok ? "ok" : (known != "" ? "KNOWN (" known "):" : "FAIL:"), why
-      exit (ok || known != "") ? 0 : 1
+        name, wmn, wmnc, wmx, wtb * 1000, wsd, wea, bf, ok ? (kwhy != "" ? "KNOWN (" kp[1] "):" : "ok") : "FAIL:", ok ? kwhy : why kwhy
+      exit ok ? 0 : 1
     }' || fail=1
 }
 T=0.02
@@ -183,12 +193,12 @@ run "USB in, FM-1 off (USB alone)"              "$OFF" "0 0 $T 0 $(calc "$T + 1e
 run "USB out, FM-1 off"                         "$OFF" "$ON $T 1 $(calc "$T + 1e-5") 0" "$OFF" "$OFF" 0.5 $T 0.5 off
 run "card in, on the FM-1"                      "$ON" "$OFF" "0 0 $T 0 $(calc "$T + 1e-5") 1" "0 0.001" 0.06 $T 0.06 on
 run "card in, on USB"                           "$OFF" "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "0 0.001" 0.06 $T 0.06 on
-run "card writes 100 mA, on the FM-1"           "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write "bench: the FM-1's source impedance, issue #6"
-run "card writes 200 mA (stress), on the FM-1"  "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.2 0.05 0.2 0.05001 0.001" 0.07 $T 0.07 write "stress"
+run "card writes 100 mA, on the FM-1"           "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write "bench: the FM-1's source impedance, issue #6|avdd=3.12"
+run "card writes 200 mA (stress), on the FM-1"  "$ON" "$OFF" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.2 0.05 0.2 0.05001 0.001" 0.07 $T 0.07 write "stress|sd=2.6,avdd=3.08"
 run "card writes 100 mA, on USB"                "$OFF" "$ON" "$ON" "0 0.001 $T 0.001 $(calc "$T + 1e-5") 0.1 0.05 0.1 0.05001 0.001" 0.07 $T 0.07 write
 run "card pulled out mid-write, on the FM-1"    "$ON" "$OFF" "$ON $T 1 $(calc "$T + 1e-5") 0" "0 0.1" 0.06 $T 0.06 on
 run "card pulled out mid-write, on USB"         "$OFF" "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "0 0.1" 0.06 $T 0.06 on
-run "USB in while the card writes (FM-1 on)"    "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "$ON" "0 0.1" 0.1 $T 0.1 handover "the handover dip, DESIGN.md"
-run "USB out while the card writes (FM-1 on)"   "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "$ON" "0 0.1" 0.5 $T 0.5 handover "the handover dip, DESIGN.md"
+run "USB in while the card writes (FM-1 on)"    "$ON" "0 0 $T 0 $(calc "$T + 1e-5") 1" "$ON" "0 0.1" 0.1 $T 0.1 handover "the handover dip, DESIGN.md|sd=2.4"
+run "USB out while the card writes (FM-1 on)"   "$ON" "$ON $T 1 $(calc "$T + 1e-5") 0" "$ON" "0 0.1" 0.5 $T 0.5 handover "the handover dip, DESIGN.md|sd=2.2,settle=3.12"
 rm -rf "$W"
 [ $fail = 0 ] && echo "power events: ok" || { echo "power events: FAILED (above)"; exit 1; }

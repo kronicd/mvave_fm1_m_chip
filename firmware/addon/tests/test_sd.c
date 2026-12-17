@@ -273,6 +273,52 @@ int main(void)
         CHECK(e != SD_OK && sd.n_recoveries == rec0, "card pulled: no recovery: %s", sd_err_str(e));
     }
 
+    /* 8c. issue #7: a write is only done when the card's final status says so. A failed status or a dip in the busy
+     *     period leaves the whole run unconfirmed: it is replayed from its first block, never skipped */
+    {
+        static uint8_t b[16 * 512];
+        fill(b, sizeof b, 11);
+        /* a transient fault (status_lo set once, a reset clears it), one block: CMD24 twice, data in the image */
+        start_ready(MODEL_SDHC);
+        m.status_lo = 0x02;
+        unsigned rec0 = sd.n_recoveries, w0 = m.blocks_written;
+        sd_err_t e = sd_write(&sd, 40, b, 1);
+        CHECK(e == SD_OK && sd.n_recoveries == rec0 + 1u && m.blocks_written == w0 + 2u && !memcmp(img + 40 * 512, b, 512),
+              "bad status after one block (transient): recovered, written again: %s", sd_err_str(e));
+        /* a persistent fault: an error, and no pretence */
+        start_ready(MODEL_SDHC);
+        m.status_sticky = true;
+        m.status_lo = 0x02;
+        e = sd_write(&sd, 41, b, 1);
+        CHECK(e != SD_OK, "bad status after one block (persistent): an error: %s", sd_err_str(e));
+        CHECK(sd.n_recoveries <= SD_RECOVER_TRIES + 1u, "bounded recoveries");
+        m.status_sticky = false;
+        /* the dip in the busy period, a single block: the block is not programmed, the write must still land */
+        start_ready(MODEL_SDHC);
+        memset(img + 42 * 512, 0xA5, 512);
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = 5;
+        e = sd_write(&sd, 42, b, 1);
+        CHECK(m.brownouts == 1 && e == SD_OK && !memcmp(img + 42 * 512, b, 512),
+              "a dip in the busy period (1 block): the block is there: %s", sd_err_str(e));
+        /* the same in a 16 block write, at block 5: every block right, none skipped */
+        start_ready(MODEL_SDHC);
+        memset(img + 100 * 512, 0xA5, 16 * 512);
+        m.brownout_at = m.blocks_written + 5u;
+        m.dead_ms = 5;
+        e = sd_write(&sd, 100, b, 16);
+        CHECK(m.brownouts == 1 && e == SD_OK && !memcmp(img + 100 * 512, b, 16 * 512),
+              "a dip in the busy period (block 5 of 16): all 16 right: %s", sd_err_str(e));
+        /* the last block of a multi block write */
+        start_ready(MODEL_SDHC);
+        memset(img + 200 * 512, 0xA5, 4 * 512);
+        m.brownout_at = m.blocks_written + 4u;
+        m.dead_ms = 5;
+        e = sd_write(&sd, 200, b, 4);
+        CHECK(m.brownouts == 1 && e == SD_OK && !memcmp(img + 200 * 512, b, 4 * 512),
+              "a dip in the busy period (the last of 4): all right: %s", sd_err_str(e));
+    }
+
     /* 9. an abort between blocks ends the transfer properly, a hand-back's safety rule */
     {
         start_ready(MODEL_SDHC);
