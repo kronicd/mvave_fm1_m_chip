@@ -44,6 +44,7 @@ typedef struct {
     bool never_ready;                      /* ACMD41 never leaves idle */
     bool fail_cmd16;                       /* CMD16 is refused (a parameter error): init fails after CRC went on */
     unsigned write_resp_crc;               /* the next n written blocks are answered "CRC error" (and not stored) */
+    unsigned write_crc_period;             /* reject the next block after every n accepted blocks (0 disables) */
     unsigned write_resp_err;               /* ... "write error" */
     bool stuck_busy;                       /* after a block, busy for ever */
     uint32_t write_busy_bytes;             /* busy after a block (default 3000) */
