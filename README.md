@@ -18,8 +18,7 @@ snap off.*
 </div>
 
 The **M-VAVE FM-1** is a pocket FM synthesizer with a colour screen, knobs and touch keys, and a community writing
-its own firmware for it. It has no audio input of its own: every pin of its SoC that could take a microphone is
-already in use ([`docs/FINDINGS.md`](docs/FINDINGS.md)).
+its own firmware for it.
 
 <p align="center">
   <img src="docs/fm1.jpg" width="560" alt="The M-VAVE FM-1 synthesizer, seen from above">
