@@ -1,13 +1,54 @@
 # FMX: an expansion board for the M-VAVE FM-1
 
-**FMX** (FM-1 eXpansion) is a small board that goes inside an M-VAVE FM-1, between its mainboard and its screen. On
-its own it's an SD card slot that works with today's m-card firmware. For FM-1 firmware written to use it, it adds a
-second processor with 8 MB of memory, a microphone, and a spare-pin expansion port with a ready-to-fit line-in.
+**FMX** (FM-1 eXpansion) is an open-source board that fits inside the **M-VAVE FM-1**, a pocket FM synthesizer
+built around a JieLi AC7911B, with a small colour screen, knobs and touch keys. It plugs in between the FM-1's
+mainboard and its screen with flat cables, so nothing is soldered to the FM-1. Like other FM-1 SD mods, it needs a
+slot cut in the case for the card (and a small hole for the mic).
+
+Out of the box it's a microSD card slot that works with today's community firmware. For firmware written to use it,
+it turns the FM-1 into a much bigger instrument:
+
+- **A second processor:** an RP2354 (dual-core 150 MHz RP2350 with 2 MB flash) and **8 MB of PSRAM**, for samples,
+  loops and effects.
+- **A microphone**, so the FM-1 can sample, record and loop sound. Its SoC's mic pins are all used for other jobs,
+  so it has no audio input of its own ([`docs/FINDINGS.md`](docs/FINDINGS.md)).
+- **Card storage done for it:** the RP2354 lists, loads, saves and records files on the card, and edits and serves
+  audio from PSRAM, while the FM-1 keeps playing.
+- **The screen, shared:** the RP2354 can draw on the FM-1's display alongside the FM-1's own graphics.
+- **A line-in and an expansion port** on a snap-off breakout: seven spare GPIOs (ADC, UART, I2C, SPI) and a
+  3.5 mm mono input.
+- **USB programming and debugging** on a snap-off tab with BOOTSEL/RESET buttons and a debug console. The board can
+  be reprogrammed while it is inside a running FM-1.
+
+All of it is open: the KiCad design, the Gerbers and JLCPCB assembly files, the RP2354 firmware, the FM-1 client
+library, a printable tray and the power simulations are in this repository.
+
+<!-- TODO: a photo of the FM-1 itself (the outside of the synth), e.g. docs/fm1.jpg, here -->
+
+![The FM-1's mainboard (DX7 MB V07). FMX connects at J12, the screen's 10-way connector in the middle](docs/fm1-board/photos/ip2k_3-top.jpg)
+
+*The FM-1's mainboard (photo: [ip2k/lunar-modulator](https://github.com/ip2k/lunar-modulator)). FMX connects at
+J12, the screen's flat-cable socket in the middle: the screen plugs into FMX, and FMX plugs into J12.*
 
 ![The FMX board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
 
-*A 3D render of the board. The main board, left, goes in the FM-1. The expansion breakout
-(top right) and the USB tab (bottom right) snap off.*
+*A 3D render of FMX. The main board, left, goes in the FM-1. The expansion breakout (top right) and the USB tab
+(bottom right) snap off.*
+
+### At a glance
+
+| | |
+|---|---|
+| Fits | M-VAVE FM-1, between its mainboard (J12) and its screen, in a printed tray |
+| Processor | RP2354A: RP2350, 2 x Cortex-M33 at 150 MHz, 2 MB flash in package |
+| Memory | 8 MB QSPI PSRAM (APS6404L) |
+| Storage | microSD, shared with the FM-1 through bus switches; works as a plain m-card with stock or m-card firmware |
+| Audio in | PDM MEMS microphone (MSM261DDB019) at 44.1 kHz, the FM-1's own rate; mono line-in on the breakout |
+| Expansion | 7 GPIOs (ADC2, UART, I2C, SPI), 3.3 V and GND on 2.54 mm holes, by a 10-way 0.5 mm FFC |
+| USB | USB-A edge plug on a snap-off tab: UF2 drag-and-drop, serial console, SWD pads |
+| Power | From the FM-1's 3.3 V, or from USB alone; an ideal-diode power path, simulated in ngspice |
+| PCB | 4 layers, 1.6 mm, all parts on top, assembled by JLCPCB (Basic parts where possible) |
+| Licence | Hardware GPL-3.0 (see [`CREDITS.md`](CREDITS.md)) |
 
 ## Warning
 
@@ -66,7 +107,8 @@ much current the FM-1's 3.3 V on J12 can supply. Both are in [`human_todo.md`](h
 
 It works with the FM-1 on or off, or with the board out of the FM-1: with USB in, the board runs from the tab alone
 and nothing reaches the FM-1's supply. Plugging or pulling the tab while the FM-1 runs dips the board's supply for a
-few ms, so don't do it while the card is being written.
+few ms. If the RP2354 is writing the card then, its SD driver waits for the supply, initialises the card again and
+rewrites from the block that failed (`SD_RECOVER_TRIES`, `firmware/addon/src/sd_spi.h`), but it's still better not to.
 
 ### The debug console
 
