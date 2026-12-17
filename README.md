@@ -10,20 +10,21 @@
 ![MCU: RP2354](https://img.shields.io/badge/MCU-RP2354-c51a4a)
 ![Hardware licence: GPL-3.0](https://img.shields.io/badge/hardware-GPL--3.0-green)
 
-![The FMX board, rendered in KiCad: the main board (left), the expansion breakout (top right) and the USB tab (bottom right), as one panel](docs/boardshot.png)
-
-*FMX as it's ordered: one panel. The main board (left) goes inside the FM-1; the expansion breakout and the USB tab
-snap off.*
+<table>
+  <tr>
+    <td align="center"><img src="docs/fm1.jpg" height="320" alt="The M-VAVE FM-1 synthesizer, seen from above"></td>
+    <td align="center"><img src="docs/boardshot.png" height="320" alt="The FMX board, rendered in KiCad: the main board, the expansion breakout and the USB tab, as one panel"></td>
+  </tr>
+  <tr>
+    <td align="center"><em>The M-VAVE FM-1 (product photo: <a href="https://www.m-vave.com/">M-VAVE</a>)</em></td>
+    <td align="center"><em>FMX as ordered: one panel. The main board goes inside the FM-1; the breakout and USB tab snap off</em></td>
+  </tr>
+</table>
 
 </div>
 
 The **M-VAVE FM-1** is a pocket FM synthesizer with a colour screen, knobs and touch keys, and a community writing
 its own firmware for it.
-
-<p align="center">
-  <img src="docs/fm1.jpg" width="560" alt="The M-VAVE FM-1 synthesizer, seen from above">
-  <br><em>The M-VAVE FM-1 (product photo: <a href="https://www.m-vave.com/">M-VAVE</a>).</em>
-</p>
 
 **FMX** is an open-source board that goes inside the FM-1, between its mainboard and its screen. With today's
 firmware it works as a microSD card slot. Firmware written for it can also use:
@@ -42,7 +43,7 @@ FMX connects with flat cables, so nothing is soldered to the FM-1. As with other
 cut for the card, and FMX also needs a small hole for the mic.
 
 <p align="center">
-  <img src="docs/fm1-board/photos/ip2k_3-top.jpg" width="640" alt="The FM-1's mainboard (DX7 MB V07); FMX connects at J12, the screen's flat-cable socket">
+  <img src="docs/fm1-board/photos/ip2k_3-top.jpg" width="420" alt="The FM-1's mainboard (DX7 MB V07); FMX connects at J12, the screen's flat-cable socket">
   <br><em>The FM-1's mainboard. FMX connects at J12, the screen's flat-cable socket in the middle
   (photo: <a href="https://github.com/ip2k/lunar-modulator">ip2k/lunar-modulator</a>).</em>
 </p>
