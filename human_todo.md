@@ -101,15 +101,9 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       4. Leave L1 off the assembly and hand-solder it (Digi-Key / Mouser), polarity dot to the silkscreen.
       Don't swap it for another inductor (Raspberry Pi's design guide).
 - [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **out of stock** at JLCPCB on 2026-12-15 and again at issue #6's
-      review (2026-12-17; L1 had 3 then). Issue #6's candidate: **C2911753** (HDGC 0.5K-AS-10PWB, 1,680 in stock then):
-      all 12 pads within 0.004 mm of J3's at the same CPL position and 180 degrees, but its library numbers its pins
-      the other way round. Before swapping, check on its datasheet (or a sample) that it is top contact like J3, that
-      its cable opening faces the board's edge, and that it fits the head; then remap its pins and rerun fab.sh. Wait
+      review (2026-12-17; L1 had 3 then). Decided (2026-12-17): no substitute, J3 stays. Wait
       for it to come back, or pre-order it on its part page (minimum 63, about $0.14 each, into My Parts Lib; no
-      extra fee, but it must arrive before the board order). A fallback if it stays out: XUNPU
-      FPC-0.5AS-10PWCR-H20 (C19268197), the same family, top contact, 2.0 mm; its pads are numbered the other way
-      round and sit about 0.2 mm off, so it needs J3 remapped and rerouted, and its opening checked against the
-      board's edge.
+      extra fee, but it must arrive before the board order). L1 the same way (above).
 - [ ] Make the files: `hardware/tools/fab.sh hardware/sd-mic-board` (Gerber zip, `bom.csv`, `cpl.csv` in
       `hardware/sd-mic-board/fab/`; it runs every check first). Commit them: the pre-push hook (`git config
       core.hooksPath .githooks` once per clone) refuses a push whose fab files are stale.
