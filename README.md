@@ -139,6 +139,7 @@ your own use.
 | Path | What |
 |---|---|
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | What's known about the FM-1's hardware, from community reverse engineering. There's no public FM-1 schematic. |
+| [`docs/fm1_to_rp2350_offload_considerations.md`](docs/fm1_to_rp2350_offload_considerations.md) | A design note, not built: FM-1 firmware sending the RP2354 code to run, and keeping it contained |
 | `docs/fm1-board/` | Photos of the FM-1's board, J12's pinout and the case measurements |
 | `docs/soc-ac791n/` | Documents for the FM-1's SoC, the JieLi AC7911B |
 | [`docs/parts/`](docs/parts/README.md) | Datasheets for the board's parts, each with its source |

@@ -92,7 +92,39 @@ fmx_card(&io, false);  fmx_card_wait(&io, 1000);  fm1_mount();
 - **The hand-back finishes things.** `fmx_card(false)`, a new knock or the lease running out ends a recording (its WAV is
   finished: err `FMX_E_ABORTED`), stops a LOAD or SAVE at its next chunk, closes the files and unmounts, then U9 goes back
   (`fmx_card_wait`). Don't remount before it says so.
-- An addon without these ops (older firmware) answers `FMX_E_NO_ANSWER`; `fmx_id`'s `fw_minor` is 1 from the version with them.
+
+## Extending the protocol
+
+How to add something new for the FM-1 to ask of the RP2354 (`fmx_proto.h` has the details).
+
+- **Ops are LCD command bytes.** Each request is a command byte (D/C low), then its data bytes (D/C high), as the panel
+  takes its own commands. FMX uses bytes the ST7789V doesn't define. Taken: F0h–F8h (ID, mic start / stop / read, LED,
+  display, fill, card, keepalive), F9h (`FMX_OP_FS`) and FBh (`FMX_OP_MEM_WRITE`). FAh, FCh and FEh are the panel's own
+  and are passed on to it. **FDh is the one clean spare**; FFh is free too, but it is what the FM-1 clocks out during a
+  read selection, so leave it.
+- **Each op byte has one fixed data length** (`FMX_OP_ARGS`): the RP2354 counts bytes to know where an op ends.
+- **New things go in as sub-commands of `FMX_OP_FS`.** F9h always carries the 52-byte `fmx_fs_cmd_t`: `cmd` (which
+  sub-command: a `uint8_t`, 0–11 taken), `flags`, a 16-bit `n`, four 32-bit numbers `a`–`d` and a 32-byte `path`. A new
+  sub-command is a new `cmd` value whose arguments fit those fields; the ones it doesn't use are 0. This costs no op
+  byte and gets the job machinery below for free.
+- **Bulk data goes through the PSRAM.** Anything bigger than the block, the FM-1 writes into PSRAM first
+  (`FMX_OP_MEM_WRITE`, 128 bytes an op, into a handle from `FMX_FS_LOAD` or the allocator) and the sub-command names it
+  by handle and length. Results come back the same way: the sub-command writes into a handle, the FM-1 reads it with
+  `FMX_FS_MEM_READ` (256 bytes a read).
+- **Two ways to answer.** A quick sub-command answers in the next read selection (as `FMX_FS_STATUS`, `FMX_FS_LIST_READ`
+  and `FMX_FS_MEM_READ` do), into the RP2354's reply buffer (about 500 bytes, the size of a mic read). Anything that takes
+  longer starts a **job** on core 1 (as LIST, LOAD, SAVE, REC and EDIT do): one at a time, a command refused at once with
+  its reason in `FMX_FS_STATUS`'s `rej`, the job's own result in its `state` and `err`, polled by the FM-1 (`fmx_fs_wait`),
+  stopped by `FMX_FS_ABORT` or the hand-back. Core 0's bus loop never waits for it.
+- **Something that doesn't fit the 52-byte shape** (a different length, a stream) needs its own op byte: FDh, with its
+  own fixed block, or made length-prefixed (a length byte, then that many) as the one variable-length op.
+- **No compatibility to keep.** There is no released hardware and no other firmware yet, so the protocol can change
+  as needed: `fmx_proto.h` is shared by both sides, so change it, the client and the RP2354's firmware together.
+  (A sub-command the RP2354 doesn't know is refused, `rej` `FMX_E_ARG`; `FMX_E_UNSUPPORTED` marks one that is reserved
+  but not done.)
+- **Where it goes.** The protocol in `fmx_proto.h`; the FM-1 call in `fmx_client.c`; the RP2354's side in `lcdproto.c`
+  (decoding, quick answers) and `storage.c` (jobs); tests in `firmware/addon/tests/` (`test_lcdproto.c` for the framing,
+  `test_fmx.c` end to end).
 
 ## Tested
 
