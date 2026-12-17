@@ -28,7 +28,7 @@ its own firmware for it.
 **FMX** is an open-source board that goes inside the FM-1, between its mainboard and its screen. With today's
 firmware it works as a microSD card slot. Firmware written for it can also use:
 
-| | |
+| Feature | What it gives the FM-1 |
 |---|---|
 | Coprocessor | An RP2354 (RP2350, two cores at 150 MHz, 2 MB flash) |
 | Memory | 8 MB of PSRAM, for samples, loops and effects |
@@ -85,7 +85,7 @@ list is in [`todo.md`](todo.md).
 
 ## Read more
 
-| | |
+| Document | What's in it |
 |---|---|
 | [Using FMX](docs/USING.md) | What it does in detail, fitting it, programming the RP2354, the debug console |
 | [Developing for FMX](docs/DEVELOPERS.md) | Using it from FM-1 firmware, building the RP2354 firmware, what's where in the repo |
