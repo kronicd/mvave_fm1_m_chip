@@ -255,9 +255,30 @@ static void finish_block(sdmodel_t *m)
         m->in_multi_write = false;
 }
 
+/* the supply came back: a card just powered up */
+static void power_up(sdmodel_t *m)
+{
+    m->idle = true;
+    m->crc_on = m->app = m->in_multi_write = m->streaming = m->w_single = m->w_data = m->multi_err = false;
+    m->acmd41_polls = 0;
+    m->blocklen = 512;
+    m->frame_n = 0;
+    m->busy = m->busy_after = 0;
+    m->status_lo = 0;
+    q_clear(m);
+}
+
 static uint8_t step(sdmodel_t *m, uint8_t in)
 {
     uint8_t o = 0xFF;
+    if (m->brownout_at && m->blocks_written >= m->brownout_at) {   /* the dip */
+        m->brownout_at = 0;
+        m->brownouts++;
+        m->dead_until_ns = m->now_ns + (uint64_t)m->dead_ms * 1000000ull;
+        power_up(m);
+    }
+    if (m->now_ns < m->dead_until_ns)
+        return 0xFF;                         /* unpowered: nothing heard, nothing driven */
     if (m->out_pos >= m->out_n && m->busy_after && !m->busy) {
         m->busy = m->busy_after;
         m->busy_after = 0;

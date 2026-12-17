@@ -3,15 +3,34 @@
 #include <stddef.h>
 #include <string.h>
 
-/* a command and its data, at the slow clock the RP2354 can follow (then the panel's again) */
+/* The panel's clock while the RP2354 may own the panel (issue #6): the FM-1's ordinary LCD writes then go through the
+ * RP2354's receiver, which can't follow the panel's 60 MHz, so the clock stays slow from fmx_display(on) until a status
+ * confirms the panel is back (FMX_ST_DISPLAY and FMX_ST_BUSY clear after fmx_display(off)). One addon per firmware (the
+ * client already keeps its buffers in statics). */
+static bool panel_slow;                 /* the clock is held slow */
+static bool panel_want;                 /* the panel was last asked for: true = the RP2354's */
+
+/* a command and its data, at the slow clock the RP2354 can follow (then the panel's again, unless it is held) */
 static void op(const fmx_io_t *io, uint8_t code, const uint8_t *args, unsigned n)
 {
     io->slow(io->ctx, true);
     io->cmd(io->ctx, code);
     if (n)
         io->data(io->ctx, args, n);
-    io->slow(io->ctx, false);
+    if (!panel_slow)
+        io->slow(io->ctx, false);
 }
+
+/* a status says where the panel is: let the clock go fast once it is confirmed back */
+static void panel_seen(const fmx_io_t *io, unsigned state)
+{
+    if (panel_slow && !panel_want && !(state & (FMX_ST_DISPLAY | FMX_ST_BUSY))) {
+        panel_slow = false;
+        io->slow(io->ctx, false);
+    }
+}
+
+bool fmx_display_held(void) { return panel_slow; }
 
 /* the read after an op: the sync byte, then n bytes into p. false if the sync didn't come (no addon, or no reply) */
 static bool reply(const fmx_io_t *io, void *p, unsigned n)
@@ -48,6 +67,7 @@ bool fmx_id(const fmx_io_t *io, fmx_id_t *id)
     fmx_id_t t;
     if (!ask(io, c, 0, &t, sizeof t) || t.magic != FMX_MAGIC || t.proto != FMX_PROTO_VERSION)
         return false;
+    panel_seen(io, t.state);
     if (id)
         *id = t;
     return true;
@@ -55,6 +75,7 @@ bool fmx_id(const fmx_io_t *io, fmx_id_t *id)
 
 bool fmx_open(const fmx_io_t *io, fmx_id_t *id)
 {
+    panel_want = false;                 /* (a fresh knock asks for nothing: a lapsed lease gave the panel back) */
     op(io, 0x00, (const uint8_t *)FMX_KNOCK, 4);   /* the panel's NOP: what follows is data it ignores */
     return fmx_id(io, id);
 }
@@ -89,6 +110,8 @@ void fmx_led(const fmx_io_t *io, unsigned mode)
 void fmx_display(const fmx_io_t *io, bool on)
 {
     uint8_t v = on;
+    panel_want = on;
+    panel_slow = true;                  /* (before the op: it stays slow after it, and through the hand-back) */
     op(io, FMX_OP_DISPLAY, &v, 1);
 }
 

@@ -184,8 +184,9 @@ int main(void)
         uint64_t t0 = m.now_ns;
         e = sd_read(&sd, 22, b, 4);
         CHECK(e == SD_E_TIMEOUT, "no token: %s", sd_err_str(e));
-        CHECK((m.now_ns - t0) / 1000000u >= SD_READ_TIMEOUT_MS && (m.now_ns - t0) / 1000000u < 3u * SD_READ_TIMEOUT_MS,
-              "after ~100 ms: %u", (unsigned)((m.now_ns - t0) / 1000000u));
+        CHECK((m.now_ns - t0) / 1000000u >= SD_READ_TIMEOUT_MS &&
+                  (m.now_ns - t0) / 1000000u < (1u + SD_RECOVER_TRIES) * (SD_READ_TIMEOUT_MS + SD_RECOVER_MS + 50u),
+              "after ~100 ms a try, with the recoveries: %u", (unsigned)((m.now_ns - t0) / 1000000u));
         CHECK(!sdmodel_open_transfer(&m), "the stream was stopped (CMD12)");
         m.read_no_token = false;
         CHECK(sd_read(&sd, 22, b, 4) == SD_OK, "and the card still works");
@@ -208,8 +209,16 @@ int main(void)
         CHECK(!sdmodel_open_transfer(&m) && !m.multi_err, "never left in a multi block write");
         m.write_resp_crc = 0;
         m.write_resp_err = 1;
+        unsigned rec0 = sd.n_recoveries;
         e = sd_write(&sd, 80, b, 8);
-        CHECK(e == SD_E_WRITE, "write error: %s", sd_err_str(e));
+        CHECK(e == SD_OK && sd.n_recoveries > rec0 && !memcmp(img + 80 * 512, b, 8 * 512),
+              "a write error once: recovered (init again) and rewritten: %s", sd_err_str(e));
+        m.status_lo = 0;
+        m.write_resp_err = 100;
+        rec0 = sd.n_recoveries;
+        e = sd_write(&sd, 80, b, 8);
+        CHECK(e == SD_E_WRITE, "write error always: %s", sd_err_str(e));
+        CHECK(sd.n_recoveries == rec0 + SD_RECOVER_TRIES, "after SD_RECOVER_TRIES recoveries: %u", sd.n_recoveries - rec0);
         CHECK(!sdmodel_open_transfer(&m), "closed after a write error");
         m.write_resp_err = 0;
         m.status_lo = 0;
@@ -220,6 +229,48 @@ int main(void)
         e = sd_write(&sd, 90, b, 1);
         CHECK(e == SD_E_TIMEOUT, "stuck busy: %s", sd_err_str(e));
         CHECK((m.now_ns - t0) / 1000000u < 3u * (SD_WRITE_TIMEOUT_MS + SD_BUSY_TIMEOUT_MS), "bounded: %u ms", (unsigned)((m.now_ns - t0) / 1000000u));
+    }
+
+    /* 8b. a supply dip mid-write (issue #6: USB plugged in or pulled out while the card writes): the card resets and
+     *     answers nothing for a few ms; the write waits, inits the card again and finishes, every block right */
+    {
+        start_ready(MODEL_SDHC);
+        static uint8_t b[16 * 512];
+        fill(b, sizeof b, 9);
+        m.brownout_at = m.blocks_written + 5u;
+        m.dead_ms = 5;
+        unsigned rec0 = sd.n_recoveries;
+        sd_err_t e = sd_write(&sd, 500, b, 16);
+        CHECK(m.brownouts == 1, "the dip happened");
+        CHECK(e == SD_OK && !memcmp(img + 500 * 512, b, sizeof b), "a dip mid multi-block write: finished, all right: %s", sd_err_str(e));
+        CHECK(sd.n_recoveries == rec0 + 1u && sd_ready(&sd) && m.crc_on, "one recovery, the card ready again, CRC on");
+        CHECK(!sdmodel_open_transfer(&m), "nothing left open");
+        /* in a single block write, and a dip longer than the wait: the second try catches it */
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = SD_RECOVER_MS + 10u;
+        CHECK(sd_write(&sd, 600, b, 1) == SD_OK && sd_write(&sd, 601, b + 512, 1) == SD_OK &&
+                  !memcmp(img + 600 * 512, b, 1024), "a long dip around single block writes: written");
+        /* a read across a dip */
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = 5;
+        static uint8_t r[16 * 512];
+        CHECK(sd_write(&sd, 700, b, 1) == SD_OK, "write");
+        CHECK(sd_read(&sd, 500, r, 16) == SD_OK && !memcmp(r, b, sizeof r), "a read after a dip");
+        /* a card that never comes back: bounded, reported */
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = 100000;
+        uint64_t t0 = m.now_ns;
+        e = sd_write(&sd, 800, b, 4);
+        CHECK(e != SD_OK, "a card that stays dead: %s", sd_err_str(e));
+        CHECK((m.now_ns - t0) / 1000000u < 10000u, "bounded: %u ms", (unsigned)((m.now_ns - t0) / 1000000u));
+        /* a pulled card is not retried */
+        start_ready(MODEL_SDHC);
+        m.brownout_at = m.blocks_written + 1u;
+        m.dead_ms = 1;
+        m.present = false;
+        rec0 = sd.n_recoveries;
+        e = sd_write(&sd, 900, b, 4);
+        CHECK(e != SD_OK && sd.n_recoveries == rec0, "card pulled: no recovery: %s", sd_err_str(e));
     }
 
     /* 9. an abort between blocks ends the transfer properly, a hand-back's safety rule */

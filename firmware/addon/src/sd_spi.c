@@ -359,6 +359,58 @@ sd_err_t sd_release(sd_t *sd)
     return first == SD_OK ? SD_OK : fail(sd, first);
 }
 
+/* ---- recovery from a supply dip (issue #6) ---------------------------------------------------------------------- */
+/* worth a recovery: what a card reset or a garbled bus looks like, not a pulled card, an abort or a caller's mistake */
+static bool recoverable(sd_err_t e)
+{
+    return e == SD_E_TIMEOUT || e == SD_E_CRC || e == SD_E_CMD || e == SD_E_TOKEN || e == SD_E_WRITE;
+}
+
+/* wait for the supply (clocking with CS high, so the time also passes in the host tests' model), then the card again:
+ * true if it is the same card, ready */
+static bool recover(sd_t *sd, const uint8_t cid[16], uint32_t sectors)
+{
+    const sd_hal_t *h = sd->hal;
+    h->cs(h->ctx, false);
+    uint32_t t0 = h->ms(h->ctx);
+    while (since(sd, t0) < SD_RECOVER_MS && !sd->abort)
+        (void)rx1(sd);
+    if (sd->abort || (h->present && !h->present(h->ctx)))
+        return false;
+    begin(sd);                              /* a card that reset lets DO go; one still holding it low is busy (stuck),
+                                             * not reset: an init would change nothing, and leave it closed */
+    bool busy = rx1(sd) != 0xFFu;
+    finish(sd);
+    if (busy)
+        return false;
+    sd->n_recoveries++;
+    if (sd_init(sd) != SD_OK)
+        return false;
+    if (memcmp(cid, sd->cid, sizeof sd->cid) || sectors != sd->sectors) {   /* another card: nothing of ours to finish */
+        sd->type = SD_TYPE_NONE;
+        return false;
+    }
+    return true;
+}
+
+/* recover, as many times as this call has left (a dip longer than one wait): true once the card is back */
+static bool recover_tries(sd_t *sd, unsigned *used)
+{
+    uint8_t cid[16];                        /* the card we had (a failed init clears sd's copy) */
+    memcpy(cid, sd->cid, sizeof cid);
+    uint32_t sectors = sd->sectors;
+    if (!sd_ready(sd))
+        return false;
+    while (*used < SD_RECOVER_TRIES && !sd->abort) {
+        (*used)++;
+        if (recover(sd, cid, sectors))
+            return true;
+        if (sd_ready(sd) || (sd->hal->present && !sd->hal->present(sd->hal->ctx)))
+            return false;                   /* (still ready: stuck busy, not reset; or the card was pulled) */
+    }
+    return false;
+}
+
 /* ---- reads ------------------------------------------------------------------------------------------------------ */
 static uint32_t addr(const sd_t *sd, uint32_t sector) { return sd->type == SD_TYPE_SDHC ? sector : sector * SD_BLOCK; }
 
@@ -404,7 +456,7 @@ sd_err_t sd_read(sd_t *sd, uint32_t sector, uint8_t *buf, uint32_t count)
         return SD_E_NOINIT;
     if (sector > sd->sectors || count > sd->sectors - sector)
         return fail(sd, SD_E_RANGE);
-    unsigned retries = 0;
+    unsigned retries = 0, recoveries = 0;
     while (count) {
         uint32_t done;
         sd_err_t e = read_run(sd, sector, buf, count, &done);
@@ -419,6 +471,10 @@ sd_err_t sd_read(sd_t *sd, uint32_t sector, uint8_t *buf, uint32_t count)
         if ((e == SD_E_CRC || e == SD_E_TOKEN) && retries < SD_RETRIES) {
             retries++;                      /* the block again (a stream restarts at the bad block) */
             sd->n_crc_retries++;
+            continue;
+        }
+        if (recoverable(e) && recover_tries(sd, &recoveries)) {
+            retries = 0;                    /* a supply dip may have reset the card: waited, init, from this block on */
             continue;
         }
         return fail(sd, e);
@@ -538,7 +594,7 @@ sd_err_t sd_write(sd_t *sd, uint32_t sector, const uint8_t *buf, uint32_t count)
         return SD_E_NOINIT;
     if (sector > sd->sectors || count > sd->sectors - sector)
         return fail(sd, SD_E_RANGE);
-    unsigned retries = 0;
+    unsigned retries = 0, recoveries = 0;
     while (count) {
         uint32_t done;
         sd_err_t e = write_run(sd, sector, buf, count, &done);
@@ -551,6 +607,10 @@ sd_err_t sd_write(sd_t *sd, uint32_t sector, const uint8_t *buf, uint32_t count)
         if (e == SD_E_CRC && retries < SD_RETRIES) {
             retries++;
             sd->n_crc_retries++;
+            continue;
+        }
+        if (recoverable(e) && recover_tries(sd, &recoveries)) {
+            retries = 0;                    /* a supply dip may have reset the card: waited, init, rewrite from this block */
             continue;
         }
         return e == SD_E_ABORT ? e : fail(sd, e);

@@ -45,6 +45,13 @@ typedef struct {
     unsigned write_resp_err;               /* ... "write error" */
     bool stuck_busy;                       /* after a block, busy for ever */
     uint32_t write_busy_bytes;             /* busy after a block (default 3000) */
+    /* a supply dip (issue #6: USB plugged in or pulled out while the card writes): once blocks_written reaches
+     * brownout_at (0: never), the card loses power mid-transfer: for dead_ms it answers nothing (DO high), then it is a
+     * card just powered up (idle, CRC off, no transfer open: it needs CMD0 and ACMD41 again). The block in hand is lost. */
+    unsigned brownout_at;
+    unsigned dead_ms;
+    uint64_t dead_until_ns;
+    unsigned brownouts;
     /* record */
     uint8_t cmds[4096];
     unsigned ncmds;

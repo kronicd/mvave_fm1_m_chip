@@ -493,6 +493,7 @@ int main(void)
         CHECK(fmx_mem_write(&io, (uint32_t)psram_used() - 10, blk, 20) == FMX_E_RANGE, "a write past what is allocated: RANGE");
         CHECK(fmx_psram_free(&io, handle) == 0 && psram_used() == handle, "free from the load's handle");
         CHECK(fmx_psram_reset(&io) == 0 && psram_used() == 0, "reset");
+        CHECK(fmx_mem_write(&io, 0, blk, 128) == FMX_E_RANGE, "after RESET nothing is allocated: an upload needs a reservation first (issue #6)");
         fmx_card(&io, false);
         CHECK(fmx_card_wait(&io, 1000) && !ours, "card back");
         fm1_mount(0);

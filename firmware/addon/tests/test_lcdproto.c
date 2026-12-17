@@ -321,6 +321,16 @@ FRESULT f_close(FIL *f)
 
 #include "../../common/examples/mic_example.c"
 
+/* the firmware's own LCD write in fmx_display_example (7c): 0x29, DISPON */
+static unsigned fills_at_own;
+static bool own_was_slow;
+static void draw_own_29(void)
+{
+    fills_at_own = hwm.fills;
+    own_was_slow = slow_clock;
+    io_cmd(0, 0x29);
+}
+
 static void reset(void)
 {
     memset(&hwm, 0, sizeof hwm);
@@ -534,8 +544,68 @@ int main(void)
         fmx_fill(&io, 0, 0, 9, 9, 1);
         fmx_mic_stop(&io);
         CHECK(fmx_id(&io, &id), "fmx_id");
-        CHECK(fast_writes == 0 && slow_writes > 0 && !slow_clock, "slow writes %u, fast %u, left slow: %d", slow_writes,
-              fast_writes, slow_clock);
+        CHECK(fast_writes == 0 && slow_writes > 0 && slow_clock && fmx_display_held(),
+              "slow writes %u, fast %u, held slow for the display: %d", slow_writes, fast_writes, slow_clock);
+        fmx_display(&io, false);
+        CHECK(fmx_display_wait(&io, false, 50) && !slow_clock && !fmx_display_held(), "the panel's clock after the hand-back");
+        fmx_led(&io, 0);
+        CHECK(fast_writes == 0 && !slow_clock, "ops still slow, then back to the panel's: fast %u", fast_writes);
+    }
+
+    /* 7b. the clock while the RP2354 has the panel (issue #6): the FM-1's own LCD writes go through lcd_rx, so they must
+     * be slow from fmx_display(on), through status reads, until the hand-back is confirmed; then the panel's own again */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0) && !slow_clock, "open, at the panel's clock");
+        fmx_display(&io, true);
+        CHECK(slow_clock, "slow straight after fmx_display(on)");
+        CHECK(fmx_display_wait(&io, true, 50), "display_wait(on)");
+        CHECK(slow_clock, "still slow after the wait's status reads");
+        fast_writes = slow_writes = 0;
+        io_cmd(0, 0x2C);                           /* the firmware's own LCD writes */
+        uint8_t px[32];
+        memset(px, 0x5A, sizeof px);
+        io_data(0, px, sizeof px);
+        fmx_keepalive(&io);
+        fmx_id_t id;
+        CHECK(fmx_id(&io, &id), "a status read in between");
+        io_data(0, px, sizeof px);
+        CHECK(fast_writes == 0 && slow_writes == 5, "every write slow while the RP2354 has the panel: fast %u slow %u",
+              fast_writes, slow_writes);
+        fmx_display(&io, false);
+        CHECK(slow_clock, "still slow after fmx_display(off): not confirmed yet");
+        panel_is_busy = true;                      /* a fill still drawing: the hand-back waits, so does the clock */
+        fills_slow = false;
+        fmx_fill(&io, 0, 0, 1, 1, 0);
+        CHECK(!fmx_display_wait(&io, false, 10) && slow_clock, "slow while the hand-back is held up");
+        panel_is_busy = false;
+        CHECK(fmx_display_wait(&io, false, 50) && !slow_clock, "the panel's clock once it is confirmed back");
+
+        /* without fmx_display_wait: any later status that shows the panel back releases it */
+        fmx_display(&io, true);
+        tick(1);
+        fmx_display(&io, false);
+        tick(1);
+        CHECK(slow_clock, "slow until a status says so");
+        CHECK(fmx_id(&io, &id) && !slow_clock, "fmx_id's status releases it");
+
+        /* a lapsed lease gave the panel back: the next knock's status releases it too */
+        fmx_display(&io, true);
+        tick(FMX_LEASE_MS + 10);
+        CHECK(!hwm.display && slow_clock, "lapsed, still slow (safe)");
+        CHECK(fmx_open(&io, 0) && !slow_clock, "a fresh knock releases it");
+    }
+
+    /* 7c. mic_example.c's display example: a wait after the switch and after every fill, then the firmware's own writes
+     * come after both fills (without the waits they could be drawn between them: issue #6) */
+    reset();
+    {
+        CHECK(fmx_open(&io, 0), "open");
+        hwm.npanel = 0;
+        CHECK(fmx_display_example(&io, draw_own_29), "fmx_display_example");
+        CHECK(hwm.fills == 2 && fills_at_own == 2, "both fills before the firmware's own write: %u of %u", fills_at_own, hwm.fills);
+        CHECK(hwm.npanel == 1 && hwm.panel_dc[0] == 0x29 && own_was_slow, "0x29 passed on, at the slow clock");
+        CHECK(!hwm.display && !slow_clock, "handed back, the panel's clock");
     }
 
     /* 8. the lease: ops renew it, a quiet FM-1 loses the display, the card and the knock (at a gap, not mid-transfer) */

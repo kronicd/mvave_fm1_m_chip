@@ -193,10 +193,28 @@ fail:
 
 /* ---- 4. The display -------------------------------------------------------------------------------------------
  *
- *   fmx_display(io, true);                         // the panel is the RP2354's; lcd_cmd / lcd_data still work
- *   fmx_fill(io, 0, 0, 239, 23, 0x001F);           // a blue bar, drawn by the RP2354
- *   fmx_display(io, false);                        // back to the FM-1
- */
+ * While the RP2354 has the panel, the firmware's own LCD writes go through it, so the client keeps the LCD's clock
+ * slow (10 MHz) from fmx_display(on) until the hand-back is confirmed: they work, just slower. Wait after the switch
+ * and after every fill before the firmware's own LCD writes: a fill is queued, and LCD bytes sent before it has been
+ * taken can be drawn ahead of it (FILL A, FILL B, 0x29 drawn as A, 0x29, B: issue #6).
+ *
+ * 1: done, 0: the addon didn't confirm in time (the panel may be on either side: the clock stays slow, which is safe). */
+int fmx_display_example(const fmx_io_t *io, void (*draw_own)(void))
+{
+    fmx_display(io, true);                          /* the panel is the RP2354's; the clock is held slow from here */
+    if (!fmx_display_wait(io, true, 50))            /* the switch has moved: only now the firmware's own LCD writes */
+        return 0;
+    fmx_fill(io, 0, 0, 239, 23, 0x001F);            /* a blue bar, drawn by the RP2354 */
+    if (!fmx_display_wait(io, true, 50))            /* the fill is drawn (FMX_ST_BUSY clear) */
+        return 0;
+    fmx_fill(io, 0, 24, 239, 47, 0xF800);           /* a red one under it */
+    if (!fmx_display_wait(io, true, 50))            /* after each fill, before anything of the firmware's own */
+        return 0;
+    if (draw_own)
+        draw_own();                                 /* lcd_cmd / lcd_data, passed on, at the slow clock */
+    fmx_display(io, false);                         /* back to the FM-1 (after any queued fills) */
+    return fmx_display_wait(io, false, 100) ? 1 : 0;   /* confirmed back: the panel's own clock again */
+}
 
 /* ---- The hooks: fm1-base ---------------------------------------------------------------------------------------
  * fmx_client.c needs six things. In fm1-base they come from device/lcd.c (lcd_sync, lcd_cmd, lcd_data: static, so
@@ -225,6 +243,7 @@ static void fm1base_data(void *c, const uint8_t *p, unsigned n)
     lcd_data(buf, n);
     lcd_sync();
 }
+static unsigned fm1base_baud = LCD_BAUD;          /* the clock slow() last set: the read puts it back */
 static void fm1base_read(void *c, uint8_t *p, unsigned n)
 {
     (void)c;
@@ -236,7 +255,9 @@ static void fm1base_read(void *c, uint8_t *p, unsigned n)
     fm1_sd_open(FMX_SPI_BAUD);                      /* CS low, the NOP, PC8 an input */
     for (unsigned i = 0; i < n; i++)
         p[i] = fm1_sd_xfer(0xFFu);                  /* 0xFF out: the panel, if on the bus, ignores it */
-    fm1_sd_close(LCD_BAUD);                         /* PC8 the panel's D/C again, CS high */
+    fm1_sd_close(fm1base_baud);                     /* PC8 the panel's D/C again, CS high, and the clock as it was: while
+                                                     * the RP2354 has the panel that is the slow one, since the
+                                                     * firmware's own LCD writes go through it (issue #6) */
 }
 static void fm1base_delay(void *c, unsigned us)
 {
@@ -248,7 +269,8 @@ static void fm1base_slow(void *c, bool on)
 {
     (void)c;
     lcd_sync();                                     /* the transfer before is done, CS high */
-    fm1_sd_baud(on ? FMX_WRITE_BAUD : LCD_BAUD);    /* (the divider: 10 MHz for the RP2354, the panel's own again; not
+    fm1base_baud = on ? FMX_WRITE_BAUD : LCD_BAUD;
+    fm1_sd_baud(fm1base_baud);                      /* (the divider: 10 MHz for the RP2354, the panel's own again; not
                                                      * fm1_sd_close, which sends a 0xFF and restores PC8 before any open: issue #4) */
 }
 

@@ -31,6 +31,12 @@
 #define SD_BUSY_TIMEOUT_MS 500u            /* waiting for a card to be ready before a command */
 #define SD_NCR 8u                          /* bytes the card may take to answer a command (spec: 0..8) */
 #define SD_RETRIES 3u                      /* a block read or written again after a CRC error */
+/* A supply dip (USB plugged in or pulled out while the card writes: the board's rail falls to ~2.3-2.5 V for up to
+ * ~5 ms, sim/power_events.sh, issue #6) can reset the card mid-transfer. sd_read / sd_write then wait SD_RECOVER_MS
+ * for the supply, init the card again (the same card: its CID must match) and carry on from the block that failed,
+ * up to SD_RECOVER_TRIES times per call. Not for an abort, a pulled card or a bad range. */
+#define SD_RECOVER_TRIES 2u
+#define SD_RECOVER_MS 20u
 
 typedef enum {
     SD_OK = 0,
@@ -69,7 +75,7 @@ typedef struct {
                                         * and sd_init gives up (the caller clears it: sd_setup, sd_release do) */
     uint32_t hz;                       /* the clock now */
     /* counters, for the console */
-    uint32_t n_reads, n_writes, n_crc_retries, n_errors;
+    uint32_t n_reads, n_writes, n_crc_retries, n_errors, n_recoveries;
     sd_err_t last_err;
 } sd_t;
 

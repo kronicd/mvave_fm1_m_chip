@@ -8,7 +8,8 @@
  * a little-endian CPU (the FM-1's pi32v2 is).
  *
  * Speed: the RP2354 hears the knock and the ops at a SPI clock of at most FMX_WRITE_HZ_MAX (10 MHz), not at the
- * panel's 60 MHz: every op goes out between slow(true) and slow(false). Reads are clocked at most FMX_READ_HZ_MAX
+ * panel's 60 MHz: every op goes out between slow(true) and slow(false), and while the RP2354 has the panel the clock
+ * stays slow throughout (fmx_display). Reads are clocked at most FMX_READ_HZ_MAX
  * (10 MHz) by the read hook.
  *
  * Lease: the knock lasts FMX_LEASE_MS (1 s) after the last op. If the FM-1 goes quiet (reset, crash) the RP2354 gives
@@ -28,7 +29,8 @@ typedef struct {
     /* n LCD data bytes (D/C high), LCD_CS low for them; may leave CS low or raise it */
     void (*data)(void *ctx, const uint8_t *p, unsigned n);
     /* a read selection: LCD_CS low, one byte the FM-1 drives D/C for (fm1_sd_open's NOP), then PC8 as SPI1's input and
-     * n bytes clocked in while sending 0xFF, then LCD_CS high and PC8 the panel's D/C again (fm1_sd_close) */
+     * n bytes clocked in while sending 0xFF, then LCD_CS high and PC8 the panel's D/C again (fm1_sd_close), and the
+     * LCD's clock back to what slow() last set (not always the panel's: see fmx_display) */
     void (*read)(void *ctx, uint8_t *p, unsigned n);
     void (*delay_us)(void *ctx, unsigned us);
     /* the LCD's SPI clock for what the RP2354 must hear: on = FMX_WRITE_HZ_MAX at most (the divider that gives
@@ -61,8 +63,14 @@ void fmx_led(const fmx_io_t *io, unsigned mode);
 /* Renew the lease (FMX_OP_KEEPALIVE): at least every FMX_KEEPALIVE_MS while nothing else is sent to the addon. */
 void fmx_keepalive(const fmx_io_t *io);
 
-/* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back. */
+/* The display: on = the panel to the RP2354 (the firmware's LCD writes are passed on to it), off = back.
+ * The clock: from fmx_display(on) the LCD's clock stays slow (slow(true), no slow(false) after the ops), because the
+ * firmware's own LCD writes then go through the RP2354, which can't follow the panel's 60 MHz. It goes back to the
+ * panel's own (slow(false)) only when a status (fmx_id, so fmx_display_wait) confirms the panel is back after
+ * fmx_display(off). The read hook must leave the clock as it found it (not reset it to the panel's). */
 void fmx_display(const fmx_io_t *io, bool on);
+/* true while the clock is held slow for the display (from fmx_display(on) until the hand-back is confirmed) */
+bool fmx_display_held(void);
 /* After fmx_display / fmx_fill: wait until U8 is where asked (FMX_ST_DISPLAY == on) and nothing is queued or drawing
  * (FMX_ST_BUSY clear). Draw only after it returns true (a FILL sent before then is queued, but the FM-1's own LCD writes
  * would go to the wrong side of the switch). Polls FMX_OP_ID every FMX_CARD_POLL_MS. false: not within timeout_ms. */

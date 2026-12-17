@@ -301,7 +301,7 @@ FM-1 at 3.2 and 3.3 V; the FM-1's and host's impedances assumed).** VREG_AVDD's 
 |---|---|---|
 | FM-1 on / off / off 20 ms and on | normal; falls to 0 V after off | 34 mA peak (22 uC) back into J12-7 at switch-off: the rail's caps, before Q3 opens. Harmless |
 | USB in, FM-1 running | 3.06 V for 0.2 ms | 2.83 V for 0.7 ms if the card is writing |
-| USB out while the card writes, FM-1 running | 2.47 V for 5 ms | SD_VDD 2.25 V: the write in hand may fail; FatFs reports it |
+| USB out while the card writes, FM-1 running | 2.47 V for 5 ms | SD_VDD 2.25 V: the write in hand may fail. If the RP2354 is writing, `sd_spi.c` waits 20 ms, inits the card again (the same card: its CID) and rewrites from the failed block, twice at most (issue #6; tests/test_sd.c and test_storage.c with a card that resets mid-write). R73 at 1k only halves the dip's length, not its depth |
 | USB out, FM-1 running | 2.54 V for 5 ms (R73 2.2k) | probably no reset (above): flash, PSRAM and card under 2.7 V for those ms. With R73 at 100k it was 180 ms |
 | USB in / out, FM-1 off | normal on USB; to 0 V after out | |
 | Card in (FM-1 or USB) | 3.15 V | SD_VDD dips to 2.2 V while the card's own caps charge: storage.c waits STO_SETTLE_MS (100 ms) after the socket last read empty before sd_init |

@@ -27,11 +27,16 @@ on SPI1 the same way the screen and the card already do.
 4. Use the samples: `fmx_mic_sample` in the audio callback, or `fmx_mic_record` to a WAV file.
 5. Optionally, `fmx_display(&io, true)` and then `fmx_display_wait(&io, true, 50)`: the panel is the RP2354's, the
    firmware's LCD writes still work (passed on), and `fmx_fill` draws on the RP2354's side. `fmx_display(&io, false)`
-   and `fmx_display_wait(&io, false, 100)` give it back (it waits for queued fills to finish first).
+   and `fmx_display_wait(&io, false, 100)` give it back (it waits for queued fills to finish first). Call
+   `fmx_display_wait(&io, true, 50)` after each `fmx_fill` too, before your own LCD writes (`fmx_display_example` in
+   `mic_example.c`). While the RP2354 has the panel the LCD's clock stays at 10 MHz or less, for your own writes too: the
+   client holds it slow from `fmx_display(true)` until a status confirms the panel is back, and your read hook must
+   leave the clock as it found it.
 
 Rules:
 - Main loop only, never from an interrupt: these are LCD transfers.
-- The knock and every op at 10 MHz or less (the `slow` hook, which `fmx_client.c` calls around each op); the read at
+- The knock and every op at 10 MHz or less (the `slow` hook, which `fmx_client.c` calls around each op), and every LCD
+  write while the RP2354 has the panel (the client holds the clock slow then); the read at
   10 MHz or less, each clock phase at least 40 ns.
 - The knock is a lease of `FMX_LEASE_MS` (1 s) from the last op. A mic feed renews it with every read; anything else
   (a display that is only passed through, an idle FM-1) calls `fmx_keepalive` at least every `FMX_KEEPALIVE_MS`

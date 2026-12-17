@@ -1126,6 +1126,25 @@ int main(void)
                   f_close(&f) == FR_OK && wavb[40] == (uint8_t)120000u && wavb[41] == (uint8_t)(120000u >> 8),
               "its WAV whole, with its sizes");
 
+        /* (b2) a supply dip mid-take (issue #6: USB plugged in or pulled out while recording): the card resets for 5 ms;
+         * sd_spi.c waits, inits it again and rewrites from the block that failed, so the take carries on whole */
+        pmem_reset(true);
+        mic_i = 0;
+        c = mk(FMX_FS_REC_START, "DIP.WAV");
+        c.a = 40000;
+        CHECK(storage_job_start(&c) == FMX_E_OK, "REC_START, a limit of 40000");
+        m.brownout_at = m.blocks_written + 20u;
+        m.dead_ms = 5;
+        unsigned bo0 = m.brownouts;
+        rec_feed(40000, 0);
+        run_job();
+        storage_job_status(&s);
+        CHECK(m.brownouts == bo0 + 1u, "the dip happened mid-take");
+        CHECK(s.state == FMX_JOB_DONE && s.done == 40000 && s.lost == 0, "the take finished: %u written, err %u", s.done, s.err);
+        CHECK(f_open(&f, "DIP.WAV", FA_READ) == FR_OK && f_size(&f) == 44 + 80000 && f_read(&f, wavb, 44, &n) == FR_OK &&
+                  f_close(&f) == FR_OK && wavb[40] == (uint8_t)80000u && wavb[41] == (uint8_t)(80000u >> 8),
+              "its WAV whole, with its sizes");
+
         /* (c) the card pulled mid-take: what was synced survives (it was 0 bytes long before) */
         pmem_reset(true);
         mic_i = 0;
