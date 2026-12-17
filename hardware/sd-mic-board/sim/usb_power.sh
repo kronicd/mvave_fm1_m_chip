@@ -12,8 +12,8 @@ cp pmos.lib "$W/"
 NET="XQ1 USBOUT Q1G RAIL PFET
 R17 Q1G RAIL 100k
 Mn Q1G Q2G 0 0 NM
-R18 VBUS Q2G 10k
-R19 Q2G 0 100k"
+R18 VBUS Q2G 1k
+R19 Q2G 0 10k"
 fail=0
 for vt in 1.0 2.5; do                        # the 2N7002's threshold, its datasheet's range
     sed -i.bak "s/^.model NM .*/.model NM NMOS (LEVEL=1 VTO=$vt KP=0.05)/" "$W/pmos.lib"

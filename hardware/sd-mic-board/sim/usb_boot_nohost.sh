@@ -65,8 +65,8 @@ XQ1 USBOUT Q1G RAIL PFET
 Cq1 Q1G RAIL 600p
 R17 Q1G RAIL 100k
 Mq2 Q1G Q2G 0 0 NQ2
-R18 VB Q2G 10k
-R19 Q2G 0 100k
+R18 VB Q2G 1k
+R19 Q2G 0 10k
 Mq5 Q4G USBOUT 0 0 NQ5
 * the RP2354's D+ pull-up (powered from the rail) and U6's steering diode into pin 5
 Rpu RAIL DP 1.5k

@@ -228,8 +228,8 @@ the FM-1 and running. J6's pins: 1 GND, 2 3V3, 3 D−, 4 D+, 5 GND, 6 BOOTSEL, 7
 
 **The cable:** a straight 10-way 0.5 mm FFC with same-side contacts (type A), lying flat, contacts down at both
 ends (both sockets are bottom-contact). J5 and J6 face each other in line and number their contacts from opposite
-ends, so a flat cable joins J6's contact n to J5's contact 11 − n; J5 is wired by place for that (its pins: 1 GND,
-2 SWDIO, 3 SWCLK, 4 RUN, 5 BOOTSEL, 6 GND, 7 D+, 8 D−, 9 3V3, 10 GND; J5.1 is Q4_G, J5.6 and J5.10 are GND), so each line meets itself. Don't use an
+ends, so a flat cable joins J6's contact n to J5's contact 11 − n; J5 is wired by place for that (its pins: 1 Q4_G,
+2 SWDIO, 3 SWCLK, 4 RUN, 5 BOOTSEL, 6 GND, 7 D+, 8 D−, 9 3V3, 10 GND; J5.1 is Q4_G, not ground; J5.6 and J5.10 are GND, as are J6.1 and J6.5), so each line meets itself. Don't use an
 opposite-side (type B) cable, and don't twist it. (Until 2026-12-14 J5 was numbered like J6, which with a real cable
 would have put 3V3 on SWDIO; the review caught it.) The tab also has SWD pads (TP20, TP21).
 
@@ -292,6 +292,8 @@ passes with both (rail 3.197 V at 490 ms in all 12 threshold cases) and fails wi
 first; with C51 that held Q5 on for about 180 ms after the unplug, the rail at 2.54 V meanwhile. It is **2.2k** since
 2026-12-17 (C25879, the same part as R60): about 5 ms, for 1.5 mA more from USB.
 
+**R18 / R19 (issue #6):** 1k / 10k, not 10k / 100k (same ratio). With D5's saturation current raised from 3 µA to 20 µA in `sim/usb_unplug.sh`, the old divider let D5's reverse leakage hold Q2 on after an unplug: 8 of 12 cases stayed at 2.565 V. At 1k / 10k all 12 recover to 3.197 V, and the four USB power tests still pass. Cost: about 0.41 mA from a 5 V host. Still to do on a real board: a warm unplug, and a host powering down slowly with the cable attached.
+
 **Every power event, simulated (`sim/power_events.sh`, 2026-12-17; generic FETs over the 2N7002's 1.0-2.5 V range, the
 FM-1 at 3.2 and 3.3 V; the FM-1's and host's impedances assumed).** VREG_AVDD's worst case each time:
 
@@ -303,10 +305,17 @@ FM-1 at 3.2 and 3.3 V; the FM-1's and host's impedances assumed).** VREG_AVDD's 
 | USB out, FM-1 running | 2.54 V for 5 ms (R73 2.2k) | probably no reset (above): flash, PSRAM and card under 2.7 V for those ms. With R73 at 100k it was 180 ms |
 | USB in / out, FM-1 off | normal on USB; to 0 V after out | |
 | Card in (FM-1 or USB) | 3.15 V | SD_VDD dips to 2.2 V while the card's own caps charge: storage.c waits STO_SETTLE_MS (100 ms) after the socket last read empty before sd_init |
-| Card writing 100 mA on the FM-1 | 3.139 V | 4 mV of margin at 3.2 V from the FM-1 (all on the assumed source impedance) |
+| Card writing 100 mA on the FM-1 | 3.131 V (FM-1 at 3.2 V) | 4 mV **under** 3.135 V once VREG_AVDD's 216 µA is drawn through R15 (issue #6; it was 3.139 V without). 3.143 V with a 0.10 Ω source; at 3.3 V from the FM-1, ~0.1 V of margin. See below |
 | Card writing 200 mA (stress) | 3.106 V for the whole burst | SD_VDD 2.67 V |
 | Card pulled mid-write | no overshoot (max 3.27 V) | |
 | FM-1 switched off while the card writes | the rail falls ~2.5 V/ms | the write in hand is lost (an m-card in the FM-1 loses it too); a recording keeps what it synced, up to 1 s before |
+
+**Where the card-write drop goes** (3.2 V FM-1, 140 mA into J12-7 at 45 ms): the FM-1's assumed 0.15 Ω 35 mV (it carries the
+FM-1's own load too), the cable 11 mV, FB1 7 mV, Q3 3 mV, R15 7 mV. The board's own share is 17 mV, and none of it is worth
+much: R15 at 10 Ω gives 3.136 V, and R15 at 0 Ω only 3.139 V, since the rail itself sits at 3.139 V. So R15 stays at
+the reference design's 33 Ω, and the margin rests on the FM-1's supply voltage and impedance: scope J12-7, C3, C12 and
+J1.4 during real writes (issue #6). `sim/power_events.sh` judges VREG_AVDD's minimum during a write and reports this case
+as KNOWN until then.
 
 Open, for the bench: the FM-1's own source impedance (assumed 0.15 ohm and 0.08 ohm of cable) decides the card-write
 margin, and what the RP2354 actually does between 2.7 V and its brown-out (`human_todo.md`, section 2).

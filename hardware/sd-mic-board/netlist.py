@@ -257,7 +257,7 @@ PARTS = [
     # tab joined to the board by mouse bites. Its socket J5 and the board's J6 take a 10-way 0.5 mm FFC, contact n to
     # contact n, so the snapped-off tab still programs the board. The tab's nets are its own (TAB_*): the cable
     # isn't on the board, so the same nets on both sides would leave DRC an unroutable connection across the break.
-    # J5 / J6 pins: 1 GND, 2 3V3, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 GND. The USB power path (U7,
+    # J6 pins: 1 GND, 2 3V3, 3 D-, 4 D+, 5 GND, 6 BOOTSEL, 7 RUN, 8 SWCLK, 9 SWDIO, 10 Q4_G (J5 is J6 reversed: 1 Q4_G, 6 and 10 GND). The USB power path (U7,
     # Q1, Q2) is on the tab too (2026-12-13): the cable carries the board's 3.3 V, and the board has no 5 V at all.
     # local:USB_A_PCB_Edge is KiCad's USB_A without its shield pin: bare pads have no shell.
     ("J4", "local:USB_A_PCB_Edge", "USB-A plug (PCB edge pads)", USB_PLUG, "", "tab",
@@ -346,8 +346,8 @@ PARTS = [
     R("R17", "100k", "TAB_Q1_G", "TAB_3V3", "tab"),
     ("Q2", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "tab",
      {"1": "TAB_Q2_G", "2": "TAB_GND", "3": "TAB_Q1_G"}),            # (G, S, D)
-    R("R18", "10k", "TAB_VBUS", "TAB_Q2_G", "tab"),
-    R("R19", "100k", "TAB_Q2_G", "TAB_GND", "tab"),
+    R("R18", "1k", "TAB_VBUS", "TAB_Q2_G", "tab"),
+    R("R19", "10k", "TAB_Q2_G", "TAB_GND", "tab"),
     # Q5 (2026-12-15): holds the board's Q4 off (so Q3 off) while U7's 3.3 V is up, through the cable's J5-1 (the
     # board's J6-10, Q4_G): the board never runs from both, and Q3 can't latch on from the tab's supply (netlist Q4)
     ("Q5", "Transistor_FET:2N7002", "2N7002", "Package_TO_SOT_SMD:SOT-23", "C8545", "tab",

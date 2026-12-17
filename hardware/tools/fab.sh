@@ -33,7 +33,9 @@ JLC="$(cd "$(dirname "$0")" && pwd)/jlcpcb_tool"
 [ -f "$JLC/jlc_cpl.py" ] || { echo "fab: no $JLC (git submodule update --init)"; exit 2; }
 [ -n "$CLI" ] && [ -x "$CLI" ] || { echo "fab: no kicad-cli (set KICAD, or install KiCad)"; exit 2; }
 [ -f "$PCB" ] || { echo "fab: no $PCB"; exit 2; }
-quiet() { grep -v 'Fontconfig' || true; }
+# cli <args>: run kicad-cli, discard its output (Fontconfig noise included) and keep ITS exit status. A pipe into a
+# filter would return the filter's status, which hid ERC / export failures (issue #6).
+cli() { "$CLI" "$@" > /dev/null 2>&1; }
 
 # --- the schematic: up to date with netlist.py, ERC clean, and drawn as netlist.py says --------------------------------
 fail() {                                         # fail <message>: stop, or with FORCE=1 go on, marked
@@ -48,7 +50,7 @@ python3 "$TOOLS/make_schematic.py" "$CHK/$NAME" > "$CHK/make.log" 2>&1 || { tail
 for f in "$NAME.kicad_sch" nets.txt bom.csv; do
     cmp -s "$CHK/$NAME/$f" "$DIR/$f" || fail "$f is older than netlist.py / layout.py: run python3 hardware/tools/make_schematic.py $DIR"
 done
-"$CLI" sch erc --severity-error --exit-code-violations --format json -o "$CHK/erc.json" "$DIR/$NAME.kicad_sch" 2>&1 | quiet > /dev/null \
+cli sch erc --severity-error --exit-code-violations --format json -o "$CHK/erc.json" "$DIR/$NAME.kicad_sch" \
     || fail "ERC errors ($TOOLS/erc.sh $DIR for the report)"
 python3 "$TOOLS/netcheck.py" "$DIR" > "$CHK/net.log" 2>&1 || { tail -5 "$CHK/net.log"; fail "the schematic's drawing doesn't make netlist.py's connections (netcheck.py)"; }
 echo "fab: schematic current, ERC no errors, $(tail -1 "$CHK/net.log")"
@@ -57,8 +59,7 @@ echo "fab: schematic current, ERC no errors, $(tail -1 "$CHK/net.log")"
 # On the board as saved, with no --refill-zones: the Gerbers are exported from the saved copper, so a refill in
 # memory would check copper that is never fabricated (issue #5: stale zones shorted 3V3 to GND at a via).
 # If this fails on zone clearances, refill and save: kicad-cli pcb drc --refill-zones --save-board "$PCB"
-"$CLI" pcb drc --all-track-errors --schematic-parity --severity-error --format json -o "$DIR/fab-drc.json" "$PCB" 2>&1 \
-    | quiet > /dev/null
+cli pcb drc --all-track-errors --schematic-parity --severity-error --format json -o "$DIR/fab-drc.json" "$PCB"
 COUNTS=$(python3 - "$DIR/fab-drc.json" <<'EOF'
 import json, sys
 d = json.load(open(sys.argv[1]))
@@ -90,11 +91,10 @@ mkdir -p "$OUT/gerbers"
 # --- the board: Gerbers (Protel extensions, as JLCPCB expects) and Excellon drill files in mm ----------------------
 # (and the inner copper layers, as many as the board has: In1.Cu, In2.Cu, ... from the board's layer table)
 INNER=$(sed -n '/^\t(layers/,/^\t)/p' "$PCB" | grep -o '"In[0-9]*\.Cu"' | tr -d '"' | sed 's/^/,/' | tr -d '\n')
-"$CLI" pcb export gerbers -o "$OUT/gerbers" \
-    --check-zones -l "F.Cu$INNER,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" "$PCB" 2>&1 \
-    | quiet > /dev/null
+cli pcb export gerbers -o "$OUT/gerbers" \
+    --check-zones -l "F.Cu$INNER,B.Cu,F.Mask,B.Mask,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,Edge.Cuts" "$PCB"
 echo "fab: copper layers: F.Cu${INNER},B.Cu"
-"$CLI" pcb export drill -o "$OUT/gerbers/" --excellon-units mm --excellon-separate-th "$PCB" 2>&1 | quiet > /dev/null
+cli pcb export drill -o "$OUT/gerbers/" --excellon-units mm --excellon-separate-th "$PCB"
 # The exported files themselves, not KiCad's view of the board (issue #5): every plated hole against the inner planes' copper
 GPY="$TOOLS/../../.toolchain/py/bin/python"
 if [ -x "$GPY" ] && "$GPY" -c "import gerbonara, shapely" 2>/dev/null; then
@@ -126,8 +126,7 @@ if [ $r != 0 ]; then
         exit 1
     fi
 fi
-"$CLI" pcb export pos --format csv --units mm --side both --exclude-dnp -o "$OUT/pos-kicad.csv" "$PCB" 2>&1 \
-    | quiet > /dev/null
+cli pcb export pos --format csv --units mm --side both --exclude-dnp -o "$OUT/pos-kicad.csv" "$PCB"
 python3 - "$OUT/pos-kicad.csv" "$OUT/cpl.csv" "$DIR/bom.csv" "$DIR/jlc_cpl.json" "$DIR/jlc_cpl_fix.json" <<'EOF'
 import csv, json, math, os, sys
 src, dst, bom, fixes, by_hand = sys.argv[1:]
