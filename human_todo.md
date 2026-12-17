@@ -43,10 +43,13 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
 ## 2. Check it against the real thing
 
 - [ ] **Power events** (`sim/power_events.sh` has the simulated numbers; these two are what it had to assume): scope C12
-      while the card writes on the FM-1's power alone (simulated: 3.139 V at 100 mA, 4 mV of margin, all on an assumed
-      FM-1 source impedance), and pull the USB tab while the FM-1 runs: does the RP2354 reset, or carry on (DESIGN.md,
+      while the card writes on the FM-1's power alone (simulated: 3.131 V at 100 mA, 4 mV **under** 3.135 V once
+      VREG_AVDD's own 216 uA is counted, issue #6; all on an assumed FM-1 source impedance). If it reads under 3.135 V,
+      a 0 ohm 0603 in FB1's place gains ~7 mV (FB1's DCR; same pads), and pull the USB tab while the FM-1 runs: does the RP2354 reset, or carry on (DESIGN.md,
       "A dip doesn't reset the RP2354 (probably)")? Scope C3, C12, J4 VBUS and Q4_G for a second after the unplug, and at
-      boot with the tab attached and no host.
+      boot with the tab attached and no host. Issue #6's two more: a **warm** unplug (the board warm, the tab on, the
+      FM-1 running; D5's leakage rises with heat, the reason R18 / R19 went to 1k / 10k), and a host that **powers
+      down slowly** with the cable still in. Each time, the rail should come back on the FM-1 (3.2 V or so at C3).
 - [ ] **A card put in while it runs** (issue #3): the card's own supply now comes through R72 (2.2 ohm) with C30 as
       its reservoir; simulated, a 4.7 uF card dips the RP2354's rail ~0.2 V (it was ~0.9 V), but real cards differ.
       On the FM-1's power alone (USB tab off), card unmounted: scope C3 (the rail) and C12 (VREG_AVDD, the one with
@@ -77,7 +80,12 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       no longer slides in (2026-12-17: J6 and the widened neck would hit the right rail): tilt it, push its left edge
       under the left rail's lip, and press the right side down past two gentle snap clips (0.5 mm hooks on 7 mm beams).
       Print a test first and check the clips click without forcing, and hold; PETG if PLA cracks. A pocket in the floor
-      clears a hand-fitted C35.
+      clears a hand-fitted C35. Issue #6's checks for the trial print: **regenerate the STL first** (the SCAD has the fix
+      for its non-manifold edges, the STL in the repo doesn't yet), then the insertion path (with the left edge as a
+      fixed pivot the collar clears by +0.04 mm at 7 degrees but hits at 9: the board has to slide a little as it
+      tilts), the 0.30 mm gap along each beam, the hook overhang printing cleanly, the beams not cracking (pressing on
+      the hook's inner edge shortens the beam to ~5 mm: ~2.4 % strain, not 1.2 %), and, with C35 fitted, that it
+      clears the FM-1's mainboard through the 0.8 mm floor.
 
 ## 3. Make the files and order
 
@@ -92,7 +100,11 @@ The board is placed (and hand-edited) and routed. How it was routed, and how not
       3. Global Sourcing for L1 in the BOM step.
       4. Leave L1 off the assembly and hand-solder it (Digi-Key / Mouser), polarity dot to the silkscreen.
       Don't swap it for another inductor (Raspberry Pi's design guide).
-- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **out of stock** at JLCPCB on 2026-12-15 (20 on 2026-12-14). Wait
+- [ ] **J3** (XUNPU FPC-0.5AS-10PWBH20, C3446068): **out of stock** at JLCPCB on 2026-12-15 and again at issue #6's
+      review (2026-12-17; L1 had 3 then). Issue #6's candidate: **C2911753** (HDGC 0.5K-AS-10PWB, 1,680 in stock then):
+      all 12 pads within 0.004 mm of J3's at the same CPL position and 180 degrees, but its library numbers its pins
+      the other way round. Before swapping, check on its datasheet (or a sample) that it is top contact like J3, that
+      its cable opening faces the board's edge, and that it fits the head; then remap its pins and rerun fab.sh. Wait
       for it to come back, or pre-order it on its part page (minimum 63, about $0.14 each, into My Parts Lib; no
       extra fee, but it must arrive before the board order). A fallback if it stays out: XUNPU
       FPC-0.5AS-10PWCR-H20 (C19268197), the same family, top contact, 2.0 mm; its pads are numbered the other way

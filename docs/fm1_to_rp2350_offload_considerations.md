@@ -30,8 +30,12 @@ The RP2354 is an RP2350 with 2 MB of flash in the package. "RP2350" below means 
 ## The flow
 
 1. **Build.** The FM-1 side builds a blob for the RP2354's Arm cores: Cortex-M33, ARMv8-M Mainline, Thumb only.
-2. **Upload.** `FMX_FS_RESET` or `FMX_FS_FREE`, then the blob (and any input data) in 128-byte `FMX_OP_MEM_WRITE` ops
-   into PSRAM handles.
+2. **Reserve, then upload.** `FMX_FS_RESET` or `FMX_FS_FREE` only release memory, and `FMX_OP_MEM_WRITE` only writes
+   inside what is allocated (`storage.c`'s range check; after a RESET a write at 0 is `FMX_E_RANGE`, checked in
+   `tests/test_fmx.c`). So a direct upload, with no file loaded first, needs a reservation: a new sub-command, say
+   `FMX_FS_ALLOC` (or `UPLOAD_BEGIN`), that takes the code's, the input's and the output's sizes, allocates all three
+   from the PSRAM arena and returns their handles in the status. Then the blob (and any input data) goes in 128-byte
+   `FMX_OP_MEM_WRITE` ops into those handles, with the existing bounds check unchanged. (Issue #6.)
 3. **Exec.** A new sub-command of `FMX_OP_FS`, say `FMX_FS_EXEC`, takes the blob's handle and length, the input's handle
    and length, an output handle and its size, and a time budget. Use a sub-command rather than a new op: the op bytes
    are nearly used up, and `FMX_OP_FS` already carries jobs (how the protocol extends:
