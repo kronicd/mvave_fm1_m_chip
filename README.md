@@ -67,7 +67,7 @@ The board is designed for JLCPCB's PCB assembly service:
 - `hardware/tools/fab.sh` makes the order files: it checks the schematic against its source, runs ERC and DRC,
   checks every plated hole in the exported Gerbers against the inner planes, corrects part rotations for JLCPCB's
   footprints, and writes the Gerber zip, BOM and CPL.
-- The power path is simulated in ngspice (FM-1 on and off, USB in and out, card writes), and the firmware has 2,839
+- The power path is simulated in ngspice (FM-1 on and off, USB in and out, card writes), and the firmware has 2,885
   host-side test checks against models of the bus, the card, the mic and the PSRAM.
 
 Building and ordering are covered in [the hardware README](hardware/sd-mic-board/README.md), and each circuit in
@@ -90,6 +90,7 @@ list is in [`todo.md`](todo.md).
 |---|---|
 | [Using FMX](docs/USING.md) | What it does in detail, fitting it, programming the RP2354, the debug console |
 | [Developing for FMX](docs/DEVELOPERS.md) | Using it from FM-1 firmware, building the RP2354 firmware, what's where in the repo |
+| [Build and test the firmware](firmware/addon/README.md#build-and-test) | Toolchain setup, building the `.uf2`, running the host tests, and checking none were skipped |
 | [Hardware README](hardware/sd-mic-board/README.md) | The schematic, the PCB, routing, DRC and the JLCPCB order |
 | [`DESIGN.md`](hardware/sd-mic-board/DESIGN.md) | How each circuit on the board works, and why it was chosen |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | What's known about the FM-1's hardware, from community reverse engineering |
