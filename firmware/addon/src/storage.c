@@ -224,6 +224,9 @@ static uint8_t rec_close(bool card_ok, uint32_t cap)
             if (!avail)
                 break;
             uint32_t n = avail < cap ? avail : cap;
+            /* Bound each SD replay just as during recording. Keep draining up to the original cap. */
+            if (n > STO_CHUNK / 2u)
+                n = STO_CHUNK / 2u;
             uint32_t run = rec_size - (rec_r & (rec_size - 1u));
             if (n > run)
                 n = run;
@@ -772,6 +775,11 @@ static void storage_step_as(bool w)
         break;
     }
     job_step();
+    /* Recovery can lose the card during a FatFs job even while card detect stays asserted. */
+    if (state == STO_FATFS && !sd_ready(&sd)) {
+        card_lost(hw->sd.ms(hw->sd.ctx));
+        last_err = SD_E_NOINIT;
+    }
 }
 
 /* ---- core 0 ----------------------------------------------------------------------------------------------------- */

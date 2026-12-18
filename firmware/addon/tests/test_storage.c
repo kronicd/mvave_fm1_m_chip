@@ -170,6 +170,93 @@ static bool card_ready(void)
 static bool hold_answer;
 static void let_go_now(void) { hold_answer = storage_hold(false); }   /* the FM-1 asks for the card back right then */
 
+/* Keep card detect asserted. A failed SD recovery must invalidate the FatFs mount too. */
+static void test_rec_reattach(bool swap)
+{
+    setup(MODEL_SDHC, true);
+    storage_hold(true);
+    pump(5);
+    CHECK(mkfs_now(), "format before recording");
+    handback();
+    storage_hold(true);
+    pump(5);
+
+    fmx_fs_status_t s;
+    pmem_reset(true);
+    mic_i = 0;
+    fmx_fs_cmd_t c = mk(FMX_FS_REC_START, "DIP.WAV");
+    c.a = 40000;
+    CHECK(storage_job_start(&c) == FMX_E_OK, "start before interruption");
+    unsigned before = m.brownouts;
+    m.brownout_at = m.blocks_written + 20u;
+    m.dead_ms = swap ? 5 : 80;              /* 80 ms exceeds the recovery budget */
+    if (swap)
+        m.cid_serial++;
+    rec_feed(40000, 0);
+    run_job();
+    storage_job_status(&s);
+    CHECK(m.brownouts == before + 1u && s.state == FMX_JOB_ERROR, "interrupted take fails (swap %d)", swap);
+    CHECK(st() == STO_ATTACH && !card_ready() && !sd_ready(storage_sd()) && !m.crc_on && !pins_held,
+          "failed mount withdrawn (swap %d)", swap);
+    wait_ms(STO_RETRY_MS + 1);
+    pump(5);
+    CHECK(st() == STO_FATFS && card_ready() && sd_ready(storage_sd()), "fresh mount (swap %d)", swap);
+
+    c = mk(FMX_FS_REC_START, "NEXT.WAV");
+    c.a = 4000;
+    CHECK(storage_job_start(&c) == FMX_E_OK, "start after reattach");
+    rec_feed(4000, 0);
+    run_job();
+    storage_job_status(&s);
+    CHECK(s.state == FMX_JOB_DONE && s.done == 4000 && !s.lost, "record after reattach (swap %d)", swap);
+    handback();
+}
+
+/* An explicit ABORT drains the entire ring. A 16 KiB cluster allows a single write to exceed 20 blocks. */
+static void test_rec_abort_crc(void)
+{
+    static BYTE work[4096];
+    MKFS_PARM opt = {FM_ANY, 0, 0, 0, 16384};
+    setup(MODEL_SDHC, true);
+    storage_hold(true);
+    pump(5);
+    CHECK(f_mkfs("", &opt, work, sizeof work) == FR_OK, "format with 16 KiB clusters");
+    handback();
+    storage_hold(true);
+    pump(5);
+    storage_info_t info;
+    storage_get_info(&info);
+    CHECK(info.cluster_sectors == 32, "32 sectors per cluster");
+
+    pmem_reset(true);
+    mic_i = 0;
+    fmx_fs_cmd_t c = mk(FMX_FS_REC_START, "CRC.WAV");
+    CHECK(storage_job_start(&c) == FMX_E_OK, "start before abort");
+    rec_feed(60000, 0);
+    m.write_crc_period = 20;
+    c = mk(FMX_FS_ABORT, 0);
+    CHECK(storage_job_start(&c) == FMX_E_OK, "abort with a full take buffered");
+    run_job();
+    fmx_fs_status_t s;
+    storage_job_status(&s);
+    CHECK(storage_sd()->n_crc_retries > 1, "repeated CRC rejections");
+    CHECK(s.state == FMX_JOB_ERROR && s.err == FMX_E_ABORTED && s.done == 60000 && !s.lost,
+          "abort drained the ring (err %u, done %u, lost %u)", s.err, s.done, s.lost);
+
+    FIL f;
+    UINT n = 0;
+    static uint8_t wav[44 + 2 * 60000];
+    bool ok = f_open(&f, "CRC.WAV", FA_READ) == FR_OK;
+    if (ok) {
+        ok = f_size(&f) == sizeof wav && f_read(&f, wav, sizeof wav, &n) == FR_OK && n == sizeof wav;
+        f_close(&f);
+    }
+    for (unsigned i = 0; ok && i < 60000; i++)
+        ok = (int16_t)(wav[44 + 2 * i] | wav[45 + 2 * i] << 8) == ramp(i);
+    CHECK(ok, "all buffered samples survived the CRC retries");
+    handback();
+}
+
 int main(void)
 {
     /* 1. nothing happens until the card is handed over, and a switch that isn't ours is never touched */
@@ -1256,6 +1343,11 @@ int main(void)
         CHECK(handback() < 100 && st() == STO_FM1, "handed back");
         m.fail_cmd16 = false;
     }
+
+    /* J9. Recovery while recording, and CRC retries while closing. */
+    test_rec_reattach(false);
+    test_rec_reattach(true);
+    test_rec_abort_crc();
 
     CHECK(bad_releases == 0, "pins were only released when held");
     printf("test_storage: %d checks, %s\n", checks, fails ? "FAILED" : "all passed");

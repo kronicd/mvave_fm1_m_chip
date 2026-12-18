@@ -247,6 +247,8 @@ static void finish_block(sdmodel_t *m)
             memcpy(m->img + (size_t)m->cur * 512u, m->wbuf, 512);
         m->cur++;
         m->blocks_written++;
+        if (m->write_crc_period && m->blocks_written % m->write_crc_period == 0)
+            m->write_resp_crc = 1;
         resp = 0xE5;
     }
     if (resp != 0xE5 && m->in_multi_write)
