@@ -40,11 +40,15 @@ mic, the screen, our own SD card driver with FatFs, the PSRAM driver, and USB (c
 ```sh
 git clone --recursive https://github.com/kronicd/mvave_fm1_m_chip.git
 cd mvave_fm1_m_chip
-sh .toolchain/fetch.sh             # Arm GCC, the Pico SDK, picotool, ... into .toolchain/
+sh .toolchain/fetch.sh             # once: Arm GCC, the Pico SDK, picotool, ... into .toolchain/ (macOS or Linux, x86_64)
 firmware/addon/build.sh            # -> firmware/addon/build/fmx_addon.uf2
 firmware/addon/build.sh pico2      # the same for a Pico 2 wired up for bring-up (no PSRAM)
-make -C firmware/addon/tests       # host tests: the protocol, PIO, mic, SD card, FatFs, PSRAM
+make -C firmware/addon/tests       # host tests: the protocol, PIO, mic, SD card, FatFs, PSRAM (not the firmware build)
+make -C firmware/addon/tests 2>&1 | grep -i skipped    # should print nothing: a skipped suite still exits 0
 ```
+
+The build and the tests are separate; run both. Details, expected check counts and troubleshooting are in
+[Build and test](../firmware/addon/README.md#build-and-test).
 
 The pins are in [`firmware/addon/src/pins.h`](../firmware/addon/src/pins.h). The expansion port's pins are free for
 your own use.

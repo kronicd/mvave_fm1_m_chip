@@ -46,18 +46,63 @@ model of the mic. **Not run on hardware.**
 | `tests/` | `make -C firmware/addon/tests`: `test_lcdproto.c` (the FM-1's client and `mic_example.c` against the engine, through a bus model: the slow clock, the lease, the reply timeout, deferred switching, the fill queue, the card's hand-back wait, the receive ring's overrun count), `pio/lcd_bus.c` (`lcd_bus.pio` run in epio: `lcd_rx`, `lcd_tx`, `lcd_cs_watch`), `mic/` (`pdm_rx.pio` against a sigma-delta model of the mic, then `pdm.c`: level, frequency, SNR, the band, DC, the start-up, overruns), `test_sd.c` (`sd_spi.c` against `sdmodel.c`, an SD card in SPI mode over a RAM image), `test_storage.c` (`storage.c` + the real FatFs over the model), `test_psram.c` (`psram.c` against mocked QMI registers and a model of the chip), `test_wav.c` (the RIFF parser), `test_panel.c` (`panel.c` against a recorded SPI0: a fill in short slices, whole, never interleaved with the FM-1's bytes, which are held and drawn after it), `test_fmx.c` (the FM-1's client and both card examples against `lcdproto.c`, `storage.c` and FatFs, over models of the bus, the card, the mic and the PSRAM) |
 | `../common/` | The FM-1 side: `fmx_proto.h` (the protocol), `fmx_client.c` (on five hooks into the firmware's LCD driver), `examples/mic_example.c`, `card_example.c`, `edit_example.c` |
 
-## Build
+## Build and test
+
+Run everything from the repository root. There are two separate things: the **firmware build** (cross-compiles for the
+RP2354 and makes the `.uf2`) and the **host tests** (compile the hardware-free C files with your computer's own `cc`
+and run them against models of the card, bus, mic and PSRAM). The tests do not build the firmware, and a passing
+build does not run the tests. Run both before a PR.
+
+**Supported hosts:** macOS x86_64 and Linux x86_64. `fetch.sh` stops with a message on anything else (for example
+Apple Silicon or Linux arm64). Linux needs `cmake`, a C/C++ compiler and `python3-venv` from the system. macOS needs
+the Xcode command line tools.
+
+### 1. Set up the toolchain (once)
 
 ```sh
-sh .toolchain/fetch.sh              # once: Arm GCC, Pico SDK, picotool, pioasm, ... in .toolchain/
-firmware/addon/fetch_tinyusb.sh     # once (build.sh does it if needed): TinyUSB, which the SDK's shallow clone lacks
-firmware/addon/build.sh             # -> firmware/addon/build/fmx_addon.uf2 (the board)
-firmware/addon/build.sh pico2       # -> firmware/addon/build-pico2/fmx_addon.uf2 (a Pico 2 wired the same way)
-make -C firmware/addon/tests        # host tests
+sh .toolchain/fetch.sh     # Arm GCC 14.2, CMake, Pico SDK 2.1.1, picotool, pioasm, epio, a Python venv
 ```
 
-Without TinyUSB the SDK builds no USB at all, silently; `CMakeLists.txt` now stops with a message instead. (Builds
-before this one had no USB console for that reason: `.toolchain/fetch.sh` clones the SDK without its submodules.)
+Everything goes into `.toolchain/` (not committed). It also writes `env.sh` (used by `build.sh`) and `env.mk` (used by
+the tests' Makefile). Re-run it if a checkout predates those files.
+
+### 2. Build the firmware
+
+```sh
+firmware/addon/build.sh            # -> firmware/addon/build/fmx_addon.uf2 and .elf (the board, RP2354A)
+firmware/addon/build.sh pico2      # -> firmware/addon/build-pico2/ (a Pico 2 wired the same way)
+```
+
+`build.sh` fetches TinyUSB on first use (`firmware/addon/fetch_tinyusb.sh`; it isn't committed). Without TinyUSB the
+SDK would build no USB at all, so `CMakeLists.txt` stops with a message instead.
+
+### 3. Run the host tests
+
+```sh
+make -C firmware/addon/tests                 # all suites (target: all)
+make -C firmware/addon/tests storage         # one suite: test pio mic sd storage psram wav fmx panel
+make -C firmware/addon/tests clean           # remove the test binaries
+```
+
+Each suite prints `N checks, all passed` (or `0 failed`) and `make` exits non-zero on a failure. Expected counts at
+the time of writing: lcdproto 759, pio 80, mic 51, sd 120, storage 482, psram 1185, wav 29, fmx 135, panel 44
+(2,885 in all). The suites are built with `-Wall -Wextra -Werror` and AddressSanitizer + UBSan.
+
+**Check that nothing was skipped.** `pio`, `mic` and `psram` print `skipped (...)` and still exit 0 when the
+toolchain isn't found, so `make` can look green while missing a third of the checks:
+
+```sh
+make -C firmware/addon/tests 2>&1 | grep -i skipped     # should print nothing
+```
+
+If `psram` is skipped, the Pico SDK's register headers weren't found: run `sh .toolchain/fetch.sh`, or point at them
+with `PICO_SDK_PATH=/path/to/pico-sdk make -C firmware/addon/tests`. If `pio` or `mic` is skipped, `pioasm` is
+missing: run `fetch.sh`. In a `git worktree`, `.toolchain/` isn't shared, so either run `fetch.sh` there or copy
+`env.sh` and `env.mk` from the main checkout and set `PICO_SDK_PATH`.
+
+What each suite covers is in the `tests/` row of the table above and the header of `tests/Makefile`.
+
+These are host-model results. Card behavior on real hardware and hand-back timing need bench testing.
 
 Flash: on the snap-off tab, hold BOOTSEL, tap RESET, and copy the `.uf2` to the drive that appears. With the tab
 snapped off, the same through the 10-way cable from J5 to J6. SWD: the tab's TP20 / TP21.
