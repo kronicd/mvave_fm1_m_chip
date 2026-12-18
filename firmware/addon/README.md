@@ -78,21 +78,19 @@ SDK would build no USB at all, so `CMakeLists.txt` stops with a message instead.
 ### 3. Run the host tests
 
 ```sh
-make -C firmware/addon/tests                 # all suites (target: all)
+make -C firmware/addon/tests check           # all suites; FAILS if any suite fails or is skipped. Use this one.
+make -C firmware/addon/tests                 # all suites, but exits 0 even if some were skipped
 make -C firmware/addon/tests storage         # one suite: test pio mic sd storage psram wav fmx panel
 make -C firmware/addon/tests clean           # remove the test binaries
 ```
 
-Each suite prints `N checks, all passed` (or `0 failed`) and `make` exits non-zero on a failure. Expected counts at
-the time of writing: lcdproto 759, pio 80, mic 51, sd 120, storage 482, psram 1185, wav 29, fmx 135, panel 44
-(2,885 in all). The suites are built with `-Wall -Wextra -Werror` and AddressSanitizer + UBSan.
+Each suite prints `N checks, all passed` (or `0 failed`). `make check` ends with `check: all suites ran, none
+skipped` when everything ran. The suites are built with `-Wall -Wextra -Werror` and AddressSanitizer + UBSan. A
+healthy run has no `FAIL` lines and a non-zero check count for every suite; the counts change as tests are added, so
+they aren't listed here.
 
-**Check that nothing was skipped.** `pio`, `mic` and `psram` print `skipped (...)` and still exit 0 when the
-toolchain isn't found, so `make` can look green while missing a third of the checks:
-
-```sh
-make -C firmware/addon/tests 2>&1 | grep -i skipped     # should print nothing
-```
+**Why `check`:** `pio`, `mic` and `psram` print `skipped (...)` and still exit 0 when the toolchain isn't found, so a
+plain `make` can look green while missing a large share of the checks.
 
 If `psram` is skipped, the Pico SDK's register headers weren't found: run `sh .toolchain/fetch.sh`, or point at them
 with `PICO_SDK_PATH=/path/to/pico-sdk make -C firmware/addon/tests`. If `pio` or `mic` is skipped, `pioasm` is

@@ -67,7 +67,7 @@ The board is designed for JLCPCB's PCB assembly service:
 - `hardware/tools/fab.sh` makes the order files: it checks the schematic against its source, runs ERC and DRC,
   checks every plated hole in the exported Gerbers against the inner planes, corrects part rotations for JLCPCB's
   footprints, and writes the Gerber zip, BOM and CPL.
-- The power path is simulated in ngspice (FM-1 on and off, USB in and out, card writes), and the firmware has 2,885
+- The power path is simulated in ngspice (FM-1 on and off, USB in and out, card writes), and the firmware has more than 2,800
   host-side test checks against models of the bus, the card, the mic and the PSRAM.
 
 Building and ordering are covered in [the hardware README](hardware/sd-mic-board/README.md), and each circuit in

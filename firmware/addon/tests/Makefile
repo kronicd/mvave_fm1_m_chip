@@ -109,4 +109,12 @@ clean:
 	rm -rf test_sd test_sd.dSYM test_storage test_storage.dSYM test_psram test_psram.dSYM ff.o ffunicode.o
 	rm -rf test_panel test_panel.dSYM test_wav test_wav.dSYM test_fmx test_fmx.dSYM test_lcdproto test_lcdproto.dSYM mic/mic_pdm mic/mic_pdm.dSYM mic/pdm_rx.pio.h pio/lcd_bus pio/lcd_bus.dSYM pio/lcd_bus.pio.h
 
-.PHONY: all test pio mic sd storage psram wav fmx panel clean
+# `make check`: all, but fails if a suite was skipped for want of the toolchain (a plain `make` exits 0 then)
+check:
+	@$(MAKE) all > check.log 2>&1; s=$$?; cat check.log; \
+	skipped=$$(grep -c '^[a-z]*: .*skipped' check.log); rm -f check.log; \
+	if [ $$s -ne 0 ]; then echo "check: FAILED (a suite failed)"; exit $$s; fi; \
+	if [ $$skipped -ne 0 ]; then echo "check: FAILED ($$skipped suite(s) skipped: run sh .toolchain/fetch.sh)"; exit 1; fi; \
+	echo "check: all suites ran, none skipped"
+
+.PHONY: check all test pio mic sd storage psram wav fmx panel clean
