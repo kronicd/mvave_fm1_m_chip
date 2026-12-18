@@ -54,8 +54,7 @@ and run them against models of the card, bus, mic and PSRAM). The tests do not b
 build does not run the tests. Run both before a PR.
 
 **Supported hosts:** macOS x86_64 and Linux x86_64. `fetch.sh` stops with a message on anything else (for example
-Apple Silicon or Linux arm64). Linux needs `cmake`, a C/C++ compiler and `python3-venv` from the system. macOS needs
-the Xcode command line tools.
+Apple Silicon or Linux arm64). Linux needs `cmake`, a C/C++ compiler and `python3-venv` from the system.
 
 ### 1. Set up the toolchain (once)
 
